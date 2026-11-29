@@ -4,7 +4,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {usePathname,useRouter} from 'next/navigation'
 import {ChevronDown,Menu,UserRound,SlidersHorizontal,Sun,Moon,BookOpen} from 'lucide-react'
-import {brand,nav,legal,text} from '@/lib/editorial'
+import {brand,nav,legal} from '@/lib/editorial'
+import {copy} from '@/lib/copy'
 import {ScrollReset} from './scroll-reset'
 import {REVIEW} from '@/lib/config'
 import {useIdentity,useMedia,useThemePreference,applyTheme,type Theme} from './hooks'
@@ -62,7 +63,7 @@ export function Shell({children}:{children:ReactNode}){
     <Suspense fallback={<Header {...header} path=""/>}><PathHeader {...header}/></Suspense>
     <main id="main">{children}</main>
     <footer><div className="wrap">
-      <div className="footer-grid"><div><Logo className="on-dark"/><p>{text(35)}</p></div>
+      <div className="footer-grid"><div><Logo className="on-dark"/><p>{copy('footer.descriptor')}</p></div>
         {[['Explore',...nav],['Members','Sign in','My library','Account'],['Legal',...legal]].map(([title,...entries])=><div key={title}><b>{title}</b>{entries.map(n=><Link key={n} href={'/'+(n==='My library'?'account/library':n==='Sign in'?'sign-in':n.toLowerCase())}>{n}</Link>)}</div>)}
         <div><b>Contact</b><Copy s="[CONTACT EMAIL]"/><Copy s="[SOCIAL LINKS — Instagram / YouTube / other, client to confirm]"/></div>
       </div>

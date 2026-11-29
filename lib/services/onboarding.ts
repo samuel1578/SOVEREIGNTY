@@ -2,7 +2,7 @@ import 'server-only'
 import {result,store,session,setCookie} from './store'
 import type {OnboardingAnswers,MemberProfile} from '../types'
 import {REVIEW} from '../config'
-import {AGE_RANGES,REASONS,PRACTICE,HEARD_FROM} from '../onboarding'
+import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '../onboarding'
 
 export type SignUpInput={name:string;email:string;terms:boolean;answers:OnboardingAnswers;avatarUrl?:string}
 const clip=(v:unknown,n:number)=>typeof v==='string'?v.trim().slice(0,n)||undefined:undefined
@@ -25,7 +25,8 @@ export const startSignUp=(input:SignUpInput)=>result(()=>{
   const a=input.answers||{} as OnboardingAnswers
   const answers:OnboardingAnswers={
     preferredName:clip(a.preferredName,60),country:clip(a.country,80),ageRange:pick(a.ageRange,AGE_RANGES),
-    reasons:Array.isArray(a.reasons)?a.reasons.filter(r=>REASONS.includes(r)):[],
+    // C4 — free text, clipped server-side. Preset `reasons` are no longer accepted.
+    broughtYou:clip(a.broughtYou,BROUGHT_YOU_MAX),
     practice:pick(a.practice,PRACTICE),heardFrom:pick(a.heardFrom,HEARD_FROM),notes:clip(a.notes,500),marketing:!!a.marketing,
   }
   const token=crypto.randomUUID().replace(/-/g,'')

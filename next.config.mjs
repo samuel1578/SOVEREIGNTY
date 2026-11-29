@@ -1,3 +1,9 @@
+import {deployGuardError} from './lib/env-guard.mjs'
+
+// PLAN.md Sprint 0.2 — a production deploy (DEPLOY_TARGET=production) must never ship review mode or mocks.
+const guardError=deployGuardError(process.env)
+if(guardError)throw new Error(guardError)
+
 // D10 — security headers (SRS SEC-11). The CSP is report-only first: statically prerendered pages can't
 // carry per-request nonces, so scripts need 'unsafe-inline' until routes move to a nonce-based policy.
 // TODO(backend): add the real R2 public endpoint, Supabase project URL and analytics origin.

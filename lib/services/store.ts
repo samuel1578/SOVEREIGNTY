@@ -2,6 +2,7 @@ import 'server-only'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import * as mocks from '../mocks/catalog'
 import {pages} from '../editorial'
+import {copy} from '../copy'
 import type {ActivityEntry,ContactMessage,Result,LessonProgress,CoachingSettings,Identity,MemberProfile} from '../types'
 import {REVIEW,USE_MOCKS} from '../config'
 import {parseIdentity} from '../identity'
@@ -48,7 +49,7 @@ function createStore(){
       {id:'m2',name:'[Member name]',email:'member@example.com',topic:'Help with a purchase or my account',message:'[Sample message — a member asking for help with their account.]',status:'read',createdAt:'2026-11-20T16:05:00Z'},
     ] as ContactMessage[],
     activity:([['[Owner name]','published','[Audio title]'],['[Assistant name]','Save draft','[Lesson title]'],['[Owner name]','approved a transcript','[Audio title]'],['[Assistant name]','Saved','Coaching settings'],['[Owner name]','Saved','[TIER 1 NAME]']].map(([actorName,action,target],i)=>({id:`sample-${i}`,actorName,action,target,createdAt:`2026-11-19T0${8-i}:00:00Z`}))) as ActivityEntry[],
-    coaching:{calLink:'',introMd:'A private conversation, just for you — to look at the simulation together and return to what is steady beneath it.',sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'} as CoachingSettings,
+    coaching:{calLink:'',introMd:copy('coaching.intro'),sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'} as CoachingSettings,
   }
 }
 export type Store=ReturnType<typeof createStore>

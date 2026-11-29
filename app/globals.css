@@ -377,26 +377,6 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
 .story-close h2 span{display:inline-block;opacity:0;transform:translateY(20px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
 .story-close.in h2 span{opacity:1;transform:none}.story-close.in h2 span:nth-child(2){transition-delay:.25s}.story-close.in h2 span:nth-child(3){transition-delay:.5s}
 .story-close .lead{margin:22px auto 30px}
-/* Stress → calm under the closing headline. Sequence after `.in`: stress trembles, line draws, calm arrives, stress dims. */
-.shift{display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,36px);margin:clamp(28px,5svh,52px) auto clamp(4px,1svh,12px)}
-.shift-step{display:grid;justify-items:center;gap:12px}
-.shift-step small{font-size:12px;font-weight:500;letter-spacing:.23em;text-transform:uppercase;color:var(--clay-text)}
-.ico{display:block;position:relative;width:clamp(68px,8vw,104px);aspect-ratio:1;border-radius:50%}
-.ico::before{content:"";position:absolute;inset:23%;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
-.ico-stress{--ico:url(/icons/stress.png);color:var(--ink-muted);border:1px dashed var(--clay);opacity:0;transition:opacity .8s var(--ease) .3s}
-.ico-calm{--ico:url(/icons/calm.png);color:var(--ink);background:var(--bg);opacity:0;transform:scale(.86);transition:opacity .9s var(--ease) 1.9s,transform .9s var(--ease) 1.9s}
-.shift-line{position:relative;width:clamp(56px,14vw,200px);height:1px;background:var(--line);margin-bottom:30px}
-.shift-line i{position:absolute;inset:0;background:var(--clay);transform:scaleX(0);transform-origin:left;transition:transform 1s var(--ease) 1s}
-.shift-line::after{content:"";position:absolute;top:-3px;left:0;width:7px;height:7px;border-radius:50%;background:var(--clay);opacity:0}
-.story-close.in .ico-stress{opacity:.5;transition:opacity .8s var(--ease) .3s}
-.story-close.in .ico-stress::before{animation:rts-jitter .16s linear .6s 8}
-.story-close.in .shift-line i{transform:scaleX(1)}
-.story-close.in .shift-line::after{animation:rts-travel 1s var(--ease) 1s forwards}
-.story-close.in .ico-calm{opacity:1;transform:none;animation:rts-breathe 5.5s ease-in-out 2.8s infinite}
-@keyframes rts-jitter{0%,100%{transform:none}25%{transform:translate(-1.5px,1px) rotate(-2deg)}75%{transform:translate(1.5px,-1px) rotate(2deg)}}
-@keyframes rts-travel{0%{left:0;opacity:1}90%{opacity:1}100%{left:calc(100% - 7px);opacity:0}}
-@keyframes rts-breathe{0%,100%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bg) 40%,transparent)}50%{box-shadow:0 0 0 18px color-mix(in srgb,var(--bg) 12%,transparent)}}
-@media(max-width:767px){.shift-step small{font-size:11px;letter-spacing:.18em}}
 @media(max-width:767px){
   .story-dots,.story-listen .rail-nav{display:none}.story-listen-top{padding-right:0}
   .rail{padding-inline:16px;scroll-padding-inline:16px}.rail-card{flex-basis:65vw}.rail-card.wide{flex-basis:85vw}
@@ -407,8 +387,6 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
   .story .film video,.story .film .film-end,.chap-bg{transform:none!important;filter:none!important}.story .film-dock{opacity:1}
   .rail-card,.chap-text>*,.story-close h2 span{opacity:1!important;transform:none!important;transition:none!important}
   .story-words .w{opacity:1;transition:none}.rail-card .art img{transition:none}
-  .ico-stress{opacity:.5!important}.ico-calm{opacity:1!important;transform:none!important}
-  .ico,.ico::before,.shift-line i,.shift-line::after{animation:none!important;transition:none!important}.shift-line i{transform:none}
 }
 /* ============================================================================
    Listening pages + player (UI revamp 2026-11-24, catalog.tsx + player.tsx). Strictly D5 palette.

@@ -48,11 +48,12 @@ export function ScrollStory({chapters,children}:{chapters:{id:string;label:strin
   </div>
 }
 
-/** Splits copy into words that light up as the paragraph scrolls past. Keeps `[PLACEHOLDER]`, links and emphasis whole. */
+/** Splits copy into words that light up as the paragraph scrolls past. Keeps `[PLACEHOLDER]`, links and emphasis whole.
+ *  Splits on ordinary whitespace only: a non-breaking space (U+00A0) in her text stays inside its word. */
 export function Words({s}:{s:string}){
   const parts=s.split(/(\[[^\]]+\]\(\/[^)]*\)|\[[^\]]+\]|\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean)
   let k=0
-  return <p className="story-words">{parts.map(v=>/^(\[|\*)/.test(v)?<span className="w" key={k++}><Copy s={v}/>{' '}</span>:v.split(/\s+/).filter(Boolean).map(w=><span className="w" key={k++}>{w} </span>))}</p>
+  return <p className="story-words">{parts.map(v=>/^(\[|\*)/.test(v)?<span className="w" key={k++}><Copy s={v}/>{' '}</span>:v.split(/[ \t\n\r\f\v]+/).filter(Boolean).map(w=><span className="w" key={k++}>{w} </span>))}</p>
 }
 
 /** Sideways audio row with large artwork. Uses each audio's cover when set, else placeholder art. */

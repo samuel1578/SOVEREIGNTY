@@ -11,8 +11,10 @@ import {getLibrary,getEntitlement,getContinueListening,getProgress} from '@/app/
 import {startCheckout} from '@/app/actions/checkout'
 import {read} from '@/lib/client'
 import type {AudioItem,AudioCategory,TierSummary,OwnedTier,TierKey} from '@/lib/types'
-import {coverFor,audioArt,listenUpsell,tierArt,coursesHero} from '@/lib/home-media'
-import {text,line,price} from '@/lib/editorial'
+import {coverFor,continueArt,listenUpsell,tierArt,coursesHero} from '@/lib/home-media'
+import {price} from '@/lib/editorial'
+import {copy} from '@/lib/copy'
+import {purchaseIntent} from '@/lib/intent'
 import {formatDuration,formatHours,clock} from '@/lib/format'
 import {Intro,Section,Copy,Action,Refund,Wellbeing,Article} from './editorial'
 import {usePlayer,keys,blockSpace,type Track} from './player'
@@ -69,7 +71,7 @@ function ContinueRow(){
   const left=Math.max(0,data.durationSeconds-data.positionSeconds),pct=data.durationSeconds?Math.round(data.positionSeconds/data.durationSeconds*100):0
   return <Rail title="Continue listening"><article className="rail-card wide">
     <Link href={`/courses/${data.tierKey}/learn/${data.lessonSlug}`} className="art" aria-label={`Resume ${data.lessonTitle}`}>
-      <Image src={audioArt[1]} alt="" fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
+      <Image src={continueArt.src} alt={continueArt.alt} fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
     </Link>
     <small><Copy s={data.tierName}/></small><b><Copy s={data.lessonTitle}/></b>
   </article></Rail>
@@ -146,10 +148,10 @@ export function AudioLibrary({parts=[]}:{parts?:string[]}){
         <small className="eyebrow">Featured · free</small><h1><Copy s={f.title}/></h1><p><Copy s={f.description}/></p>
         <div className="actions"><button className="pill" onClick={()=>p.play(audioTrack(f,fc))}>{p.track?.id===f.id&&p.playing?<Pause size={16}/>:<Play size={16}/>} {p.track?.id===f.id&&p.playing?'Pause':'Play'} · {formatDuration(f.durationSeconds)}</button>{fc&&<Link className="hero-link" href={audioHref(f,fc)}>Details and transcript</Link>}</div>
       </div>
-    </section>:<Intro title="Free audio" body={text(220)}/>}
+    </section>:<Intro title="Free audio" body={copy('listen.intro')}/>}
     <div className="lib-chips-pad">{chips}</div>
     <ContinueRow/>
-    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Copy s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{text(224)}</p>}
+    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Copy s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{copy('listen.empty')}</p>}
     <p className="wrap fine lib-note">{DOWNLOAD_NOTE}</p>
     <PhotoUpsell/></>
 }
@@ -185,11 +187,11 @@ export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:b
 export function Courses(){return <>
   <section className="photo-hero">
     <div className="photo-hero-bg"><Image src={coursesHero.src} alt={coursesHero.alt} fill priority sizes="100vw"/></div>
-    <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{text(128)}</h1><p><Copy s={text(252)}/></p></div>
+    <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{copy('courses.hero.heading')}</h1><p><Copy s={copy('courses.hero.body')}/></p></div>
   </section>
-  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{[254,255,256].map((n,i)=><div className="step" key={n}><span className="step-n" aria-hidden>{i+1}</span><h3>{line(n).split('**')[1]}</h3><p>{line(n).split('**')[2]}</p></div>)}</section></div>
+  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{(['courses.step.1','courses.step.2','courses.step.3'] as const).map((k,i)=><div className="step" key={k}><span className="step-n" aria-hidden>{i+1}</span><h3>{copy(k).split('**')[1]}</h3><p>{copy(k).split('**')[2]}</p></div>)}</section></div>
   <Section><TierGrid/><Refund/></Section>
-  <div className="surface"><Section title="FAQ">{[260,261,262,263,264,265].map(n=><details key={n}><summary>{line(n).split('**')[1]}</summary><p><Copy s={line(n).split('**')[2]}/></p></details>)}</Section></div>
+  <div className="surface"><Section title="FAQ">{(['courses.faq.1','courses.faq.2','courses.faq.3','courses.faq.4','courses.faq.5','courses.faq.6'] as const).map(k=><details key={k}><summary>{copy(k).split('**')[1]}</summary><p><Copy s={copy(k).split('**')[2]}/></p></details>)}</Section></div>
 </>}
 
 type Progress={positionSeconds:number;completedAt?:string|null}|null|undefined
@@ -224,10 +226,10 @@ export function TierLanding({id}:{id:string}){
   const resume=published.find(l=>!at(l)?.completedAt)||lesson
   async function buy(){
     if(owned){router.push(resume?`/courses/${id}/learn/${resume.slug}`:'/account/library');return}
-    if(role==='visitor')router.push(`/sign-in?next=/courses/${id}&intent=buy:${id}`)
+    if(role==='visitor')router.push(`/sign-in?next=/courses/${id}&intent=${purchaseIntent(id)}`)
     else{const r=await startCheckout(id);if(r.ok)router.push(r.data.url);else setMsg(r.error)}
   }
-  const canBuy=!(t.pricePence===null||!lesson),buyLabel=<Copy s={`Buy ${t.label} — ${price(t.pricePence)}`}/>
+  const canBuy=!(t.pricePence===null||!lesson),buyLabel=<Copy s={`Purchase ${t.label} — ${price(t.pricePence)}`}/>
   const previewOn=!!preview&&p.track?.id===preview.id&&p.playing
   return <>
     <section className="photo-hero tier-photo" data-tint={t.theme} ref={hero}>

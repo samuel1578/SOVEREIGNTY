@@ -5,7 +5,8 @@ import {CalendarDays,Clock,PoundSterling,MapPin,RotateCcw} from 'lucide-react'
 import {read} from '@/lib/client'
 import {getCoachingSettings} from '@/app/actions/coaching'
 import {Copy,Wellbeing} from './editorial'
-import {price,text} from '@/lib/editorial'
+import {price} from '@/lib/editorial'
+import {copy} from '@/lib/copy'
 import {pageArt} from '@/lib/home-media'
 import {Failure,SkeletonPage} from './states'
 // TODO(backend): Cal.com embed (@calcom/embed-react) with its live booking link.
@@ -24,14 +25,14 @@ export function Coaching(){
   return <>
     <section className="coach-hero" data-tier="brown">
       <div className="wrap coach-hero-in">
-        <div className="coach-hero-text"><small className="eyebrow">1:1 coaching</small><h1>{text(135)}</h1><p><Copy s={data.introMd}/></p><a className="pill" href="#book">Choose a time</a></div>
+        <div className="coach-hero-text"><small className="eyebrow">1:1 coaching</small><h1>{copy('coaching.hero.heading')}</h1><p><Copy s={data.introMd}/></p><a className="pill" href="#book">Choose a time</a></div>
         <div className="coach-portrait"><Image src={pageArt.coaching.src} alt={pageArt.coaching.alt} fill priority sizes="(max-width:1023px) 100vw, 45vw"/></div>
       </div>
     </section>
     <div className="wrap coach-details">{details.map(([I,k,v])=><div key={k}><I aria-hidden/><small>{k}</small><b><Copy s={v}/></b></div>)}</div>
     <section className="wrap section how-steps" aria-label="How booking works">{[['Choose a time','Times show in your own time zone.'],['Pay securely','In GBP, when you book.'],['Meet','Confirmation and reminders by email.']].map(([h,b],i)=><div className="step" key={h}><span className="step-n" aria-hidden>{i+1}</span><h3>{h}</h3><p>{b}</p></div>)}</section>
     <div className="surface"><section className="wrap section coach-book" id="book">
-      <div><small className="eyebrow">Booking</small><h2>Choose a time</h2><p>{text(309)}</p><Wellbeing/></div>
+      <div><small className="eyebrow">Booking</small><h2>Choose a time</h2><p>{copy('coaching.booking.body')}</p><Wellbeing/></div>
       <CoachingEmbed calLink={data.calLink}/>
     </section></div>
   </>

@@ -16,7 +16,25 @@ const SOURCES=[
 const POSTERS={landscape:{first:'/media/hero-first-frame.jpg',end:'/media/hero-poster.jpg'},portrait:{first:'/media/hero-first-frame.jpg',end:'/media/hero-poster.jpg'}}
 const FALLBACK='A pair of hands lifts a dark visor away from a face. The noisy neon city around her dissolves, leaving a vast, quiet field of stars.'
 
-export function Film(){
+/** V4 (PLAN.md Sprint 2.1) — the current film is a placeholder. 'still' shows only the ended poster
+ *  (D1's held last frame): no <video>, no dock, and no video file is requested. Set 'film' when the final film arrives. */
+export type FilmMode='still'|'film'
+export const FILM_MODE:FilmMode='still'
+
+export function Film(){return FILM_MODE==='still'?<FilmStill/>:<FilmPlayer/>}
+
+/** Poster-only hero. Same section, poster and scrim as the film's ended state, so the scroll zoom and header still work. */
+function FilmStill(){
+  return <section className="film is-ended film-still">
+    <h1 className="sr-only">Reset to Sovereignty</h1>
+    {/* C-09: static poster asset (not next/image), as in the film's ended state. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className="film-end" src={POSTERS.landscape.end} alt={FALLBACK} decoding="async" fetchPriority="high"/>
+    <div className="film-scrim"/>
+  </section>
+}
+
+function FilmPlayer(){
   const ref=useRef<HTMLVideoElement>(null)
   const [pos,setPos]=useState(0),[duration,setDuration]=useState(0)
   const [playing,setPlaying]=useState(false),[muted,setMuted]=useState(true),[ended,setEnded]=useState(false)

@@ -28,7 +28,11 @@ export interface Lesson {
 }
 /** Answers collected during sign-up (onboarding). Visible to staff in A06. No health data is asked for. */
 export interface OnboardingAnswers {
-  preferredName?: string; country?: string; ageRange?: string; reasons: string[]
+  preferredName?: string; country?: string; ageRange?: string
+  /** C4 — "What brought you to Reset to Sovereignty?" in their own words (free text, max 1000 chars). */
+  broughtYou?: string
+  /** Legacy: preset choices from the earlier sign-up form. Read-only (admin People); no longer collected. */
+  reasons?: string[]
   practice?: string; heardFrom?: string; notes?: string; marketing: boolean
 }
 export interface MemberProfile {

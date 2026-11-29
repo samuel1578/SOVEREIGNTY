@@ -5,7 +5,7 @@ import * as onboarding from '@/lib/services/onboarding'
 import * as member from '@/lib/services/member'
 import {parseIdentity} from '@/lib/identity'
 
-const answers={preferredName:'Sam',country:'Ghana',ageRange:'25–34',reasons:['Wanting more calm and clarity','not-an-option'],practice:'New to it',heardFrom:'Instagram',notes:'Hello',marketing:true}
+const answers={preferredName:'Sam',country:'Ghana',ageRange:'25–34',broughtYou:'  I wanted a quieter way to start the day.\nAnd to stop scrolling.  ',reasons:['A legacy preset'],practice:'New to it',heardFrom:'Instagram',notes:'Hello',marketing:true}
 
 describe('mock sign-up (onboarding)', ()=>{
   it('validates the account step', async()=>{
@@ -28,7 +28,10 @@ describe('mock sign-up (onboarding)', ()=>{
     const p=store.people.find(p=>p.email==='sam@example.org')!
     expect(p.role).toBe('member')
     expect(p.avatarUrl).toBe('data:image/jpeg;base64,AAAA')
-    expect(p.onboarding?.reasons).toEqual(['Wanting more calm and clarity'])
+    // C4 — free text is kept (trimmed, line breaks intact); preset reasons are no longer accepted.
+    expect(p.onboarding?.broughtYou).toBe('I wanted a quieter way to start the day.\nAnd to stop scrolling.')
+    expect(p.onboarding?.reasons).toBeUndefined()
+    expect(p.onboarding?.preferredName).toBe('Sam')
     expect(ctx.cookies['rts-review']).toBe(p.id)
     expect(parseIdentity(p.id)).toBe(p.id)
     // Token is single-use.
@@ -37,6 +40,14 @@ describe('mock sign-up (onboarding)', ()=>{
     expect(await as(p.id as `u-${string}`,()=>member.getLibrary())).toEqual({ok:true,data:[]})
     expect((await as(p.id as `u-${string}`,()=>onboarding.updateAvatar(null))).ok).toBe(true)
     expect(p.avatarUrl).toBeUndefined()
+  })
+  it('clips "what brought you" to 1000 characters on the server and allows it empty', async()=>{
+    const long=await as('visitor',()=>onboarding.startSignUp({name:'Lee',email:'lee@example.org',terms:true,answers:{...answers,broughtYou:'x'.repeat(1500)}}))
+    if(!long.ok)throw Error(long.error)
+    expect(store.pending[long.data.token!].onboarding?.broughtYou).toHaveLength(1000)
+    const empty=await as('visitor',()=>onboarding.startSignUp({name:'Kim',email:'kim@example.org',terms:true,answers:{marketing:false}}))
+    if(!empty.ok)throw Error(empty.error)
+    expect(store.pending[empty.data.token!].onboarding?.broughtYou).toBeUndefined()
   })
   it('refuses avatar changes when signed out', async()=>{
     expect((await as('visitor',()=>onboarding.updateAvatar(null))).ok).toBe(false)

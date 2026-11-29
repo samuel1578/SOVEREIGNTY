@@ -10,10 +10,10 @@ import type {MemberProfile} from '@/lib/types'
 /** A06 — sign-up answers (onboarding) for one member. Read-only for owner and assistant. */
 function Profile({p,close}:{p:MemberProfile;close:()=>void}){
   const o=p.onboarding
-  const rows:[string,string|undefined][]=o?[['Preferred name',o.preferredName],['Based in',o.country],['Age range',o.ageRange],['What brings them here',o.reasons.join(', ')||undefined],['Reflective practice',o.practice],['Heard about us',o.heardFrom],['Notes',o.notes],['Product emails',o.marketing?'Yes':'No']]:[]
+  const rows:[string,string|undefined][]=o?[['Preferred name',o.preferredName],['Based in',o.country],['Age range',o.ageRange],['What brought them here',o.broughtYou],...(o.reasons?.length?[['Earlier answer (preset options)',o.reasons.join(', ')] as [string,string]]:[]),['Reflective practice',o.practice],['Heard about us',o.heardFrom],['Notes',o.notes],['Product emails',o.marketing?'Yes':'No']]:[]
   return <Dialog title="Member profile" close={close}>
     <div className="profile-head"><Avatar src={p.avatarUrl} name={p.name} size={72}/><div><b><Copy s={p.name}/></b><p className="fine">{p.email} · Joined {p.joinedAt}</p></div></div>
-    {o?<dl className="profile-answers">{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'—'}</dd></div>)}</dl>:<p>No sign-up answers on file.</p>}
+    {o?<dl className="profile-answers">{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd style={{whiteSpace:'pre-wrap'}}>{v||'—'}</dd></div>)}</dl>:<p>No sign-up answers on file.</p>}
   </Dialog>
 }
 export function Members(){const {d,owner,run,confirm}=useAdmin(),[q,Q]=useState(''),[who,W]=useState(''),[mode,setMode]=useState<'give'|'remove'>('give'),[tier,T]=useState('tier-1'),[view,V]=useState(''),[now]=useState(()=>Date.now());

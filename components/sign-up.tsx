@@ -5,9 +5,11 @@ import {useRouter,useSearchParams} from 'next/navigation'
 import {mutate} from 'swr'
 import {Button} from './ui/button'
 import {startSignUp,confirmSignUp} from '@/app/actions/onboarding'
-import {AGE_RANGES,REASONS,PRACTICE,HEARD_FROM} from '@/lib/onboarding'
+import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '@/lib/onboarding'
+import {copy} from '@/lib/copy'
 import {REVIEW} from '@/lib/config'
 import {safeNext} from '@/lib/redirect'
+import {intentTier} from '@/lib/intent'
 import type {OnboardingAnswers} from '@/lib/types'
 import {AuthLayout} from './sign-in'
 import {PhotoPicker} from './profile'
@@ -17,10 +19,10 @@ const STEPS=['Create your account','A little about you','Add a profile photo']
 // Mock onboarding (no email is sent). TODO(backend): Supabase sign-up + email confirmation; Stripe
 // Checkout can follow confirmation when the visitor arrived with `?intent=buy:tier-n`.
 export function SignUp(){
-  const q=useSearchParams(),router=useRouter(),tier=q.get('intent')?.match(/^buy:tier-([123])$/)?.[1]
+  const q=useSearchParams(),router=useRouter(),tier=intentTier(q.get('intent'))
   const [step,setStep]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
   const [name,setName]=useState(''),[email,setEmail]=useState(''),[terms,setTerms]=useState(false)
-  const [a,setA]=useState<OnboardingAnswers>({reasons:[],marketing:false}),[photo,setPhoto]=useState<string|null>(null)
+  const [a,setA]=useState<OnboardingAnswers>({marketing:false}),[photo,setPhoto]=useState<string|null>(null)
   const [sent,setSent]=useState<{email:string;token?:string}|null>(null)
   // Each step (and the confirmation screen) starts at the top of the page, with focus on its heading.
   const heading=useRef<HTMLHeadingElement>(null),first=useRef(true)
@@ -65,7 +67,7 @@ export function SignUp(){
     <p className="eyebrow">Step {step+1} of {STEPS.length}</p>
     <h1 ref={heading} tabIndex={-1}>{step===0?'Sign up':STEPS[step]}</h1>
     <div className="steps" aria-hidden>{STEPS.map((s,i)=><i key={s} className={i<=step?'on':''}/>)}</div>
-    {step===0&&tier&&<p>Create your account to buy Tier {tier}. It only takes a moment.</p>}
+    {step===0&&tier&&<p>Create your account to purchase Tier {tier}. It only takes a moment.</p>}
     <form noValidate className="form-stack" onSubmit={e=>{e.preventDefault();next()}}>
       {step===0&&<>
         <label>Full name<input autoComplete="name" required value={name} onChange={e=>setName(e.target.value)} maxLength={120}/></label>
@@ -74,10 +76,12 @@ export function SignUp(){
       </>}
       {step===1&&<>
         <p className="fine">These help us shape the work around you. Everything here is optional, and only the Reset to Sovereignty team can see it. Please don&apos;t share medical information.</p>
-        <label>What should we call you?<input autoComplete="nickname" value={a.preferredName||''} onChange={set('preferredName')} maxLength={60}/></label>
+        {/* C5 — label wording pending her confirmation (PLAN.md open question 4); no logic change. */}
+        <label>{copy('onboarding.preferredName.label')}<input autoComplete="nickname" value={a.preferredName||''} onChange={set('preferredName')} maxLength={60}/></label>
         <label>Where are you based?<input autoComplete="country-name" placeholder="Country" value={a.country||''} onChange={set('country')} maxLength={80}/></label>
         <label>Age range<select value={a.ageRange||''} onChange={set('ageRange')}><option value="">Choose…</option>{AGE_RANGES.map(v=><option key={v}>{v}</option>)}</select></label>
-        <fieldset className="chip-set"><legend>What brings you to Reset to Sovereignty?</legend>{REASONS.map(r=><label key={r} className="check"><input type="checkbox" checked={a.reasons.includes(r)} onChange={e=>setA({...a,reasons:e.target.checked?[...a.reasons,r]:a.reasons.filter(x=>x!==r)})}/><span>{r}</span></label>)}</fieldset>
+        {/* C4 — free text in their own words, optional. Label wording pending her confirmation (open question 5). */}
+        <label>{copy('onboarding.broughtYou.label')}<textarea rows={4} maxLength={BROUGHT_YOU_MAX} value={a.broughtYou||''} onChange={set('broughtYou')} aria-describedby="brought-you-hint"/><small id="brought-you-hint" className="fine">Please don&apos;t share medical information.</small></label>
         <fieldset className="chip-set"><legend>How familiar are you with meditation or reflective practice?</legend>{PRACTICE.map(v=><label key={v} className="check"><input type="radio" name="practice" checked={a.practice===v} onChange={()=>setA({...a,practice:v})}/><span>{v}</span></label>)}</fieldset>
         <label>How did you hear about us?<select value={a.heardFrom||''} onChange={set('heardFrom')}><option value="">Choose…</option>{HEARD_FROM.map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Anything you&apos;d like us to know?<textarea rows={4} maxLength={500} value={a.notes||''} onChange={set('notes')}/></label>

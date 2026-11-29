@@ -114,7 +114,7 @@ export function Learn({id,slug}:{id:string;slug:string}){
   if(!data)return <SkeletonPage player/>
   const [t,,,,mods]=data
   if(!t||!l)return <Missing/>
-  if(!owned&&!l.isPreview)return <><Intro title={`This lesson is for ${t.label} members.`} body={`Buy ${t.label} once and keep every lesson for life.`}/><Section><Action href={'/courses/'+id}><Copy s={`Buy ${t.label} — ${price(t.pricePence)}`}/></Action></Section></>
+  if(!owned&&!l.isPreview)return <><Intro title={`This lesson is for ${t.label} members.`} body={`Purchase ${t.label} once and keep every lesson for life.`}/><Section><Action href={'/courses/'+id}><Copy s={`Purchase ${t.label} — ${price(t.pricePence)}`}/></Action></Section></>
   const track=lessonTrack(l,t),art=tierArt[t.key]
   const active=p.track?.id===l.id,pos=prog.data?.positionSeconds||0
   const done=!!prog.data?.completedAt||active&&isComplete(p.pos,p.duration)
@@ -197,7 +197,7 @@ export function Account(){
         </section>
         <section className="account-panel" id="sign-out" aria-labelledby="sign-out-h"><h2 id="sign-out-h">Sign out</h2><p className="fine">You can sign back in any time with your email.</p>
           <button className="outline" onClick={async()=>{await signOut();leave()}}>Sign out</button></section>
-        <section className="account-panel danger-zone" id="delete" aria-labelledby="delete-h"><h2 id="delete-h">Delete my account</h2><p>This permanently removes your account, your progress and your access to any tiers you&apos;ve bought. Purchase records required by law are kept in anonymised form.</p>
+        <section className="account-panel danger-zone" id="delete" aria-labelledby="delete-h"><h2 id="delete-h">Delete my account</h2><p>This permanently removes your account, your progress and your access to any tiers you&apos;ve purchased. Purchase records required by law are kept in anonymised form.</p>
           <button className="outline danger" onClick={()=>setModal(true)}>Delete my account</button></section>
       </div>
     </div>

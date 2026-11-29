@@ -32,6 +32,12 @@ next-env.d.ts
 # graphify machine-local cache
 graphify-out/cache/
 
-# Kept local: client specs, copy and planning docs; the code graph built from them
-docs/
+# docs/: only the copy source, decisions, roadmap and admin-flow doc are versioned (PLAN.md Sprint 0.1).
+# Everything else in docs/ (client PDFs, the v0 audit, structure notes) stays local.
+docs/*
+!docs/content.md
+!docs/DECISIONS.md
+!docs/PRODUCTION_ROADMAP.md
+!docs/admin-flow.md
+# The code graph stays local
 graphify-out/

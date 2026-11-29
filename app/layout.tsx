@@ -1,7 +1,8 @@
 import type {Metadata,Viewport} from 'next'
 import {Fraunces,Jost} from 'next/font/google'
 import {Shell} from '@/components/shell'
-import {text,brand} from '@/lib/editorial'
+import {brand} from '@/lib/editorial'
+import {copy} from '@/lib/copy'
 import {SITE_URL,REVIEW} from '@/lib/config'
 import {DEFAULT_IMAGE} from '@/lib/seo'
 import {getSiteSettings} from '@/lib/services/public'
@@ -15,7 +16,7 @@ const THEME_SCRIPT=`(function(){try{var t=localStorage.getItem('rts-theme');if(t
 
 export async function generateMetadata():Promise<Metadata>{
   const s=await getSiteSettings()
-  const title=s['Default SEO title']||text(78),description=s['Default SEO description']||text(79)
+  const title=s['Default SEO title']||copy('home.seo.title'),description=s['Default SEO description']||copy('home.seo.description')
   return {
     metadataBase:new URL(SITE_URL),
     title,description,applicationName:brand,

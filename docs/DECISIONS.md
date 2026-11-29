@@ -1,0 +1,246 @@
+# Decisions — Reset to Sovereignty v0 frontend
+
+**Status:** accepted · 19 November 2026 · Sprint 1
+**Read with:** `docs/audit/v0-frontend-audit.md` (findings F-001…F-035, conflicts C-01…C-10), `docs/structure-and-sections.md`, `docs/content.md`, PRD v1.1, SRS v1.1.
+
+Where this file and an earlier document disagree, this file wins for the v0 build. Each entry names the finding or conflict it closes and what it supersedes.
+
+---
+
+## D1 — Hero film
+
+**Decision.** The opening film plays **once**, never loops, and holds the last frame by swapping to the ended poster with a `Watch again` control.
+
+- `<video autoPlay muted playsInline preload="metadata">`, no `loop`.
+- **Sources, in this order:** MP4 is the main render and WebM is the fallback (client direction, 19 Nov 2026). The browser takes the first source whose `media` matches and whose type it can play:
+  1. `/media/hero-9x16.mp4` — `media="(orientation: portrait)"`
+  2. `/media/hero-9x16.webm` — `media="(orientation: portrait)"`
+  3. `/media/hero-16x9.mp4`
+  4. `/media/hero-16x9.webm`
+- **Posters:** `hero-first-frame.jpg` (landscape) / `hero-mobile-first-frame.jpg` (portrait) while loading; `hero-poster.jpg` / `hero-mobile-poster.jpg` on `ended` and for reduced motion.
+- `prefers-reduced-motion: reduce` means no autoplay, the ended poster and a centred `Play the film` button. The poster also shows from first paint through CSS, so nothing moves before hydration.
+- `Experience it with sound` sets `currentTime = 0` and `muted = false`, then calls `play()`. It works from the loading, paused and ended states and toggles to `Mute` (`aria-pressed`).
+- The duration is read from the video element, never hardcoded.
+
+**Reason.** The film is the signature element of P01 and a Definition-of-Done line. A loop makes `Watch again` and the ended state meaningless.
+**Closes:** F-001, F-002, C-01, C-02.
+**Supersedes:** PRD V-06 and SRS HOME-01 "`autoplay muted playsinline loop`" (the `loop` part), and the WebM-first ordering in SRS HOME-01.
+**Assets note.** The delivered WebM files (`HERO DESKROP (USE).webm`, `HERO MOBILE (USE).webm`) were copied, not renamed, to `hero-16x9.webm` and `hero-9x16.webm`, so the URLs have no spaces. The originals are untouched and can be deleted. The portrait posters `hero-mobile-first-frame.jpg` and `hero-mobile-poster.jpg` have **not been delivered**. Until they arrive, the portrait slots point at the landscape posters (`object-fit: cover` crops them). The constants are in `components/film.tsx`.
+
+## D2 — Assistants approve transcripts
+
+**Decision.** `approveTranscript` is allowed for the **owner and the assistant** (staff + MFA), and both see `Approve and publish transcript`. Publish, unpublish, archive and delete of audio and lessons stay **owner-only**.
+**Reason.** PRD BR-14: "public only after an owner **or assistant** approves it". This is also in the PRD §5 permission matrix.
+**Closes:** F-003. **Supersedes:** the owner-only guard in the v0 mock.
+
+## D3 — Saving never changes publish state
+
+**Decision.** `saveLesson`, `saveAudio` (and every other save) keep the existing `status` for every role. Only the owner's `setStatus` changes `status`. A new lesson is created as `draft`.
+**Reason.** PRD BR-06 and the permission matrix. An edit must never silently unpublish paid content, and assistants must never change publish state.
+**Closes:** F-004.
+
+## D4 — Review mode
+
+**Decision.** `NEXT_PUBLIC_REVIEW=1` (with mocks on) is the only switch for:
+- the floating role switcher,
+- the MFA mock (any 6 digits),
+- review-only sample prices: **Tier 1 = 4900 pence (£49.00)**, shown with a visible `Review price` badge so it can't be mistaken for launch content.
+
+When `NEXT_PUBLIC_REVIEW` is unset, prices stay `null` (`£[PRICE]`, buy disabled), the switcher is hidden and every visitor is a Visitor. This works the same under `next dev` and `next start`, so a deployed preview can be reviewed.
+**Reason.** The `NODE_ENV` gate made every gated state unreviewable on a production build, and M04 was unreachable because every price was `null`.
+**Closes:** F-019, F-022, C-06, C-08. **Supersedes:** `REVIEW = USE_MOCKS && NODE_ENV !== 'production'`.
+
+## D5 — Theme and colour system
+
+**Decision.**
+- **Theme toggle** in two places: an icon button in the header (sun/moon, `aria-label="Switch to dark mode"` / `"Switch to light mode"`) and the footer select `Light / Dark / System`. The choice is saved in `localStorage` (`rts-theme`) and applied before paint by a tiny inline script in `<head>`, so there is no flash. `System` follows `prefers-color-scheme` live.
+- **Logos:** light logo on light surfaces, dark logo on dark surfaces and over the film.
+- **60 / 30 / 10 colour rule** (client direction):
+
+| Share | Role | Light | Dark | Where |
+|---|---|---|---|---|
+| **60 %** | Dominant neutral | `--bg #FFFFFF`, `--surface #FAF7F2`, `--line #E8E0D5` | `--bg #14100D`, `--surface #1E1814`, `--line #3A2F27` | Page and most section backgrounds, cards, reading surfaces (Philosophy, legal, transcripts), admin canvas |
+| **30 %** | Secondary brand: earthy brown | `--ink #3B2A20`, `--ink-muted #6B5A4E`, `--clay #9C6B48` (outlines, icons, text on white), `--clay-text #80563A` (eyebrows and small clay text on surface/sand, because `--clay` is 4.26:1 on surface), `--sand #E8D9C6`, footer `#3B2A20` | `--ink #F4EEE3`, `--ink-muted #CDBFAF`, `--clay #D9B48F`, `--sand #2A211B`, footer `#0F0C0A` | Header text and nav, all headings and body text, footer band, anchor bands (Home "Three ways in", coaching and closing on sand/surface), eyebrows, outlines, Tier 1 surfaces, admin sidebar |
+| **10 %** | Accent: blue | `--blue #3D6488`, hover `--blue-hover #2F5577`, `--blue-soft #A7C4DE` | `--blue #A7C4DE`, hover `#C3D7EA`, text on blue `#14100D` | **Interaction only:** primary buttons, links, focus rings, active states, progress fills, the sound button, toggles. `--blue-soft` is only for subtle hover and selected backgrounds |
+
+- **No large blue section backgrounds.** The Home coaching band is a sand band with a blue CTA. Tier 3's soft-blue theme is a product identity and stays, scoped to Tier 3 surfaces.
+- **Buttons:** primary = blue filled · secondary = brown outline · tertiary = blue text link. Never brown-filled primary CTAs.
+- Inside sand bands, text links use `--blue-hover` (5.65:1). Plain `--blue` is 4.49:1 on sand, which is fine for button fills (UI, 3:1) but not for text.
+- **Contrast targets:** ≥ 4.5:1 for text and ≥ 3:1 for UI components, in both themes. The computed ratios are listed in the comment block at the top of `app/globals.css`, and `node scripts/contrast.mjs` recomputes them.
+
+**Closes:** F-034, F-029. **Supersedes:** structure §4 P01-7 "soft-blue band (`--blue-soft`)" for the Home coaching band, and structure §1.2 "toggle in footer" (it is now in the header too).
+
+## D6 — Server boundary
+
+**Decision.** All member and staff reads and mutations run as **Server Actions**. `app/actions/*.ts` files are thin `'use server'` wrappers with the **same function names and signatures** as the `lib/services/*` modules. The services and the mock store are `import 'server-only'` modules. Client components never import `lib/services/*`. Identity, MFA and `?mockError=1` are resolved per request from cookies and the `Referer` header through an `AsyncLocalStorage` request context. The mock store lives in server memory (`globalThis`), so all reviewers of one running instance share it.
+- `requestUpload` receives the file's `{name, type, size}`, not the bytes. The mock never uploads, and the real flow uploads directly to R2 with a presigned PUT (SRS §9).
+
+**Reason.** SRS SEC-03 and §9: privileged queries must never ship to the browser.
+**Closes:** F-013.
+
+## D7 — Caching
+
+**Decision.** `cacheComponents` is on. Public pages render **without cookies or search params**. Public reads go through `lib/services/public.ts` (`'use cache'`, `cacheLife('max')`, tags `pages`, `audio`, `tiers`, `settings`), and save actions call `updateTag(...)`. Editorial overlays (draft banners, page edits) only appear when `REVIEW` is on. `?mockError=1` on server-rendered public pages is handled by a client gate, so it doesn't make the route dynamic.
+**Reason.** SRS §13: public pages must stay cacheable on a cold-starting single instance.
+**Closes:** F-011.
+
+## D8 — Request-time gate
+
+**Decision.** `proxy.ts` (Next 16's replacement for `middleware.ts`) gates `/admin/*` (except `/admin/security`) on a staff identity **and** a matching MFA cookie, and gates `/account/*` on a signed-in identity. Every server action re-checks role and MFA (`guard()`). The client-side redirect stays as UX only.
+**Closes:** F-012.
+
+## D9 — Markdown
+
+**Decision.** `react-markdown` + `rehype-sanitize` run behind the existing `Article` component. The 68ch prose styles, the Avatar / Core Awareness comparison and the `#### ` section anchors are kept. Raw HTML is never rendered.
+**Closes:** F-024.
+
+## D10 — Security headers
+
+**Decision.** Every response gets `Content-Security-Policy-Report-Only` (self, Stripe, Cal.com, R2, Supabase; `frame-ancestors 'none'`; `frame-src` allows Cal.com and Stripe), `Strict-Transport-Security` (2 years, `includeSubDomains`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` and a restrictive `Permissions-Policy`.
+- The CSP stays **report-only** and needs `'unsafe-inline'` for scripts, because statically prerendered pages can't carry per-request nonces. Move to an enforced, nonce-based CSP once the real backend makes those routes dynamic.
+**Closes:** F-014.
+
+## D11 — Tooling
+
+**Decision.** The `lint`, `typecheck` and `test` scripts exist. ESLint uses the flat config with `eslint-config-next`, Vitest runs in jsdom, `.env.example` lists every SRS §18 variable (values empty), and `.github/workflows/ci.yml` runs install (frozen) → typecheck → lint → test → check-terms → build.
+**Closes:** F-027, F-035.
+
+## D12 — Auth route stubs
+
+**Decision.** The `/auth/callback` and `/auth/confirm` route handlers exist as stubs. They accept `next` only as a same-origin relative path (`/x`, never `//x` or `/\x`), otherwise they use `/account/library`, and they redirect there. Each is marked `TODO(backend): Supabase`.
+**Closes:** C-07.
+
+## D13 — Admin text size
+
+**Decision.** Staff choose how large the admin text is: **Standard**, **Large** or **Extra large**.
+- The first time a staff member reaches the admin (after MFA), a dialog asks them to choose. Picking an option previews it live, `Use this size` saves it, and Escape keeps Standard. They are not asked again.
+- A `Text size` control at the bottom of the admin menu reopens the dialog at any time.
+- The choice is stored in `localStorage` (`rts-text`) and applied to `<html data-text>` by the same pre-paint head script as the theme (D5), so there is no flash. Every admin font size, control height, table padding and the sidebar width scale from one CSS variable, `--ts` (1 · 1.18 · 1.36). The public site is unaffected.
+- Standard itself is larger and more spacious than v0: admin body text 17 px (was 15 px), labels 15 px (was 13 px), roomier sidebar, tables, cards and section gaps.
+- Copy: `docs/content.md` §8 (lines 558–563), appended so existing line-keyed copy is unchanged.
+
+**Reason.** Client feedback (23 Nov 2026): the admin text should be bigger, and the owner prefers large type. A per-person setting keeps the default comfortable while letting anyone go larger.
+**Backend.** Also store it on the staff profile so it follows them across devices (roadmap S2.P4).
+
+## D14 — Contact page and admin inbox
+
+**Decision.** A public **Contact** page (`/contact`, P15) with a feedback form, and a **Messages** inbox in the admin (`/admin/messages`, A12).
+- **Form:** name, email, topic (four fixed choices) and message (10–5,000 characters). The same rules (`lib/contact.ts`) run in the browser and again in the server action. A hidden spam-trap field makes bot submissions look successful but stores nothing.
+- **Where messages go:** each message is stored for the admin inbox **and** emailed to the owner as an alert (content §10). In the mock build nothing is emailed; the alert template is a preview in `lib/services/emails.ts`.
+- **Who reads them:** owner **and** assistant (staff + MFA), so support questions can be answered without the owner. Members and visitors never see messages.
+- **Statuses:** `new` → `read` → `archived`. Opening a message marks it read. Replies are sent from her own email app via a `mailto:` link, so there is no in-app reply.
+- **Safety:** visitor-written text is shown as plain text (never through `Copy` or Markdown), and the email rule is strict enough to be safe in a `mailto:` link.
+- **Links:** `Contact` is the sixth item of the main navigation (`nav` in `lib/editorial.ts`): header, menu (06) and footer Explore. Between 768 and 1099 px the header shows only the first five, and Contact stays in the menu. The page is in the sitemap. *Supersedes structure §1's five-item header nav (client request).*
+- **Copy:** `docs/content.md` §9–§10 is a **draft awaiting client approval**, including `[REPLY TIME — client to confirm]`.
+
+**Reason.** Client request (23 Nov 2026): a contact page with a feedback form, sent by email and readable in the admin.
+**Backend.** Roadmap: `contact_messages` table and RLS (S1.P1, S1.P3), real insert with a rate limit (S3.P4), owner email alert (S6.P2).
+
+## D15 — New pages open at the top
+
+**Decision.** Every link to another page (header, menu, footer, buttons) opens the destination at the very top, so the hero shows first.
+- `<html data-scroll-behavior="smooth">`: Next 16 no longer turns off the site's `scroll-behavior:smooth` during navigation unless asked. Without it the page-change scroll was animated and got cut short while the new page streamed in.
+- `components/scroll-reset.tsx` (mounted in the Shell) scrolls to the top on every pathname change. Next on its own only brings the new page's content into view, below the header and hero edge.
+- Not changed: back/forward keeps the browser's saved position, `#section` links still jump to their section (Philosophy contents), and query-only changes (filters, `?sent=1`) don't scroll.
+
+**Reason.** Client feedback (23 Nov 2026): menu links and buttons landed mid-page, so visitors had to scroll up to check where they were.
+
+## D16 — Home page revamp: scrollytelling with image slots
+
+**Decision (24 Nov 2026).** The Home page becomes a scroll story, aiming for a "premium, immersive meditation app" feel **strictly inside the D5 palette**:
+1. The film (D1), which slowly zooms and dims as you scroll.
+2. Welcome copy that lights up word by word.
+3. A sideways-scrolling **free audio row** with large artwork and play buttons (snap-scrolling on touch, ← → buttons on desktop).
+4. Three **full-screen photo chapters** (Philosophy, Courses with tier price chips, Coaching). Each is pinned while the next slides over it.
+5. A closing "Unplug. Remember. Return." on sand.
+
+There is also a top progress line (clay) and chapter dots (desktop only). The header stays see-through over any `[data-dark]` photo section.
+- **Image slots** are hard-coded in `lib/home-media.ts` (Unsplash placeholders). Audio cards use `coverUrl` when it is set, else the placeholder art. `images.unsplash.com` and `images.pexels.com` are allowed in `images.remotePatterns` and in CSP `img-src` until the owner's images are on R2.
+- On photos, the primary button uses `#A7C4DE` on `#14100D`, the same pairing as the brown Tier 1 surface, so blue stays interaction-only.
+- Under reduced motion every effect is off and all content shows statically.
+- The "Three ways in" cards and the separate tier grid are dropped from Home. The chapters and the audio row cover them.
+
+**Reason.** Owner feedback: the site felt bland. Mockups were reviewed and approved (A's photo sections mixed with C's audio rows).
+
+---
+
+## D17 — Listening pages and immersive player
+
+**Decision (24 Nov 2026).** The same artwork-led treatment as Home (D16), strictly inside the D5 palette:
+- **`/listen`:** a featured-audio photo hero (the newest audio for now; TODO(backend): owner-chosen), category chips, then one sideways artwork row per category. Signed-in members also see a "Continue listening" row with their in-progress course lesson (free audio has no saved progress yet). A photo "Ready to go deeper?" link to courses sits at the end. A single category shows a wrapping grid of artwork cards.
+- **Audio page:** the cover fills the hero, with a frosted-glass player (play, drag-to-seek, ±15 s, speed). A details sidebar sits beside the transcript, and an "Up next" card replaces Previous / Next.
+- **Artwork:** `coverUrl` when set, else placeholder art by sort order (`coverFor` in `lib/home-media.ts`). Cards of 5 minutes or less are square.
+- **Player:** the bottom bar gains cover art and a thin progress line. Tapping it, or the ⌃ button, opens **Now playing, option B (immersive)**: the artwork fills the view and drifts slowly, a breathing orb sits in the middle, with large play/pause, ±15 s, speed, a **sleep timer** (5–60 min, then pause) and a link to details and transcript. It is full screen on phones and a large centred panel on laptops. It is a modal dialog: focus is trapped, Escape closes it and focus returns. It is static under reduced motion.
+
+**Reason.** Owner approved the listen mockups (library, audio page) and chose player option B.
+
+---
+
+## D18 — Course pages revamp
+
+**Decision (24 Nov 2026).** Course pages follow the same photo-led treatment, strictly inside D5. Tier identities stay: brown, white with a clay outline, and soft blue.
+- **Tier cards everywhere** (`/courses`, the tier page and My library) show the tier photo on top and the tier colour panel below. Visitors see lessons, hours and price. Owners see a progress ring and "Continue". The whole card is one link.
+- **`/courses`:** a photo hero, "How it works" as three numbered steps joined by a line, the tier cards and the FAQ.
+- **Tier page:** the tier photo fills the hero, tinted with the tier colour (brown or blue; Tier 2 uses the neutral scrim). It shows the price, Buy and "Listen to a free preview". Owners instead see their progress and Continue (to the first unfinished lesson). Next comes a stats row (lessons, hours, modules, for life), then the modules as a numbered journey of collapsible sections with per-lesson status for owners, then "What you get", the other tiers, and a buy bar that sticks to the bottom for visitors once the hero scrolls away.
+- **Lesson page:** a slim header in the tier colour with the breadcrumb, "Lesson n of N" and a tier progress bar for owners. The lesson plays from a photo "stage" with the shared glass player, plus the resume prompt. A "Lesson complete" card offers the next lesson. The "In this tier" list is grouped by module with done / in-progress / not-started dots (still a bottom sheet on phones).
+- **Images:** one slot per tier, `tierArt` in `lib/home-media.ts`, plus `coursesHero`. Per-lesson progress is read lesson by lesson for now (TODO(backend): one batched read per tier).
+
+**Reason.** Owner approved the course mockups (24 Nov 2026).
+
+---
+
+## D19 — Member dashboard and account revamp
+
+**Decision (25 Nov 2026).** The same photo-led treatment, strictly inside D5:
+- **My library:** a photo hero with the member photo and "Good morning/afternoon/evening, [name]." It is followed by a large **Continue your practice** card in the tier colours: lesson artwork, a breathing orb and a progress bar; **Resume plays from the saved spot and opens the full player** (`expand()` on the player). Then a calm summary (lessons completed, lessons to go, tiers owned). Then **My tiers**: owned tier cards with a "Next up" line, followed by tiers not yet owned. Then a **Next up** row (the next lesson in each owned tier plus free audio). New members get a welcome card with three steps instead of empty sections.
+- **Not built yet (needs backend data):** "Time listened" and the "This week" chart from the mockup. There is no listening history to draw them from.
+- **Account:** the same features as before (photo, name, email, purchases, sign out, delete), now in panels with a side menu (a sideways scroller below 1024 px). Purchases show the tier photo. **Preferences** is new: theme (Light/Dark/System, same setting as the header and footer) and **text size** (Standard/Large/Larger). Text size reuses `rts-text` / `--ts` from D13 and now also scales public **reading text** (`.prose`, transcripts). The rest of the public site is unchanged.
+- **Images:** `libraryHero` and `libraryWelcome` in `lib/home-media.ts`.
+
+**Reason.** Owner approved the dashboard mockups (25 Nov 2026).
+
+---
+
+## D20 — Admin revamp
+
+**Decision (25 Nov 2026).** The admin keeps D5 and D13 (every size scales with `--ts`), with a calmer, more visual layout:
+- **Sidebar** grouped into Overview, Content, People and Site, with an icon per area and the signed-in person at the top. The current page is marked with a blue edge on white. On phones it remains one sideways row (group labels hidden).
+- **Dashboard** (`components/admin/dashboard.tsx`): a greeting on a photo (`adminHero`) with quick actions. **Needs your attention** shows new messages, transcripts to review and failed transcripts; a zero turns green with "All clear". **At a glance** tiles: Members with a running-total sparkline, Tier purchases (owner only), Free audio plays ("Counting starts when the site goes live"), and Lessons published. Two charts: **New members per week** (12 weeks, from `joinedAt`, with crosshair tooltip and table view) and **Members per tier**. A **recent activity timeline** grouped by day, and **content at a glance**.
+- **Charts** (`components/admin/charts.tsx`): one series each in clay, so blue stays interaction-only. Each has a text summary, a hover tooltip and a "View as table" toggle.
+- **Free audio list:** visual rows showing cover, status (dot plus word), length and transcript state, with drag-to-reorder kept. Status chips show counts, alongside a category filter and search. Items without their own cover show "Add cover".
+- **Members:** three summary tiles; the table shows photo, name and email together, tiers as tier-coloured chips, and a progress bar.
+- **Not built yet (needs backend data):** audio play counts, revenue, and purchase trends. They are labelled as coming, never faked.
+
+**Reason.** Owner approved the admin mockups (25 Nov 2026).
+
+---
+
+## D21 — Smaller pages revamp
+
+**Decision (25 Nov 2026).** The same photo-led treatment, strictly inside D5. Her copy is unchanged.
+- **Philosophy:** a photo hero and a thin clay reading-progress line. The sticky side column has the contents list plus an estimated reading time. The opening paragraph has a drop cap. **Pull quotes are her own `>` lines** in the page text, shown as large sand bands; she picks them in the admin Pages editor, so no new screen is needed. The Avatar / Core Awareness pair shows as two contrasting cards (neutral and brown). The page ends with a photo card for "Explore the Audio Sessions" (existing heading kept).
+- **About:** a portrait-led split, with her photo slot on one side and her story on the other, followed by the two existing buttons.
+- **Coaching:** a brown split hero with the existing heading and intro and her portrait slot. The four session details are cards overlapping the hero. Three booking steps follow, then the booking panel (Cal.com placeholder and fallback unchanged) beside the booking copy and wellbeing note.
+- **Contact:** a photo panel with the heading, intro, direct email and care note, beside the form. Topics are tap-to-pick chips (still radio inputs). The message has a character count.
+- **Sign in and sign up:** a split screen with a photo, the logo and her line "You are not the avatar." beside the form. It is a short photo band on phones. The sign-up reasons and practice options are chips, and the step bar is clay.
+- **Images:** `pageArt` in `lib/home-media.ts`.
+- **Not built:** the "How I work" cards on About and the reply time and social links on Contact. They have no content or settings fields yet.
+- **Fix:** the course "How it works" class was renamed `steps` → `how-steps`, so it no longer restyles the sign-up step bar.
+
+**Reason.** Owner approved the smaller-pages mockups (25 Nov 2026).
+
+---
+
+## Conflicts also resolved
+
+| ID | Decision |
+|---|---|
+| **C-03** | Base UI (`@base-ui/react`, shadcn v4's primitive layer) is accepted in place of Radix. SRS §4's "Radix" is illustrative. |
+| **C-04** | The player gains volume, mute and keyboard shortcuts (Space, ←/→ ±15 s, ↑/↓ volume) scoped to the focused player. Structure §3 MiniPlayer is read as including them. |
+| **C-05** | The Philosophy sticky contents with scroll-spy is exempt from "no client JS on Philosophy/Legal beyond the header". |
+| **C-09** | The hero poster is a static asset (`<video poster>` and a plain `<img>` overlay). Every other image goes through `next/image` with explicit `sizes`. |
+| **C-10** | Tokens use the documented names (`--ink-muted`, `--blue-soft`, `--success`, `--warning`, `--danger`). The old `--muted` and `--soft` remain as aliases. |
+
+## Copy notes
+
+- `content.md` is authoritative over the audit's copy appendix. `content.md` uses an em dash in `Failed — retry` (A02, line 439) and in the footer placeholder (line 57), so both keep the em dash. The audit's F-030/F-033 hyphen claims were incorrect.
