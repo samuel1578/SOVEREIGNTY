@@ -1,6 +1,7 @@
 import {deployGuardError} from './lib/env-guard.mjs'
 
-// PLAN.md Sprint 0.2 — a production deploy (DEPLOY_TARGET=production) must never ship review mode or mocks.
+// PLAN.md Sprint 0.2 / F-04 — DEPLOY_TARGET is required, and production must never ship review mode or mocks.
+// This file also loads on `next start`, so the running environment is checked too.
 const guardError=deployGuardError(process.env)
 if(guardError)throw new Error(guardError)
 
@@ -27,6 +28,14 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
+  // F-04 — inlined at build time, also when unset, so a runtime variable can never switch review mode or mocks on.
+  env: {
+    RTS_BUILD_TARGET: process.env.DEPLOY_TARGET,
+    NEXT_PUBLIC_USE_MOCKS: process.env.NEXT_PUBLIC_USE_MOCKS ?? '',
+    NEXT_PUBLIC_REVIEW: process.env.NEXT_PUBLIC_REVIEW ?? '',
+  },
+  // F-06 — same limit as MAX_IMAGE_PIXELS (lib/image-upload.ts), enforced by sharp on the real pixels.
+  experimental: { imgOptMaxInputPixels: 50_000_000 },
   // D7 — 'use cache' + cacheTag for public reads.
   cacheComponents: true,
   partialPrefetching: true,

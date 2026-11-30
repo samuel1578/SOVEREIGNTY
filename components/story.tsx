@@ -31,7 +31,12 @@ export function ScrollStory({chapters,children}:{chapters:{id:string;label:strin
         const r=p.getBoundingClientRect(),t=still?1:clamp((vh*.85-r.top)/(r.height+vh*.35)),w=p.querySelectorAll('.w')
         w.forEach((n,i)=>n.classList.toggle('lit',i/w.length<t))
       })
-      el.querySelectorAll<HTMLElement>('.chap').forEach(c=>c.style.setProperty('--c',still?'0':String(Math.max(-1,Math.min(1,-c.getBoundingClientRect().top/vh)))))
+      el.querySelectorAll<HTMLElement>('.chap').forEach(c=>{
+        c.style.setProperty('--c',still?'0':String(Math.max(-1,Math.min(1,-c.getBoundingClientRect().top/vh))))
+        // PLAN.md Sprint 3.1 — a chapter taller than the screen pins only once its bottom is in view,
+        // so the next chapter never slides over content that hasn't been seen yet.
+        c.style.setProperty('--stick',Math.min(0,vh-c.offsetHeight)+'px')
+      })
       let a=0;chapters.forEach((c,i)=>{const s=document.getElementById(c.id);if(s&&s.getBoundingClientRect().top<vh*.5)a=i});setActive(a)
       const probe=document.elementFromPoint(innerWidth-30,vh/2);setLight(!!probe?.closest('[data-dark]'))
     }

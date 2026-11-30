@@ -1,17 +1,17 @@
-import Image from 'next/image'
 import {Fragment} from 'react'
 import {Film} from './film'
 import {Action,Copy} from './editorial'
 import {ScrollStory,Words,AudioRail,TierChips} from './story'
 import {copy} from '@/lib/copy'
-import {homeChapters,type ImageSlot} from '@/lib/home-media'
+import type {SlotKey} from '@/lib/home-media'
+import {SlotImage} from './slot-image'
 
 const chapters=[{id:'top',label:'Film'},{id:'welcome',label:'Welcome'},{id:'listen-now',label:'Free audio'},{id:'philosophy',label:'The philosophy'},{id:'courses',label:'Courses'},{id:'coaching',label:'1:1 coaching'},{id:'return',label:'Unplug. Remember. Return.'}]
 
 /** Full-screen photo chapter. Pinned while the next one slides over it. */
-function Chapter({id,img,n,children}:{id:string;img:ImageSlot;n:number;children:React.ReactNode}){
+function Chapter({id,img,n,children}:{id:string;img:SlotKey;n:number;children:React.ReactNode}){
   return <section className="chap reveal" id={id} data-dark aria-labelledby={id+'-h'}>
-    <div className="chap-bg"><Image src={img.src} alt={img.alt} fill sizes="100vw"/></div>
+    <div className="chap-bg"><SlotImage slot={img} fill sizes="100vw"/></div>
     <div className="chap-text"><span className="chap-count" aria-hidden>0{n} / 03</span>{children}</div>
   </section>
 }
@@ -34,19 +34,19 @@ export function Home({welcome=copy('home.welcome')}:{welcome?:string}){
     </section>
 
     <div className="chapters">
-      <Chapter id="philosophy" img={homeChapters.philosophy} n={1}>
+      <Chapter id="philosophy" img="home.chapter.philosophy" n={1}>
         <small className="eyebrow">The philosophy</small><h2 id="philosophy-h">{copy('home.philosophy.heading')}</h2>
         {teaser&&<p><Copy s={teaser}/></p>}
         <blockquote>{copy('home.philosophy.quote')}</blockquote>
         <Action href="/philosophy">Read the full philosophy</Action>
       </Chapter>
-      <Chapter id="courses" img={homeChapters.courses} n={2}>
+      <Chapter id="courses" img="home.chapter.courses" n={2}>
         <small className="eyebrow">Courses</small><h2 id="courses-h">{copy('home.courses.heading')}</h2>
         <p><Copy s={copy('home.courses.body')}/></p><TierChips/>
         <Action href="/courses">View the tiers</Action>
         <p className="chap-fine">Prices in GBP. Tax is calculated at checkout.</p>
       </Chapter>
-      <Chapter id="coaching" img={homeChapters.coaching} n={3}>
+      <Chapter id="coaching" img="home.chapter.coaching" n={3}>
         {/* C3 — her exact wording (verbatim keys), rendered as plain text. */}
         <small className="eyebrow">1:1 coaching</small><h2 id="coaching-h">{copy('coaching.card.heading')}</h2>
         <p>{copy('coaching.card.body')}</p>

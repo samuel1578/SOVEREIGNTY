@@ -7,14 +7,15 @@ import {Button} from './ui/button'
 import {sendMagicLink,signInWithGoogle} from '@/app/actions/auth'
 import {Copy} from './editorial'
 import {copy} from '@/lib/copy'
+import {safeNext} from '@/lib/redirect'
 import {intentTier} from '@/lib/intent'
-import {pageArt} from '@/lib/home-media'
+import {SlotImage} from './slot-image'
 
 /** D21 — split screen: a calm photo with her line on one side, the form on the other (a short photo band on phones). */
 export function AuthLayout({children}:{children:ReactNode}){
   return <div className="auth-photo-split">
     <div className="auth-photo" aria-hidden>
-      <Image src={pageArt.auth.src} alt="" fill priority sizes="(max-width:1023px) 100vw, 52vw"/>
+      <SlotImage slot="page.auth" alt="" fill priority sizes="(max-width:1023px) 100vw, 52vw"/>
       <Image className="auth-photo-logo" src="/brand/rts-logo-dark.png" alt="" width={1600} height={507} sizes="220px"/>
       <blockquote>&ldquo;{copy('auth.panel.heading')}&rdquo;</blockquote><small>{copy('auth.panel.sub')}</small>
     </div>
@@ -34,7 +35,7 @@ export function SignIn(){
   useEffect(()=>{if(!sent||!left)return;const id=setInterval(()=>setNow(Date.now()),300);return()=>clearInterval(id)},[sent,left])
   async function submit(){
     setBusy(true);setMsg('')
-    const r=await sendMagicLink(email,q.get('next')||undefined)
+    const r=await sendMagicLink(email,safeNext(q.get('next')))
     setBusy(false)
     if(!r.ok){setMsg(r.error);return}
     setUntil(Date.now()+60000);setNow(Date.now())

@@ -4,8 +4,10 @@ import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {GripVertical,Plus} from 'lucide-react'
 import Image from 'next/image'
-import {coverFor} from '@/lib/home-media'
+import {coverFor,focalStyle} from '@/lib/home-media'
+import {useImages} from '../slot-image'
 import * as api from '@/app/actions/admin'
+import {canChangeLiveTranscript} from '@/lib/permissions'
 import {validateUpload,UPLOAD_ERRORS} from '@/lib/upload'
 import {formatDuration} from '@/lib/format'
 import {Field,Table,ts,statuses,useAdmin,values} from './shared'
@@ -46,7 +48,7 @@ function AudioEditor({a}:{a:AudioItem}){
       <Field label="Title" value={a.title} required/>
       <label>Category<select name="Category" defaultValue={a.categoryId}>{d.categories.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select></label>
       <Field label="Short description" type="area" value={a.description}/>
-      <label>Cover image (optional)<input type="file" accept="image/*" onChange={e=>{const alt=e.currentTarget.form?.elements.namedItem('Alt text') as HTMLInputElement;if(alt)alt.required=!!e.currentTarget.files?.length}}/></label>
+      {/* PLAN.md Sprint 5.8 — the cover file input comes back with real cover uploads (media service). Until then it would do nothing. */}
       <Field label="Alt text" value={a.coverAlt}/>
     </form>
     <aside className="editor-side">
@@ -60,7 +62,7 @@ function AudioEditor({a}:{a:AudioItem}){
 }
 
 export function AudioAdmin({id}:{id?:string}){
-  const {d,run}=useAdmin(),router=useRouter(),[q,Q]=useState(''),[category,C]=useState(''),[status,S]=useState(''),[panel,P]=useState('')
+  const {d,run,owner}=useAdmin(),images=useImages(),router=useRouter(),[q,Q]=useState(''),[category,C]=useState(''),[status,S]=useState(''),[panel,P]=useState('')
   const a=d.audio.find(a=>a.id===id)
   if(id&&!a)return <Missing/>
   if(a)return <AudioEditor a={a}/>
@@ -75,9 +77,9 @@ export function AudioAdmin({id}:{id?:string}){
       <select aria-label="Category" value={category} onChange={e=>C(e.target.value)}><option value="">All categories</option>{d.categories.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select>
       <input className="list-search" aria-label="Search audio" placeholder="Search audio…" value={q} onChange={e=>Q(e.target.value)}/>
     </div>
-    {panel&&<Dialog close={()=>P('')} title={panel==='upload'?'Upload audio':'Manage categories'}>{panel==='upload'?<Upload done={id=>{P('');router.push('/admin/audio/'+id)}}/>:<>{d.categories.map(c=><p key={c.id}><Copy s={c.title}/></p>)}<form className="form-stack" onSubmit={async e=>{e.preventDefault();const f=values(e.currentTarget),id=crypto.randomUUID();if(await run(()=>api.saveCategory({id,title:f.Title,slug:id,description:f.Description,sortOrder:d.categories.length,status:'published'})))P('')}}><Field label="Title" required/><Field label="Description"/><button className="pill">Save</button></form></>}</Dialog>}
+    {panel&&<Dialog close={()=>P('')} title={panel==='upload'?'Upload audio':'Manage categories'}>{panel==='upload'?<Upload done={id=>{P('');router.push('/admin/audio/'+id)}}/>:<>{d.categories.map(c=><p key={c.id}><Copy s={c.title}/>{c.status==='draft'&&<> <span className="badge">{statuses.draft}</span>{owner&&<> <button type="button" className="textlink" onClick={()=>run(()=>api.saveCategory({id:c.id,title:c.title,slug:c.slug,description:c.description,sortOrder:c.sortOrder,status:'published'}))}>Publish</button></>}</>}</p>)}<form className="form-stack" onSubmit={async e=>{e.preventDefault();const f=values(e.currentTarget),id=crypto.randomUUID();if(await run(()=>api.saveCategory({id,title:f.Title,slug:id,description:f.Description,sortOrder:d.categories.length,...(owner&&{status:'published' as const})})))P('')}}><Field label="Title" required/><Field label="Description"/><button className="pill">Save</button></form></>}</Dialog>}
     {rows.length?<ol className="content-list">{rows.map(a=><li key={a.id} className="content-item" draggable onDragStart={e=>e.dataTransfer.setData('text/plain',a.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>run(()=>api.reorder('audio',e.dataTransfer.getData('text/plain'),a.id))}>
-      <span className="content-thumb"><Image src={coverFor(a)} alt="" fill sizes="72px"/>{!a.coverUrl&&<Link href={'/admin/audio/'+a.id} className="content-addcover" title="This audio shows placeholder art until you add a cover">Add cover</Link>}</span>
+      <span className="content-thumb"><Image src={coverFor(a,images).src} alt="" style={focalStyle(coverFor(a,images).focal)} fill sizes="72px"/>{!a.coverUrl&&<Link href={'/admin/audio/'+a.id} className="content-addcover" title="This audio shows placeholder art until you add a cover">Add cover</Link>}</span>
       <div className="content-main"><Link href={'/admin/audio/'+a.id}><b><Copy s={a.title}/></b></Link><small><Copy s={d.categories.find(c=>c.id===a.categoryId)?.title||''}/> · {formatDuration(a.durationSeconds)}</small></div>
       <span className={'st '+tone(a.status)}>{statuses[a.status]}</span>
       <span className="content-meta">Transcript<span className={'st '+tone(a.transcriptStatus)}>{ts(a.transcriptStatus)}</span></span>
@@ -87,14 +89,15 @@ export function AudioAdmin({id}:{id?:string}){
 }
 
 function Review({item}:{item:AudioItem|Lesson}){
-  const {run,confirm}=useAdmin(),[md,M]=useState(item.transcriptMd||''),[saving,S]=useState('')
+  const {run,confirm,owner}=useAdmin(),locked=item.status==='published'&&!canChangeLiveTranscript(owner?'owner':'assistant'),[md,M]=useState(item.transcriptDraftMd??item.transcriptMd??''),[saving,S]=useState('')
   const kind='moduleId' in item?'lesson':'audio'
   return <><div className="sticky-player"><Controls t={{id:item.id,kind,title:item.title,group:'Transcripts',duration:item.durationSeconds,getSourceUrl:source(item.id,kind)}}/></div>
-    <label className="form-stack">Transcript<textarea className="measure" rows={18} value={md} onChange={e=>{M(e.target.value);S('Saving…')}} onBlur={async()=>{if(saving==='Saving…'){if(await run(()=>api.saveTranscript(item.id,md)))S('Saved')}}}/></label>
+    <label className="form-stack">Transcript<textarea className="measure" rows={18} value={md} readOnly={locked} onChange={e=>{M(e.target.value);S('Saving…')}} onBlur={async()=>{if(saving==='Saving…'){if(await run(()=>api.saveTranscript(item.id,md)))S('Saved')}}}/></label>
     <small role="status">{saving}</small>
-    {/* D2 — owner and assistant can approve; publishing the audio itself stays owner-only. */}
-    <div className="filters"><button onClick={()=>run(()=>api.saveTranscript(item.id,md))}>Save draft</button><button onClick={()=>confirm('Approve this transcript? It will appear on the site with this audio.','Approve and publish transcript',()=>run(()=>api.approveTranscript(item.id,md)))}>Approve and publish transcript</button><button onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Regenerate</button></div>
-    {item.transcriptStatus==='failed'&&<p>The transcript couldn&apos;t be created. <button className="textlink" onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Try again</button></p>}</>
+    {item.status==='published'&&item.transcriptMd&&item.transcriptStatus!=='approved'&&<p className="fine">The site still shows the last approved transcript. Your changes appear once you approve them.</p>}
+    {/* F-02 — on live content only the owner (or the flag) may change the transcript; on drafts both can approve. */}
+    {locked?<p>Only the owner can change the transcript of live content.</p>:<div className="filters"><button onClick={()=>run(()=>api.saveTranscript(item.id,md))}>Save draft</button><button onClick={()=>confirm('Approve this transcript? It will appear on the site with this audio.','Approve and publish transcript',()=>run(()=>api.approveTranscript(item.id,md)))}>Approve and publish transcript</button><button onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Regenerate</button></div>}
+    {item.transcriptStatus==='failed'&&!locked&&<p>The transcript couldn&apos;t be created. <button className="textlink" onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Try again</button></p>}</>
 }
 
 export function Transcripts({id}:{id?:string}){

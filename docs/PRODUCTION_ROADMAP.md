@@ -167,7 +167,7 @@ Gives the project a repo, an env contract and the shared plumbing every later ph
 - **Do:**
   1. Add `zod` (pinned). Create `lib/env.ts` with `serverEnv` (`import 'server-only'`) and `publicEnv`, parsed lazily from the `.env.example` contract. Real-backend keys are required only when `USE_MOCKS` is false.
   2. Add `NEXT_PUBLIC_APP_ENV` = `local | staging | production` to `.env.example` and `lib/config.ts`.
-  3. Guard: if `APP_ENV=production` and (`USE_MOCKS` or `REVIEW`), throw at boot and fail `next build`. Unit-test it.
+  3. Guard: done as `DEPLOY_TARGET` (`local`, `preview` or `production`, required; `lib/env-guard.mjs`, `lib/runtime-target.ts`). Use it instead of `APP_ENV`.
   4. Point `lib/config.ts` reads at `lib/env.ts`, keeping the exported names.
 - **Exit gate:** baseline gate green, plus a new `tests/env.test.ts` (valid, missing and production+mocks cases).
 
@@ -483,7 +483,7 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 - **Needs:** 👤 Hostinger Cloud Node.js web app linked to the GitHub repo. 👤 Staging Supabase project. `rts-audio-dev`. Stripe test mode. Staging domain.
 - **Do:**
   - `supabase link` to staging, then `supabase db push --dry-run`, then `push`.
-  - Write `docs/OPERATIONS.md` § Deploy: the hPanel env var list (from `.env.example`, `APP_ENV=staging`, `USE_MOCKS=false`, `REVIEW` empty), the build and start commands, and the Node version.
+  - Write `docs/OPERATIONS.md` § Deploy: the hPanel env var list (from `.env.example`, `DEPLOY_TARGET=production`, `NEXT_PUBLIC_USE_MOCKS` and `NEXT_PUBLIC_REVIEW` empty), the build and start commands, and the Node version.
   - Register the Stripe webhook endpoint for staging and the transcription webhook.
   - Update the auth redirect allow-list for staging.
 - **Exit gate:** staging `/api/health` returns `ok:true` with the DB check.

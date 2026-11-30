@@ -1,2 +1,3 @@
-/** See lib/env-guard.mjs (PLAN.md Sprint 0.2). */
-export function deployGuardError(env: Record<string, string | undefined>): string | null
+export declare const DEPLOY_TARGETS: readonly string[]
+export declare function isDemoTarget(target: string | undefined): boolean
+export declare function deployGuardError(env: Record<string, string | undefined>): string | null

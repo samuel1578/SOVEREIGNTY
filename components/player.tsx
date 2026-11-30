@@ -2,16 +2,19 @@
 import {createContext,useContext,useState,useRef,useEffect,useCallback,type ReactNode,type KeyboardEvent,type CSSProperties} from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import {usePathname} from 'next/navigation'
 import {Play,Pause,ChevronUp,ChevronDown,X,Rewind,FastForward,RotateCcw,RotateCw,Volume2,VolumeX} from 'lucide-react'
 import {saveProgress} from '@/app/actions/member'
 import {clock,isComplete} from '@/lib/format'
-import {audioArt} from '@/lib/home-media'
+import {focalStyle} from '@/lib/home-media'
+import type {FocalPoint} from '@/lib/media-types'
+import {useImages} from './slot-image'
 import {Copy} from './editorial'
 import type {Result} from '@/lib/types'
 
 /** `duration` comes from the item's `durationSeconds`; the element's real duration wins once known (F-006).
  *  `cover` and `href` feed the now-playing view (artwork, link to details and transcript). */
-export type Track={id:string;title:string;group:string;kind:'audio'|'lesson';duration:number;getSourceUrl:()=>Promise<Result<string>>;cover?:string;href?:string}
+export type Track={id:string;title:string;group:string;kind:'audio'|'lesson';duration:number;getSourceUrl:()=>Promise<Result<string>>;cover?:string;focal?:FocalPoint;href?:string}
 /** Sleep timer: minutes chosen and the time (ms) playback pauses. */
 type Sleep={min:number;at:number}|null
 export type Player={track:Track|null;playing:boolean;pos:number;duration:number;play:(t:Track,start?:number)=>void;seek:(p:number)=>void;skip:(d:number)=>void;toggle:()=>void;stop:()=>void;speed:number;rate:(n:number)=>void;volume:number;muted:boolean;setVolume:(v:number)=>void;toggleMute:()=>void;error:string;sleep:Sleep;setSleep:(min:number)=>void;expand:()=>void}
@@ -19,7 +22,7 @@ const C=createContext<Player>(null!);export const usePlayer=()=>useContext(C)
 const FAILED="This audio didn't start. Tap play to try again."
 
 export function PlayerProvider({children}:{children:ReactNode}){
-  const ref=useRef<HTMLAudioElement>(null),active=useRef<Track|null>(null),retried=useRef(false),last=useRef(0)
+  const images=useImages(),ref=useRef<HTMLAudioElement>(null),active=useRef<Track|null>(null),retried=useRef(false),last=useRef(0)
   const [track,setTrack]=useState<Track|null>(null),[playing,setPlaying]=useState(false),[pos,setPos]=useState(0),[known,setKnown]=useState(0)
   const [speed,setSpeed]=useState(1),[volume,setVol]=useState(1),[muted,setMuted]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false),[sleep,setSleepState]=useState<Sleep>(null)
   const opener=useRef<HTMLButtonElement>(null)
@@ -70,7 +73,7 @@ export function PlayerProvider({children}:{children:ReactNode}){
       <span className="mini-prog" aria-hidden style={{transform:`scaleX(${duration?Math.min(1,pos/duration):0})`}}/>
       <div className="row">
         <button className="mini-open" onClick={()=>setOpen(true)} aria-label={`Open the full player for ${track.title}`} tabIndex={-1}>
-          <Image className="mini-art" src={track.cover||audioArt[0]} alt="" width={44} height={44}/>
+          <Image className="mini-art" src={track.cover||images('audio.fallback.0').src} alt="" style={focalStyle(track.focal)} width={44} height={44}/>
           <span className="mini-text"><strong><Copy s={track.title}/></strong><small><Copy s={track.group}/></small></span>
         </button>
         <button className="icon" aria-label={playing?'Pause':'Play'} onClick={toggle}>{playing?<Pause/>:<Play/>}</button>
@@ -89,9 +92,12 @@ export function PlayerProvider({children}:{children:ReactNode}){
 /** Now playing (option B, immersive): artwork fills the view and drifts slowly, with a breathing orb.
  *  Full screen on phones, a large centred panel on laptops. Static under reduced motion. */
 function NowPlaying({close}:{close:()=>void}){
-  const p=usePlayer(),t=p.track!,panel=useRef<HTMLDivElement>(null),first=useRef<HTMLButtonElement>(null)
+  const images=useImages(),p=usePlayer(),t=p.track!,panel=useRef<HTMLDivElement>(null),first=useRef<HTMLButtonElement>(null)
   const [left,setLeft]=useState(0)
   useEffect(()=>{first.current?.focus();const html=document.documentElement,was=html.style.overflow;html.style.overflow='hidden';return()=>{html.style.overflow=was}},[])
+  // PLAN.md Sprint 3.2 — the player lives in the shell, so close the full view (and release the scroll lock) on any route change.
+  const path=usePathname(),openedAt=useRef(path)
+  useEffect(()=>{if(path!==openedAt.current)close()},[path,close])
   // Minutes left on the sleep timer, refreshed every 15 s.
   useEffect(()=>{if(!p.sleep)return;const at=p.sleep.at,f=()=>setLeft(Math.max(1,Math.ceil((at-Date.now())/60_000)));f();const id=setInterval(f,15_000);return()=>clearInterval(id)},[p.sleep])
   const onKey=(e:KeyboardEvent<HTMLDivElement>)=>{
@@ -103,7 +109,7 @@ function NowPlaying({close}:{close:()=>void}){
   return <div className="np" role="dialog" aria-modal="true" aria-label="Now playing" onKeyDown={onKey} onKeyUp={blockSpace}>
     <div className="np-backdrop" onClick={close} aria-hidden/>
     <div className="np-panel" ref={panel}>
-      <div className="np-bg" aria-hidden><Image src={t.cover||audioArt[0]} alt="" fill sizes="(max-width:767px) 100vw, 960px"/></div>
+      <div className="np-bg" aria-hidden><Image src={t.cover||images('audio.fallback.0').src} alt="" style={focalStyle(t.focal)} fill sizes="(max-width:767px) 100vw, 960px"/></div>
       <div className="np-top"><button ref={first} className="icon" aria-label="Close full player" onClick={close}><ChevronDown/></button><b>Now playing</b><span className="icon" aria-hidden/></div>
       <div className="np-orb" aria-hidden><i/></div><p className="np-orb-l" aria-hidden>Breathe with it</p>
       <div className="np-info"><h2><Copy s={t.title}/></h2><small><Copy s={t.group}/></small></div>

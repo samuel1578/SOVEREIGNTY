@@ -5,9 +5,8 @@ import {sendContactMessage} from '@/app/actions/contact'
 import {TOPICS,MESSAGE_MAX,validateContact,type ContactField,type ContactInput} from '@/lib/contact'
 import {copy} from '@/lib/copy'
 import {Copy} from './editorial'
-import Image from 'next/image'
 import {Mail} from 'lucide-react'
-import {pageArt} from '@/lib/home-media'
+import {SlotImage} from './slot-image'
 
 // D14 — P15 Contact. Copy: docs/content.md §9 (draft, awaiting client approval).
 type Errors=Partial<Record<ContactField,string>>
@@ -37,7 +36,7 @@ export function Contact(){
   // D21 — split layout: a calm photo with the direct email and care note, the form beside it.
   return <section className="contact-split">
       <div className="contact-photo">
-        <div className="contact-photo-bg"><Image src={pageArt.contact.src} alt={pageArt.contact.alt} fill priority sizes="(max-width:1023px) 100vw, 42vw"/></div>
+        <div className="contact-photo-bg"><SlotImage slot="page.contact" fill priority sizes="(max-width:1023px) 100vw, 42vw"/></div>
         <small className="eyebrow">Contact</small><h1>{copy('contact.heading')}</h1><p>{copy('contact.body')}</p>
         <div className="contact-meta"><p><Mail size={18} aria-hidden/><span><Copy s={copy('contact.directEmail')}/></span></p><p className="fine">{copy('contact.careNote')}</p></div>
       </div>

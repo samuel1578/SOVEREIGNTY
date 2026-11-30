@@ -1,98 +1,89 @@
 /**
- * Image slots (UI revamp, 2026-11-24; PLAN.md Sprint 2.1).
- * Hard-coded placeholder photos for now. Every slot is its own entry, even where two slots show the
- * same photo today, so each can be replaced on its own.
- * TODO(backend): move these into site settings so the owner can swap each image from the admin
- * (PLAN.md Sprints 4.1 and 5.6). Keep the slot keys in `slotDefs` stable so the swap is a data change only.
+ * Image slots — the read side (PLAN.md Sprints 2.1 and 4.1).
+ * `slotDefs` is the single source of slot definitions: the admin image screens, the mock service and the
+ * image_slots seed (Sprint 5.6) all read it. Public components read images by key with `getImage(key)`.
+ * Keep the keys stable so replacing an image is a data change only.
+ * Not slots: the film posters (D2), seo.default, per-item audio covers (`AudioItem.coverUrl`), logos,
+ * the menu emblem, avatars and videos.
  */
-
-/** An image slot. A meaningful image has alt text; a decorative one has alt="" and says so. */
-export type ImageSlot =
-  | { src: string; alt: string; decorative?: undefined }
-  | { src: string; alt: ''; decorative: true }
+import type {AudioItem,TierKey} from './types'
+import type {FocalPoint,ImageAspect,ImageSlotDef,PublicImage,SectionKey,SlotImages} from './media-types'
 
 const u = (id: string, w = 2000) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`
 // Pexels originals are very large, so ask for a compressed copy at the width each slot needs.
 const pexels = (path: string, w = 2000) => `https://images.pexels.com/photos/${path}?auto=compress&cs=tinysrgb&w=${w}`
-const decorative = (src: string): ImageSlot => ({ src, alt: '', decorative: true })
 
-export const homeChapters: Record<'philosophy' | 'courses' | 'coaching', ImageSlot> = {
-  philosophy: { src: u('photo-1544367567-0f2fcb009e0b'), alt: 'A person sitting quietly in meditation' },
-  courses: { src: pexels('73759/sea-ocean-water-light-73759.jpeg'), alt: 'Sunlight shining down through clear ocean water' },
-  coaching: decorative(pexels('5699454/pexels-photo-5699454.jpeg')),
+/** `alt` null marks the slot decorative. */
+const slot = <K extends string>(key: K, section: SectionKey, label: string, usage: string, aspect: ImageAspect, minWidth: number, defaultSrc: string, alt: string | null = null): ImageSlotDef & { key: K } =>
+  ({ key, section, label, usage, aspect, minWidth, defaultSrc, defaultAlt: alt ?? '', decorative: alt === null })
+
+/*
+ * How `aspect` and `minWidth` were chosen. Every slot renders with object-fit:cover, so the aspect is the
+ * crop the photo gets on a laptop and the minimum width is what it needs to stay sharp there.
+ *  - Full-bleed chapters and heroes (`sizes` 100vw; min-height 68–100svh): 16:9, 1920px. The chapter photo
+ *    is also scaled by 1.18, and phones crop a tall slice of it, which the focal point controls.
+ *  - Tier photos are the hero (100vw), the lesson stage (66vw), the cards (33vw) and thumbnails, so the
+ *    largest use decides: 16:9, 1920px.
+ *  - Audio fallback art appears as a 100vw hero, a 4:5 card, a square card and a 16:11 card, so there is no
+ *    single crop: free. 1600px, because it sits under a dark overlay and is mostly seen on cards.
+ *  - The admin greeting is a wide band at 75vw: 16:9, 1600px.
+ *  - Half-width panels and cards (`sizes` 40–50vw, 85–100vw on phones; roughly landscape boxes: the listening
+ *    link, the 16:11 continue card, the library welcome, the coaching portrait at 45vw by up to 480px): 3:2,
+ *    1200px, which covers a 2x phone at 600 CSS px.
+ *  - The philosophy closing photo is 30vw (100vw on phones): 3:2, 1000px.
+ *  - Tall split panels beside a column of text (About 46vw, Contact 42vw, Sign in 52vw): 4:5, 1200px.
+ */
+const slots = [
+  slot('home.chapter.philosophy', 'home', 'Philosophy chapter', 'Home · full-screen philosophy chapter', '16:9', 1920, u('photo-1544367567-0f2fcb009e0b'), 'A person sitting quietly in meditation'),
+  slot('home.chapter.courses', 'home', 'Courses chapter', 'Home · full-screen courses chapter', '16:9', 1920, pexels('73759/sea-ocean-water-light-73759.jpeg'), 'Sunlight shining down through clear ocean water'),
+  slot('home.chapter.coaching', 'home', 'Coaching chapter', 'Home · full-screen coaching chapter', '16:9', 1920, pexels('5699454/pexels-photo-5699454.jpeg')),
+  slot('audio.fallback.0', 'listen', 'Audio fallback art 1', 'Free audio cards, players and the audio page hero when an audio has no cover', 'free', 1600, pexels('73759/sea-ocean-water-light-73759.jpeg', 1000)),
+  slot('audio.fallback.1', 'listen', 'Audio fallback art 2', 'Free audio cards, players and the audio page hero when an audio has no cover', 'free', 1600, u('photo-1507400492013-162706c8c05e', 1000)),
+  slot('audio.fallback.2', 'listen', 'Audio fallback art 3', 'Free audio cards, players and the audio page hero when an audio has no cover', 'free', 1600, u('photo-1441974231531-c6227db76b6e', 1000)),
+  slot('listen.upsell', 'listen', '"Ready to go deeper?" photo', 'Listening pages · link to the courses', '3:2', 1200, pexels('73759/sea-ocean-water-light-73759.jpeg')),
+  slot('listen.continue', 'listen', '"Continue listening" art', 'Listen · Continue listening card for signed-in members', '3:2', 1200, u('photo-1507400492013-162706c8c05e', 1000)),
+  slot('tier.1', 'tiers', 'Tier 1 photo', 'Tier 1 card, tier page hero, lesson stage, library and purchases', '16:9', 1920, u('photo-1500530855697-b586d89ba3ee')),
+  slot('tier.2', 'tiers', 'Tier 2 photo', 'Tier 2 card, tier page hero, lesson stage, library and purchases', '16:9', 1920, u('photo-1470071459604-3b5ec3a7fe05')),
+  slot('tier.3', 'tiers', 'Tier 3 photo', 'Tier 3 card, tier page hero, lesson stage, library and purchases', '16:9', 1920, pexels('73759/sea-ocean-water-light-73759.jpeg')),
+  slot('courses.hero', 'courses', 'Courses hero', 'Courses · top of the page', '16:9', 1920, u('photo-1506905925346-21bda4d32df4')),
+  slot('library.hero', 'members', 'My library greeting', 'My library · behind the greeting', '16:9', 1920, u('photo-1470071459604-3b5ec3a7fe05')),
+  slot('library.welcome', 'members', 'Empty library welcome', 'My library · welcome card for members with no tiers yet', '3:2', 1200, pexels('5699454/pexels-photo-5699454.jpeg')),
+  slot('admin.hero', 'admin', 'Admin dashboard greeting', 'Admin dashboard · behind the greeting', '16:9', 1600, u('photo-1506905925346-21bda4d32df4')),
+  slot('page.philosophy', 'philosophy', 'Philosophy hero', 'Philosophy · top of the page', '16:9', 1920, pexels('73759/sea-ocean-water-light-73759.jpeg')),
+  slot('page.philosophyEnd', 'philosophy', 'Philosophy closing photo', 'Philosophy · "Explore the Audio Sessions" block', '3:2', 1000, u('photo-1507400492013-162706c8c05e', 1200)),
+  slot('page.coaching', 'coaching', 'Coaching portrait', 'Coaching · beside the heading', '3:2', 1200, pexels('5699454/pexels-photo-5699454.jpeg')),
+  slot('page.about', 'about', 'About portrait', 'About · beside her story', '4:5', 1200, pexels('5699454/pexels-photo-5699454.jpeg')),
+  slot('page.contact', 'contact', 'Contact photo', 'Contact · beside the form', '4:5', 1200, u('photo-1470071459604-3b5ec3a7fe05')),
+  slot('page.auth', 'auth', 'Sign-in photo', 'Sign in and sign up · photo panel', '4:5', 1200, u('photo-1419242902214-272b3f66ee7a')),
+] as const
+export type SlotKey = (typeof slots)[number]['key']
+export const slotDefs: readonly (ImageSlotDef & { key: SlotKey })[] = slots
+const byKey = new Map<string, ImageSlotDef>(slotDefs.map(d => [d.key, d]))
+export const slotDef = (key: string): ImageSlotDef | undefined => byKey.get(key)
+
+/** Section names as the admin sees them, in the order they are listed. */
+export const sectionLabels: Record<SectionKey, string> = { home: 'Home', philosophy: 'Philosophy', listen: 'Free audio', courses: 'Courses', tiers: 'Tiers', coaching: 'Coaching', about: 'About', contact: 'Contact', members: 'My library', auth: 'Sign in and sign up', admin: 'Admin' }
+
+export const CENTRE: FocalPoint = { x: 0.5, y: 0.5 }
+/**
+ * The image to show in a slot: its uploaded image when `images` has one, else the slot's default.
+ * Components get `images` from the provider: use `useImages()` or `<SlotImage>` (components/slot-image.tsx).
+ */
+export function getImage(key: SlotKey, images: SlotImages = {}): PublicImage {
+  const d = byKey.get(key)!, v = images[key]
+  return v ? { ...v, decorative: d.decorative } : { src: d.defaultSrc, alt: d.defaultAlt, focal: CENTRE, decorative: d.decorative }
 }
+export type GetImage = (key: SlotKey) => PublicImage
 
-/** Fallback artwork for audio without its own cover, picked by sort position (same art everywhere it appears). Decorative. */
-export const audioArt: string[] = [
-  pexels('73759/sea-ocean-water-light-73759.jpeg', 1000),
-  u('photo-1507400492013-162706c8c05e', 1000),
-  u('photo-1441974231531-c6227db76b6e', 1000),
-]
+/** object-position for a focal point; nothing when centred, so default images render exactly as before. */
+export const focalStyle = (f?: FocalPoint) => f && (f.x !== 0.5 || f.y !== 0.5) ? { objectPosition: `${f.x * 100}% ${f.y * 100}%` } : undefined
 
-/** An audio item's cover: its own `coverUrl` when set (admin upload), else placeholder art by sort order. */
-export const coverFor = (a: { coverUrl?: string; sortOrder: number }) => a.coverUrl || audioArt[Math.abs(a.sortOrder) % audioArt.length]
-
-/** Photo for the "Ready to go deeper?" link on the listening pages. */
-export const listenUpsell: ImageSlot = decorative(pexels('73759/sea-ocean-water-light-73759.jpeg'))
-/** Artwork on the "Continue listening" card (was the hard-wired second fallback art). */
-export const continueArt: ImageSlot = decorative(u('photo-1507400492013-162706c8c05e', 1000))
-
-/** One photo per course tier (UI revamp, D18). */
-export const tierArt: Record<'tier-1' | 'tier-2' | 'tier-3', ImageSlot> = {
-  'tier-1': decorative(u('photo-1500530855697-b586d89ba3ee')),
-  'tier-2': decorative(u('photo-1470071459604-3b5ec3a7fe05')),
-  'tier-3': decorative(pexels('73759/sea-ocean-water-light-73759.jpeg')),
+const FALLBACKS = ['audio.fallback.0', 'audio.fallback.1', 'audio.fallback.2'] as const
+/** An audio item's cover: its own `coverUrl` when set (admin upload), else fallback art by sort order (same art everywhere it appears). */
+export function coverFor(a: Pick<AudioItem, 'coverUrl' | 'coverAlt' | 'sortOrder'>, get: GetImage): PublicImage {
+  if (a.coverUrl) return { src: a.coverUrl, alt: a.coverAlt || '', focal: CENTRE, decorative: !a.coverAlt }
+  const art = get(FALLBACKS[Math.abs(a.sortOrder) % FALLBACKS.length])
+  return { ...art, alt: a.coverAlt || art.alt }
 }
-/** Photo for the /courses hero. */
-export const coursesHero: ImageSlot = decorative(u('photo-1506905925346-21bda4d32df4'))
-
-/** Photo behind the member library greeting (D19). */
-export const libraryHero: ImageSlot = decorative(u('photo-1470071459604-3b5ec3a7fe05'))
-/** Photo on the empty-library welcome card (D19). */
-export const libraryWelcome: ImageSlot = decorative(pexels('5699454/pexels-photo-5699454.jpeg'))
-/** Photo behind the admin dashboard greeting (D20). */
-export const adminHero: ImageSlot = decorative(u('photo-1506905925346-21bda4d32df4'))
-
-/** Smaller pages (D21). */
-export const pageArt: Record<'philosophy' | 'philosophyEnd' | 'coaching' | 'about' | 'contact' | 'auth', ImageSlot> = {
-  philosophy: decorative(pexels('73759/sea-ocean-water-light-73759.jpeg')),
-  philosophyEnd: decorative(u('photo-1507400492013-162706c8c05e', 1200)),
-  coaching: decorative(pexels('5699454/pexels-photo-5699454.jpeg')),
-  about: decorative(pexels('5699454/pexels-photo-5699454.jpeg')),
-  contact: decorative(u('photo-1470071459604-3b5ec3a7fe05')),
-  auth: decorative(u('photo-1419242902214-272b3f66ee7a')),
-}
-
-// ---------------------------------------------------------------------------------------------
-// Slot definitions — the seed for the admin image screens (PLAN.md Sprint 4.1) and the image_slots
-// table (Sprint 5.6). Built from the entries above so the two can't drift apart.
-// Not here yet: the film posters (D2 decides whether they are client-managed), seo.default,
-// per-item audio covers (`AudioItem.coverUrl`), logos, the menu emblem, avatars and videos.
-// ---------------------------------------------------------------------------------------------
-export type SectionKey = 'home' | 'philosophy' | 'listen' | 'courses' | 'tiers' | 'coaching' | 'about' | 'contact' | 'members' | 'auth' | 'admin'
-export interface SlotDef { key: string; section: SectionKey; label: string; usage: string; src: string; alt: string; decorative: boolean }
-
-const def = (key: string, section: SectionKey, label: string, usage: string, slot: ImageSlot): SlotDef =>
-  ({ key, section, label, usage, src: slot.src, alt: slot.alt, decorative: slot.decorative === true })
-
-export const slotDefs: readonly SlotDef[] = [
-  def('home.chapter.philosophy', 'home', 'Philosophy chapter', 'Home · full-screen philosophy chapter', homeChapters.philosophy),
-  def('home.chapter.courses', 'home', 'Courses chapter', 'Home · full-screen courses chapter', homeChapters.courses),
-  def('home.chapter.coaching', 'home', 'Coaching chapter', 'Home · full-screen coaching chapter', homeChapters.coaching),
-  ...audioArt.map((src, i) => def(`audio.fallback.${i}`, 'listen', `Audio fallback art ${i + 1}`, 'Free audio cards, players and the audio page hero when an audio has no cover', decorative(src))),
-  def('listen.upsell', 'listen', '"Ready to go deeper?" photo', 'Listening pages · link to the courses', listenUpsell),
-  def('listen.continue', 'listen', '"Continue listening" art', 'Listen · Continue listening card for signed-in members', continueArt),
-  def('tier.1', 'tiers', 'Tier 1 photo', 'Tier 1 card, tier page hero, lesson stage, library and purchases', tierArt['tier-1']),
-  def('tier.2', 'tiers', 'Tier 2 photo', 'Tier 2 card, tier page hero, lesson stage, library and purchases', tierArt['tier-2']),
-  def('tier.3', 'tiers', 'Tier 3 photo', 'Tier 3 card, tier page hero, lesson stage, library and purchases', tierArt['tier-3']),
-  def('courses.hero', 'courses', 'Courses hero', 'Courses · top of the page', coursesHero),
-  def('library.hero', 'members', 'My library greeting', 'My library · behind the greeting', libraryHero),
-  def('library.welcome', 'members', 'Empty library welcome', 'My library · welcome card for members with no tiers yet', libraryWelcome),
-  def('admin.hero', 'admin', 'Admin dashboard greeting', 'Admin dashboard · behind the greeting', adminHero),
-  def('page.philosophy', 'philosophy', 'Philosophy hero', 'Philosophy · top of the page', pageArt.philosophy),
-  def('page.philosophyEnd', 'philosophy', 'Philosophy closing photo', 'Philosophy · "Explore the Audio Sessions" block', pageArt.philosophyEnd),
-  def('page.coaching', 'coaching', 'Coaching portrait', 'Coaching · beside the heading', pageArt.coaching),
-  def('page.about', 'about', 'About portrait', 'About · beside her story', pageArt.about),
-  def('page.contact', 'contact', 'Contact photo', 'Contact · beside the form', pageArt.contact),
-  def('page.auth', 'auth', 'Sign-in photo', 'Sign in and sign up · photo panel', pageArt.auth),
-]
+const TIER_SLOTS: Record<TierKey, SlotKey> = { 'tier-1': 'tier.1', 'tier-2': 'tier.2', 'tier-3': 'tier.3' }
+export const tierSlot = (key: TierKey): SlotKey => TIER_SLOTS[key]

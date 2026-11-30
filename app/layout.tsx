@@ -5,7 +5,8 @@ import {brand} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
 import {SITE_URL,REVIEW} from '@/lib/config'
 import {DEFAULT_IMAGE} from '@/lib/seo'
-import {getSiteSettings} from '@/lib/services/public'
+import {ImagesProvider} from '@/components/slot-image'
+import {getPublicImages,getSiteSettings} from '@/lib/services/public'
 import './globals.css'
 const serif=Fraunces({subsets:['latin'],weight:['400','500'],style:['normal','italic'],variable:'--display',display:'swap'})
 const sans=Jost({subsets:['latin'],variable:'--body',display:'swap'})
@@ -30,9 +31,10 @@ export async function generateMetadata():Promise<Metadata>{
 export const viewport:Viewport={width:'device-width',initialScale:1,themeColor:[{media:'(prefers-color-scheme: light)',color:'#FFFFFF'},{media:'(prefers-color-scheme: dark)',color:'#14100D'}],colorScheme:'light dark'}
 
 // D15 — data-scroll-behavior="smooth": Next 16 switches smooth scrolling off while it changes pages.
-export default function RootLayout({children}:{children:React.ReactNode}){
+export default async function RootLayout({children}:{children:React.ReactNode}){
+  const images=await getPublicImages()
   return <html lang="en-GB" className={`${serif.variable} ${sans.variable}`} data-mode="light" data-scroll-behavior="smooth" suppressHydrationWarning>
     <head><script dangerouslySetInnerHTML={{__html:THEME_SCRIPT}}/></head>
-    <body><Shell>{children}</Shell></body>
+    <body><ImagesProvider images={images}><Shell>{children}</Shell></ImagesProvider></body>
   </html>
 }

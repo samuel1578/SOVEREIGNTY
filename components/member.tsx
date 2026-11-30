@@ -15,9 +15,9 @@ import {useRole} from './shell'
 import {Copy,Action,Intro,Section} from './editorial'
 import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,SkeletonText} from './states'
 import {TierCard,Transcript,HeroPlayer,LessonDot,useTierProgress,lessonTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
-import Image from 'next/image'
 import {Check,Play} from 'lucide-react'
-import {tierArt,libraryHero,libraryWelcome} from '@/lib/home-media'
+import {tierSlot} from '@/lib/home-media'
+import {SlotImage,useImages} from './slot-image'
 import {usePlayer} from './player'
 import {useMedia,useThemePreference,useTextSize,TEXT_SIZES,type Theme,type TextSize} from './hooks'
 import {Avatar,PhotoPicker} from './profile'
@@ -35,9 +35,9 @@ const partOfDay=()=>{const h=new Date().getHours();return h<12?'morning':h<18?'a
 function ContinueCard({resume,theme}:{resume:ContinueListening;theme:string}){
   const p=usePlayer(),{data:l}=useSWR(['continue-lesson',resume.tierKey,resume.lessonSlug],()=>read(getLesson(resume.tierKey,resume.lessonSlug)))
   const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
-  const art=tierArt[resume.tierKey]
+  const images=useImages()
   return <section className="continue-card" data-tier={theme} aria-labelledby="continue-h">
-    <div className="continue-art"><Image src={art.src} alt="" fill sizes="(max-width:767px) 100vw, 55vw"/><span className="continue-orb" aria-hidden><i/></span></div>
+    <div className="continue-art"><SlotImage slot={tierSlot(resume.tierKey)} alt="" fill sizes="(max-width:767px) 100vw, 55vw"/><span className="continue-orb" aria-hidden><i/></span></div>
     <div className="continue-text">
       <small className="eyebrow">Continue your practice</small>
       <h2 id="continue-h"><Copy s={resume.lessonTitle}/></h2>
@@ -45,7 +45,7 @@ function ContinueCard({resume,theme}:{resume:ContinueListening;theme:string}){
       <span className="tier-bar" role="progressbar" aria-label="Lesson progress" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{width:pct+'%'}}/></span>
       <p className="continue-meta">{clock(left)} left</p>
       <div className="actions">
-        <button className="pill" disabled={!l} onClick={()=>{if(!l)return;p.play(lessonTrack(l,{name:resume.tierName,key:resume.tierKey}),resume.positionSeconds);p.expand()}}><Play size={16}/>Resume</button>
+        <button className="pill" disabled={!l} onClick={()=>{if(!l)return;p.play(lessonTrack(l,{name:resume.tierName,key:resume.tierKey},images),resume.positionSeconds);p.expand()}}><Play size={16}/>Resume</button>
         <Link className="hero-link" href={`/courses/${resume.tierKey}/learn/${resume.lessonSlug}`}>Open the lesson</Link>
       </div>
     </div>
@@ -63,7 +63,7 @@ export function Library(){
   const resumeTheme=resume&&(owned.find(t=>t.key===resume.tierKey)?.theme||'brown')
   return <>
     <section className="photo-hero dash-hero">
-      <div className="photo-hero-bg"><Image src={libraryHero.src} alt={libraryHero.alt} fill priority sizes="100vw"/></div>
+      <div className="photo-hero-bg"><SlotImage slot="library.hero" fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in dash-hero-in">
         <Avatar src={s?.avatarUrl} name={s?.name} size={88} label={s?.avatarUrl?'Your profile photo':undefined}/>
         <div><small className="eyebrow">My library</small><h1><Copy s={`Good ${partOfDay()}, ${greet(s)}.`}/></h1>
@@ -89,7 +89,7 @@ export function Library(){
       <div className="dash-gap"/>
     </>:<>
       <div className="wrap dash-block">
-        <div className="welcome-card"><div className="welcome-img"><Image src={libraryWelcome.src} alt={libraryWelcome.alt} fill sizes="(max-width:767px) 100vw, 50vw"/></div>
+        <div className="welcome-card"><div className="welcome-img"><SlotImage slot="library.welcome" fill sizes="(max-width:767px) 100vw, 50vw"/></div>
           <div className="welcome-text"><small className="eyebrow">Your library is empty, for now</small><h2>Begin with a few minutes of quiet.</h2><p>Start with the free audio, or choose a course tier when you&apos;re ready.</p>
             <div className="actions"><Action href="/listen">Start listening — free</Action><Action quiet href="/courses">View the tiers</Action></div></div></div>
         <ol className="welcome-steps">{[['Listen free','Press play on any free session. No cost.'],['Choose a tier','Pay once, keep it for life.'],['Come back anytime','Your place is saved here, on any device.']].map(([h,b],i)=><li key={h}><small className="eyebrow">0{i+1}</small><h3>{h}</h3><p>{b}</p></li>)}</ol>
@@ -105,7 +105,7 @@ function Sheet({title,children}:{title:string;children:ReactNode}){
 }
 
 export function Learn({id,slug}:{id:string;slug:string}){
-  const role=useRole(),p=usePlayer(),[dismiss,setDismiss]=useState(false)
+  const role=useRole(),p=usePlayer(),images=useImages(),[dismiss,setDismiss]=useState(false)
   const {data,error,mutate}=useSWR(['learn',id,slug,role],()=>Promise.all([read(getTier(id)),read(getLesson(id,slug)),read(listLessons(id)),role==='visitor'?Promise.resolve(false):read(getEntitlement(id)),read(listModules(id))]))
   const l=data?.[1],lessons=data?.[2]||[],owned=!!data?.[3]
   const prog=useSWR(l&&role!=='visitor'?['progress',role,l.id]:null,()=>read(getProgress(l!.id)))
@@ -115,7 +115,7 @@ export function Learn({id,slug}:{id:string;slug:string}){
   const [t,,,,mods]=data
   if(!t||!l)return <Missing/>
   if(!owned&&!l.isPreview)return <><Intro title={`This lesson is for ${t.label} members.`} body={`Purchase ${t.label} once and keep every lesson for life.`}/><Section><Action href={'/courses/'+id}><Copy s={`Purchase ${t.label} — ${price(t.pricePence)}`}/></Action></Section></>
-  const track=lessonTrack(l,t),art=tierArt[t.key]
+  const track=lessonTrack(l,t,images),art=tierSlot(t.key)
   const active=p.track?.id===l.id,pos=prog.data?.positionSeconds||0
   const done=!!prog.data?.completedAt||active&&isComplete(p.pos,p.duration)
   const n=lessons.findIndex(x=>x.id===l.id),next=lessons.slice(n+1).find(x=>x.status==='published')
@@ -133,7 +133,7 @@ export function Learn({id,slug}:{id:string;slug:string}){
     <div className="wrap section learn-grid"><div>
       {l.status!=='published'?<h3>Coming soon</h3>:<>
         <div className="stage">
-          <div className="stage-bg"><Image src={art.src} alt={art.alt} fill priority sizes="(max-width:1023px) 100vw, 66vw"/></div>
+          <div className="stage-bg"><SlotImage slot={art} fill priority sizes="(max-width:1023px) 100vw, 66vw"/></div>
           {prog.isLoading&&<SkeletonText lines={1}/>}
           {pos>10&&!dismiss&&!done&&!active&&<div className="stage-resume"><span>Pick up where you left off at {clock(pos)}?</span><div className="actions">{['Resume','Start from the beginning'].map((v,i)=><button key={v} className={i?'hero-link':'pill'} onClick={()=>{setDismiss(true);p.play(track,i?0:pos)}}>{v}</button>)}</div></div>}
           <HeroPlayer t={track}/>
@@ -141,9 +141,9 @@ export function Learn({id,slug}:{id:string;slug:string}){
         {done&&<div className="lesson-done" role="status">
           <span className="lesson-done-check" aria-hidden><Check size={28}/></span>
           <div><h2>Lesson complete.</h2><p>Take a breath before the next one.</p></div>
-          {next&&<div className="up-next"><span className="up-next-art"><Image src={art.src} alt="" fill sizes="88px"/></span><div><small>Next · {formatDuration(next.durationSeconds)}</small><Link href={`/courses/${id}/learn/${next.slug}`}><b><Copy s={next.title}/></b></Link></div><Link className="pill" href={`/courses/${id}/learn/${next.slug}`}>Next lesson</Link></div>}
+          {next&&<div className="up-next"><span className="up-next-art"><SlotImage slot={art} alt="" fill sizes="88px"/></span><div><small>Next · {formatDuration(next.durationSeconds)}</small><Link href={`/courses/${id}/learn/${next.slug}`}><b><Copy s={next.title}/></b></Link></div><Link className="pill" href={`/courses/${id}/learn/${next.slug}`}>Next lesson</Link></div>}
         </div>}
-        <Transcript lesson md={l.transcriptStatus==='approved'?l.transcriptMd:undefined}/>
+        <Transcript lesson md={l.transcriptMd}/>
       </>}
     </div>
     <Sheet title="In this tier">
@@ -188,7 +188,7 @@ export function Account(){
           </form></section>
         <section className="account-panel" id="purchases" aria-labelledby="purchases-h"><h2 id="purchases-h">Purchases</h2><p className="fine">Each tier is a one-time purchase with lifetime access.</p>
           {bills.length?<ul className="purchases">{bills.map(x=>{const t=tierFor(x);return <li key={x}>
-            <span className="purchase-art">{t&&<Image src={tierArt[t.key].src} alt="" fill sizes="64px"/>}</span><Copy s={x}/></li>})}</ul>:<p>No purchases yet.</p>}</section>
+            <span className="purchase-art">{t&&<SlotImage slot={tierSlot(t.key)} alt="" fill sizes="64px"/>}</span><Copy s={x}/></li>})}</ul>:<p>No purchases yet.</p>}</section>
         <section className="account-panel" id="preferences" aria-labelledby="preferences-h"><h2 id="preferences-h">Preferences</h2><p className="fine">Saved on this device.</p>
           <div className="pref-row"><div><b>Theme</b><small>Light, dark or match your device.</small></div>
             <div className="seg" role="group" aria-label="Theme">{(['Light','Dark','System'] as Theme[]).map(v=><button key={v} aria-pressed={theme===v} onClick={()=>chooseTheme(v)}>{v}</button>)}</div></div>

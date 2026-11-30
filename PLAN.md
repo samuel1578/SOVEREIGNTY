@@ -77,7 +77,7 @@ These are tasks for the developer to carry out before anything else.
   - Task: stop ignoring `docs/`, or at least those three files plus the new `docs/admin-flow.md`, and commit them. Check first that the PDFs in `docs/` and `docs/audit/` contain nothing that shouldn't be in the repository. **Assumption:** they are fine to commit.
   - Acceptance: a fresh clone contains `docs/content.md`, `docs/DECISIONS.md` and `docs/PRODUCTION_ROADMAP.md`.
 - **0.2 Production build guard** (moved here from Sprint 5.1).
-  - Task: a production build fails with a clear message when `NEXT_PUBLIC_REVIEW=1` or mocks are on (`NEXT_PUBLIC_USE_MOCKS!=='false'`).
+  - Task: a production build fails with a clear message when `NEXT_PUBLIC_REVIEW=1` or mocks are on (`NEXT_PUBLIC_USE_MOCKS=true`), and any build fails unless `DEPLOY_TARGET` is `local`, `preview` or `production`.
   - Files: `lib/config.ts`, `next.config.mjs`. The guard must tell a real production target apart from the deliberate review preview build. **Assumption:** this uses an explicit variable such as `APP_ENV=production`, so the hosted demo still builds.
   - Acceptance: with `APP_ENV=production` and `NEXT_PUBLIC_REVIEW=1`, `pnpm build` fails and names the variable. The review build still succeeds.
 - **0.3 Send the client her blocking questions.**
@@ -579,12 +579,13 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - **Presigned PUT route:** `POST /api/images/presign` (Route Handler, Node runtime).
     - Server-side role check from verified claims.
     - zod body `{slotKey,name,type,size}`; rejects SVG and over-cap files.
-    - Creates a `pending` asset and returns a single-use, short-expiry PUT URL to the private bucket `originals/{assetId}`, with `Content-Type` and `Content-Length` bound into the signature.
+    - Creates a `pending` asset and returns a short-expiry PUT URL to the private bucket `originals/{assetId}` (the ticket row is single-use; **the URL itself can be replayed until it expires**, so nothing may re-read the object after finalise), with `Content-Type` and `Content-Length` bound into the signature.
     - R2 needs CORS for the site origin.
+  - **Originals are never served (SECURITY-REVIEW.md F-05, F-06).** Only variants re-encoded by sharp have a public address, with the type detected at finalise and `nosniff`. Re-encoding removes polyglot payloads and EXIF/GPS. Finalise reads the object **once**, checks and hashes (SHA-256) those bytes, and encodes from them. After finalise the asset is immutable. Contract: `lib/media-types.ts`.
   - **Finalise:** `POST /api/images/{id}/finalise`.
     1. Read the object back from R2.
     2. **Sniff magic bytes** (never trust the extension or MIME).
-    3. Check pixel limits and the slot's minimum width.
+    3. Check pixel limits (`MAX_IMAGE_PIXELS` 50 MP and `MAX_IMAGE_DIMENSION`, from the header first, then sharp `limitInputPixels`) and the slot's minimum width.
     4. Run `sharp(...).rotate()` (applies EXIF orientation) `.withMetadata(false)` (strips EXIF and GPS) into WebP variants. Proposed widths: 640/1024/1600/2400, capped at the source width.
     5. Write `variants/{assetId}/{w}.webp` and mark the asset `ready`.
     6. On failure, mark it `failed` and return `processing-failed`.
@@ -801,7 +802,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 ## 5. Security checklist (Phase 5)
 
 **Auth**
-- [ ] Review mode impossible in production: a build guard fails when `NEXT_PUBLIC_REVIEW=1` or `NEXT_PUBLIC_USE_MOCKS!=='false'` on a production target (`lib/config.ts`, `next.config.mjs`; **Sprint 0.2**).
+- [ ] Review mode impossible in production: a build guard fails when `DEPLOY_TARGET` is not `local`, `preview` or `production`, or when `NEXT_PUBLIC_REVIEW=1` or `NEXT_PUBLIC_USE_MOCKS=true` with `production`; a runtime check (`lib/runtime-target.ts`) repeats it (`lib/config.ts`, `next.config.mjs`; **Sprint 0.2**).
 - [ ] `switchIdentity`, `rts-review` and `rts-mfa` cookies, and the 6-digit mock deleted from non-mock paths (`lib/services/auth.ts:6,20`, `proxy.ts:10-16`).
 - [ ] Identity and role only from verified Supabase claims (`getUser()` or JWT verification), never from cookies set by the client.
 - [ ] Auth cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Session refresh in `proxy.ts`.

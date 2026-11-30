@@ -1,0 +1,577 @@
+# Security review: Reset to Sovereignty
+
+**Date:** 30 November 2026. **Reviewed:** working tree on `main` @ `219c220`, including the uncommitted Phase 3 and Phase 4 changes.
+
+**Independence.** The reviewer wrote the Sprint 4.1–4.3 code (media service, upload contract, mock image route, Images screens) in the same session. That part is a self-review, and three findings below (F-05, F-06, F-11) are the reviewer's own mistakes. Have someone else re-read `lib/services/media.ts` before Phase 5.
+
+**How findings were confirmed.**
+- *Executed:* the repository's own service functions were loaded in a throwaway Node process and called with the attack input. Nothing was written to the repository.
+- *Read:* confirmed from the code only.
+- `pnpm typecheck`, `lint`, `test` and `build` all pass. `pnpm audit --prod` reports no known vulnerabilities. Passing tests say nothing about the findings below: no test covers them.
+
+## 1. Summary
+
+1. **Assistants can publish, unpublish and change images by calling Server Actions directly (F-01, F-02, F-03, High).** `setStatus` is guarded correctly, but saves are not. An assistant can put unapproved text on a live lesson, make a paid lesson free, hide a category, take down a live transcript, and replace a live audio's artwork.
+2. **The production guard is opt-in, so a forgotten or misspelt variable ships review mode (F-04, High).** In that build anyone becomes the owner by setting two cookies.
+3. **The post-sign-in redirect is open (F-07, Medium).** `/auth/callback?next=/a/..//evil.com` leaves the site today, without signing in and whatever the mocks setting.
+4. **The upload contract validates bytes that are not necessarily the bytes served (F-05, Medium; F-06, Medium).** A slow second PUT replaces a file after it passed the checks. Only the header is read, and there is no maximum pixel size.
+5. **The service seam does not survive async code (F-08, Medium).** `result()` does not await, so a refused async call returns `ok: true`. Raw exception text also reaches the browser.
+6. **On the public demo, anyone can read what others type and can break it (F-12, F-13, F-11, Medium).** Contact messages and sign-up answers are readable by any visitor, and one unauthenticated request breaks sign-up and the owner's admin until a restart.
+
+**Verdict (a), the public demo today: not safe for real personal data.** It is acceptable as a throwaway demo with sample data, behind a password. Fix F-13 and tell the client not to enter real details.
+
+**Verdict (b), readiness to carry into Phase 5: not ready.** The role check on each admin function is present and correct for members and visitors: every function in `lib/services/admin.ts` was called as both, and all refused. The owner/assistant boundary and the upload contract are not ready. Fix F-01 to F-08 first.
+
+No Critical findings. The closest is F-04, which needs a deploy mistake.
+
+## 2. Findings table
+
+| ID | Severity | Area | File:lines | Scope | Issue |
+|---|---|---|---|---|---|
+| F-01 | High | Authorisation | `lib/services/admin.ts:17,19,21` | Production-carrying | Mass assignment in saves lets an assistant publish, unpublish and unlock paid content |
+| F-02 | High | Authorisation | `lib/services/admin.ts:27,29,31` | Production-carrying | An assistant can take down a live transcript, and can approve text onto live audio |
+| F-03 | High | Authorisation, images | `lib/services/admin.ts:15` | Production-carrying | `saveAudio` accepts `coverUrl`, so an assistant can change live images despite the owner-only flag |
+| F-04 | High | Build guard | `lib/env-guard.mjs:13`, `lib/config.ts:1-3` | Production-carrying | The guard is opt-in and fails open: review mode ships if `DEPLOY_TARGET` is missing or misspelt |
+| F-05 | Medium | Media upload | `lib/services/media.ts:120-135` | Both | A second PUT can replace a file after it was validated |
+| F-06 | Medium | Media upload | `lib/image-info.ts:52-63`, `lib/image-upload.ts:21` | Both | Header-only check: polyglots pass, and there is no pixel limit |
+| F-07 | Medium | Redirect | `lib/redirect.ts:3-6`, `app/auth/callback/route.ts:6-9`, `app/auth/confirm/route.ts:5-8` | Both | Open redirect through dot segments |
+| F-08 | Medium | Service seam | `lib/services/store.ts:80`, `lib/services/media.ts:14-17`, `app/actions/*.ts` | Production-carrying | `result()` does not await (denials become `ok: true`) and returns raw exception text |
+| F-09 | Medium | Input handling | `components/editorial.tsx:7`, `components/sign-in.tsx:45`, `components/admin/people.tsx:15,21` | Both | `Copy` turns user text into links: link injection on sign-in and in the admin |
+| F-10 | Medium | Uploads, reorder | `lib/services/admin.ts:13,53` | Production-carrying | `confirmUpload` trusts a key from the client; `reorder` accepts any store collection |
+| F-11 | Medium | Mock image route | `lib/services/media.ts:51-60,120-135` | Demo-only | The 150 MB cap is checked after buffering, and unfinished uploads block everyone else's |
+| F-12 | Medium | Demo denial of service | `lib/services/onboarding.ts:42-50` | Both | Sign-up token `constructor` corrupts the store and breaks the site until restart |
+| F-13 | Medium | Demo privacy | `lib/services/store.ts:72-76`, `lib/services/admin.ts:8` | Demo-only | Anyone can become owner and read everything other people typed |
+| F-14 | Medium | Resource limits | `lib/services/onboarding.ts:19-38`, `app/api/progress/route.ts:6-11`, `lib/services/member.ts:25` | Both | Unauthenticated, unbounded memory growth |
+| F-15 | Medium | Staff lifecycle | `lib/services/store.ts:72-76`, `lib/services/admin.ts:43`, `lib/services/member.ts:31` | Production-carrying | Removed staff keep access, and the only owner can delete themself |
+| F-16 | Medium | Input validation | `lib/services/coaching.ts:7`, `lib/services/admin.ts:15-31`, `lib/services/media.ts:78-84` | Production-carrying | No runtime validation of Server Action arguments |
+| F-17 | Medium | Checkout | `lib/services/checkout.ts:5` | Production-carrying | Checkout ignores the tier's status and whether the member already owns it |
+| F-18 | Medium | Drafts | `lib/services/courses.ts:6,10,12,14` | Production-carrying | Draft and archived lessons, modules and tiers are public |
+| F-19 | Low | Media contract | `lib/services/media.ts:63-90` | Production-carrying | Tickets are not bound to a user or slot, and finalise ignores expiry |
+| F-20 | Low | Account enumeration | `lib/services/onboarding.ts:24` | Both | Sign-up reveals whether an email has an account |
+| F-21 | Low | Headers | `next.config.mjs:10-24,38,48` | Both | CSP is report-only with no report target; image hosts allow any path |
+| F-22 | Low | Identity model | `lib/services/store.ts:72-78`, `lib/services/media.ts:19` | Production-carrying | User id and role are the same value; the MFA gate conflicts with D3 |
+| F-23 | Info | Mock route | `app/api/mock-images/[id]/route.ts:19-25`, `lib/services/media.ts:137-140` | Demo-only | GET has no mocks-off check; it is unreachable only because the store is empty |
+
+## 3. Finding details
+
+### F-01. Saves let an assistant publish, unpublish and unlock paid content (High)
+
+**What's wrong.** Three saves copy the whole client object. `saveLesson` protects only `status`; `saveCategory` protects nothing; a new module keeps the status it was sent with.
+
+**Evidence** (`lib/services/admin.ts:17,19,21`, shortened):
+```ts
+saveCategory=(input)=>…{guard();const c=…;if(c)Object.assign(c,input);else store.categories.push(input)…}
+saveModule=(input)=>…{guard();const m=…;if(m)Object.assign(m,{...input,status:m.status});else store.modules.push(input)…}
+saveLesson=(input)=>…{guard();const l=…;if(l)Object.assign(l,{...input,status:l.status});else store.lessons.push({...input,status:'draft'})…}
+```
+
+**Attack path** (as assistant; 1, 3, 4 and 5 executed, each returned `ok: true`; 2 read from the code):
+1. An assistant takes the `saveLesson` action id from the admin page and POSTs a published lesson with `transcriptStatus:'approved', transcriptMd:'INJECTED'`. A visitor's `getLesson` then returned `INJECTED`. No approval step ran.
+2. The same call with `isPreview:true` on a paid lesson makes its transcript (`lib/services/courses.ts:14`) and playback (`lib/services/audio.ts:13`) open to visitors.
+3. The same call with `tierId:'tier-9'` removed a published lesson from Tier 1: an unpublish.
+4. `saveCategory({...category,status:'archived'})` removed the category from the public list. Audio in it drops out of the category rows on `/listen`, and its pages return not-found (`components/route-view.tsx`, category lookup).
+5. `saveModule` with a new id and `status:'published'` was stored as published.
+
+**Impact.** The rule "assistants must never publish or unpublish" is broken, and paid content can be given away. `Object.assign` also accepts a changed `id` or `slug`.
+
+**Fix.** Build each write from a named list of fields, as `saveAudio` does. Take `transcriptStatus`, `transcriptMd`, `status` and `id` from nothing the client sends. Make `isPreview`, `tierId`, `moduleId` and `slug` owner-only once a lesson is published. Create categories as drafts and add an owner-only status change for categories and modules. Mirror it with column-level rules in Postgres: a trigger on `status` alone would not stop paths 1 to 3.
+
+**Sprint:** fix now in the services (they carry over); RLS and trigger in 5.2 and 5.8.
+
+### F-02. Transcript actions change what is public (High)
+
+**What's wrong.** `saveTranscript` and `regenerateTranscript` move any item to `draft` or `processing` with only `guard()`, including a live, approved one. `approveTranscript` is open to assistants.
+
+**Evidence** (`lib/services/admin.ts:27`):
+```ts
+saveTranscript=(id,md)=>result(()=>{guard();const a=…;if(a){a.transcriptMd=md;a.transcriptStatus='draft'}…
+```
+
+**Attack path.**
+1. An assistant calls `saveTranscript('<live audio id>','x')`. *Executed:* the status went from approved to draft while the audio stayed published. The public transcript disappears and the approved text is overwritten with no history.
+2. Or the assistant calls `approveTranscript(id, anyText)` on live audio: the text is public at once. *Read,* and asserted as allowed in `tests/permissions.test.ts`.
+
+**Impact.** Unpublish and publish by an assistant. Step 1 also happens by accident in the normal screen, since the box saves on blur.
+
+**Policy conflict.** `docs/DECISIONS.md:32` allows assistant approval. `PLAN.md` section 5 and open question 6 say owner-only by default. The code follows the older one. Someone must choose.
+
+**Fix.** Keep the approved text and the draft in separate fields, so editing never changes what is live. Refuse `regenerate` on an approved transcript unless the caller is the owner. Gate `approveTranscript` behind one typed flag, like `ASSISTANT_CAN_EDIT_IMAGES`, defaulting to owner-only.
+
+**Sprint:** decide now; the data model belongs to 5.9a.
+
+### F-03. Assistants can change images through `saveAudio` (High)
+
+**What's wrong.** `coverUrl` is in the list of fields an assistant may save, with no check on its value. The Images flag is never consulted.
+
+**Evidence** (`lib/services/admin.ts:15`):
+```ts
+saveAudio=(id,input)=>result(()=>{guard();…const {title,description,categoryId,coverAlt,coverUrl}=input;Object.assign(a,…)
+```
+`coverFor` (`lib/home-media.ts`) prefers `coverUrl` over the slot's image.
+
+**Attack path.**
+1. An assistant calls `saveAudio('<live audio>',{coverUrl:'data:image/svg+xml,…'})`. *Executed:* a visitor's `listAudio` returned that value.
+2. `next/image` does not optimise `data:` sources (`next/dist/shared/lib/get-img-props.js:237`), so the attacker's picture appears on `/listen`, the home row and the player. It is an `<img>`, so scripts in it do not run.
+3. Any URL in `coverUrl` also becomes the page's share image (`components/route-view.tsx`, `seo({image:a?.coverUrl})`).
+
+The same call accepts a `categoryId` that does not exist, which takes the audio out of every category row and makes its page not-found (*read*): another unpublish.
+
+**Impact.** The owner-only image rule is bypassed, with none of the image validation applied (SVG included).
+
+**Fix.** Remove `coverUrl` from `saveAudio`. Set covers only from a finalised `MediaAsset` id, through a function that calls the same check as `lib/services/media.ts`. Validate `categoryId` against existing categories.
+
+**Sprint:** remove the field now (the screen does not send it); covers in 5.8.
+
+### F-04. The production guard fails open (High)
+
+**What's wrong.** Three defaults all point the wrong way: no `DEPLOY_TARGET` means no check, mocks are on unless the value is exactly `'false'`, and the comparison is exact, so `Production`, `prod` or a trailing space disables the guard.
+
+**Evidence:**
+```js
+// lib/env-guard.mjs:13
+if(env.DEPLOY_TARGET!=='production')return null
+// lib/config.ts:1,3
+export const USE_MOCKS=process.env.NEXT_PUBLIC_USE_MOCKS!=='false'
+export const REVIEW=USE_MOCKS&&process.env.NEXT_PUBLIC_REVIEW==='1'
+```
+`tests/env-guard.test.ts:6-9` asserts that an unset target with review on is allowed. CI (`.github/workflows/ci.yml`) never builds with `DEPLOY_TARGET=production`. `.env.local` on the development machine contains `NEXT_PUBLIC_REVIEW`.
+
+**Attack path.**
+1. The live site is created by copying the demo's Hostinger settings, or built on a machine with `.env.local`, without `DEPLOY_TARGET=production`. The build succeeds without a warning.
+2. Anyone sends `Cookie: rts-review=owner; rts-mfa=owner`. `identity()` and `secure()` accept it (`lib/services/store.ts:72,76`), and so does `proxy.ts`.
+3. They have owner access to whatever the services reach.
+
+**Build time versus runtime.** Checked in `.next/server`: a variable set at build time is baked in, and one that is *unset* at build time stays a live `process.env` read on the server. In the current build, REVIEW was compiled to `!0` while `NEXT_PUBLIC_USE_MOCKS` is still read at start. So:
+- A build that passed the guard is safe: `USE_MOCKS` is baked to false, and `REVIEW` with it. Runtime variables cannot turn it back on.
+- A build made with neither variable set can be switched into review mode later by one runtime variable.
+- The check in `next.config.mjs:5` looks at today's environment, not at what was baked. An artefact built with `NEXT_PUBLIC_USE_MOCKS=true` and review on keeps both if it is later started with production variables that satisfy the guard.
+
+Even with review off, "mocks on" fails open for data: the contact form says the message was sent and then loses it at restart.
+
+**Fix.**
+- Reverse the default: review needs `DEPLOY_TARGET=preview`; anything else, including unset, is treated as production.
+- Make mocks opt-in (`=== 'true'`). Reject unknown `DEPLOY_TARGET` values.
+- Also refuse at server start (`instrumentation.ts`) by checking the compiled constants in `lib/config.ts`, not the environment.
+- Add a CI job that builds with production settings, and one that asserts the unset case fails.
+- After Phase 5, delete review mode from the production bundle, as `PLAN.md` section 5 asks.
+
+**Sprint:** fix now (reopens Sprint 0.2).
+
+### F-05. A file can be swapped after validation (Medium)
+
+**What's wrong.** `putMockImage` checks the ticket, waits for the body, then stores it without checking again that the upload is still pending and empty.
+
+**Evidence** (`lib/services/media.ts:123-134`, shortened):
+```ts
+if(!up||a?.status!=='pending'||up.bytes||…)return 'stopped'
+…try{bytes=await readBody()}catch{return 'stopped'}
+…if(bytes.byteLength!==a.bytes||media().uploads[id]!==up)return 'stopped'
+…
+up.bytes=bytes
+```
+
+**Attack path** (executed):
+1. Someone allowed to edit images requests one ticket and starts PUT A, sending the body slowly.
+2. PUT B with a valid PNG of the same length finishes, and `finaliseImageUpload` returns ready.
+3. PUT A completes and overwrites the bytes. `readMockImage` returned `<script>alert(1)</script>`, and `assignSlot` accepted the asset.
+
+**Impact.** Unvalidated content in an image slot. It is served as `image/png` with `nosniff`, so it does not run as HTML. On the demo anyone can do this, since anyone can be the owner. In Phase 5 the same mistake is easier: **an R2 presigned PUT is not single use**. It can be replayed until it expires, including after finalise.
+
+**Fix.** Repeat the `status` and `bytes` checks after the body is read. For R2: finalise reads the object once into memory, validates those bytes, writes WebP variants from them, and serves **only** variants. Never serve or re-read `originals/`. Correct the "single-use" wording in `PLAN.md` 5.6.
+
+**Sprint:** mock fix now; design rule in 5.6.
+
+### F-06. Header-only validation and no pixel limit (Medium)
+
+**What's wrong.** `readImageInfo` reads type and size fields and never decodes. Content after the header is ignored, and only a minimum width exists. There is no height or total pixel limit, and `ImageErrorCode` has no code for "too large".
+
+**Evidence** (`lib/image-info.ts:57`, `lib/image-upload.ts:21`):
+```ts
+else if(v.getUint32(0)===0x89504E47&&tag(12)==='IHDR')info={mime:'image/png',width:v.getUint32(16),height:v.getUint32(20)}
+validateWidth=(width,minWidth)=>width>=minWidth?null:'too-small'
+```
+
+**Attack path** (executed):
+1. A 29-byte file holding only a PNG header that claims 60000 × 60000 finalised as `ready`.
+2. A PNG header followed by `<svg onload=alert(1)>` finalised as `ready`, and the original bytes are what is served. The same approach works for a forged AVIF: any `ispe` text in the first 64 KB sets the size (*read*, `lib/image-info.ts:41-51`).
+3. A *real* compressed PNG of about 16000 × 16000 fits well under 15 MB. Once assigned, each `/_next/image` width decodes it: the optimiser passes `limitInputPixels` from its own setting (`next/dist/server/image-optimizer/transform.js:194-197`), and this project sets none.
+
+Plain SVG is refused in every disguise tried: `.svg` name, `image/svg+xml` type, `.svgz`, and SVG bytes renamed to `.png`. Only bytes appended after a valid header pass, and they are served with an image type and `nosniff`.
+
+**Impact.** CPU and memory exhaustion on a 4 GB host, broken images published as "ready", and arbitrary data hosted inside images. The size and type contract is right (nothing client-reported is trusted for width), but it proves less than it appears to.
+
+**Fix.** Add `MAX_IMAGE_PIXELS` (50 MP, as in `PLAN.md` 5.6) and a maximum side to `lib/image-upload.ts`, plus a `'too-large'` code. Set `experimental.imgOptMaxInputPixels` in `next.config.mjs`. In 5.6, decide from a full `sharp` decode and re-encode, with `limitInputPixels`, and treat `readImageInfo` as an early reject only.
+
+**Sprint:** pixel limit now; decode in 5.6.
+
+### F-07. Open redirect (Medium)
+
+**What's wrong.** `safeNext` checks the raw text, then returns the *normalised* path, which can begin with `//`.
+
+**Evidence** (`lib/redirect.ts:4-5`):
+```ts
+if(!next||…||next.startsWith('//')||next.includes('\\')||…)return fallback
+try{const u=new URL(next,'http://x.invalid');return u.origin==='http://x.invalid'?u.pathname+u.search+u.hash:fallback}
+```
+
+**Attack path** (executed):
+
+| `next` | `safeNext` returns | Redirect goes to |
+|---|---|---|
+| `/a/..//evil.com` | `//evil.com` | `https://evil.com/` |
+| `/.//evil.com` | `//evil.com` | `https://evil.com/` |
+| `/%2e//evil.com` | `//evil.com` | `https://evil.com/` |
+
+1. The attacker sends a link to `/auth/callback?next=/a/..//evil.com` on the real domain.
+2. The route redirects to `evil.com`, which shows a copy of the sign-in page. No session is needed, and the mocks setting does not matter: both routes are live in a production build.
+3. `components/sign-up.tsx` passes the same value to `router.push`.
+
+Other forms tried stay on the site: `/%5cevil.com`, backslashes, control characters, absolute URLs and `javascript:`.
+
+**Impact.** Phishing from the real domain. Once Phase 5 exchanges codes on this route, it sits directly on the sign-in path.
+
+**Fix.** After normalising, reject a result that starts with `//`, and add these three inputs to `tests/upload-redirect.test.ts`. Better still, allow-list the first path segment.
+
+**Sprint:** fix now.
+
+### F-08. `result()` breaks with async code and leaks exception text (Medium)
+
+**What's wrong.** `result(fn)` calls `fn` without `await`. Every guard works today only because every mock is synchronous. The real services will be async.
+
+**Evidence** (`lib/services/store.ts:80`, shortened):
+```ts
+export async function result<T>(fn:()=>T):Promise<Result<T>>{…try{…return {ok:true,data:fn()}}
+catch(e){return{ok:false,error:e instanceof Error?e.message:'Something went wrong on our side.'}}}
+```
+`imageResult` (`lib/services/media.ts:14-17`) repeats the pattern.
+
+**Attack path.**
+1. In Phase 5 a service becomes `result(async()=>{await guard(); …})`, the obvious edit.
+2. A member calls it. *Executed* with a rejecting function: the result was `ok: true` with a Promise as data. The action then treats the refusal as success and runs `updateTag` (`expire` in `app/actions/admin.ts:10`).
+3. A guard written `guard()` without `await` in that function lets the write continue past the check.
+4. Separately, any thrown error's text goes to the browser. *Executed:* `assignSlot` with a numeric `alt` returned `alt.trim is not a function`. With a database driver this becomes table names, constraint names and hosts.
+
+TypeScript does not stop step 1: `T` simply becomes a `Promise`.
+
+**Impact.** Authorisation failures reported as success, possible missed checks, and internal detail shown to users, against `PLAN.md` section 5 "Error handling".
+
+**Fix.** Type it `fn: () => T | Promise<T>` and `await fn()`. Throw a `UserError` class for messages meant for people, and map everything else to the generic sentence with a logged request id. Turn on `@typescript-eslint/no-floating-promises`.
+
+**Sprint:** fix now; it is the base of every Phase 5 service.
+
+### F-09. User text becomes clickable links (Medium)
+
+**What's wrong.** `Copy` converts `[text](/path)` to a link and accepts `//host`. It is used for site copy but also for values other people type.
+
+**Evidence** (`components/editorial.tsx:7`, `components/sign-in.tsx:45`):
+```tsx
+const l=v.match(/^\[(.+?)\]\((\/[^)]*)\)$/);return l?<Link key={i} href={l[2]}>{l[1]}</Link>:…
+<>We&apos;ve sent a sign-in link to <strong><Copy s={email||'[email]'}/></strong>.…</>
+```
+*Executed:* the pattern captures `//evil.com` from `[Verify](//evil.com)`.
+
+**Attack path.**
+1. *Reflected, no account needed:* a link to `/sign-in?sent=1&email=[Open%20your%20sign-in%20link](//evil.com)` shows the genuine page saying "We've sent a sign-in link to" followed by a working link to the attacker's site.
+2. *Stored, aimed at the owner:* sign up with the name `[Account problem: review](//evil.com)`. It is a live link in Members and in the profile dialog (`components/admin/people.tsx:15,21`). Assistants' titles reach the owner's dashboard log the same way (`components/admin/dashboard.tsx:78`).
+
+React escapes everything, and the pattern only accepts targets starting with `/`, so this is not script injection.
+
+Two smaller gaps of the same kind: the Markdown link component sends `/\host` to `Link` (line 17), and the default sanitiser schema allows remote images, so page text can carry a tracking pixel.
+
+**Fix.** Render user values as plain text (`{p.name}`, `{email}`). In `Copy` and the Markdown link, accept only `/` followed by neither `/` nor `\`. Remove `img` from the sanitise schema unless it is wanted.
+
+**Sprint:** fix now.
+
+### F-10. Client-chosen upload key, and reorder on any collection (Medium)
+
+**What's wrong and evidence** (`lib/services/admin.ts:13,53`):
+```ts
+confirmUpload=(key,meta)=>result(()=>{guard();const a:AudioItem={id:key,slug:key,…
+reorder=(kind:'audio'|'modules'|'lessons',from,to)=>result(()=>{guard();const rows=store[kind] as …
+```
+Neither checks its argument at run time. `requestUpload` records nothing, so there is no ticket to match.
+
+**Attack path** (executed as assistant).
+1. `confirmUpload('any/key',{title:'t'})` created an audio item with that id. In Phase 5 that key names an R2 object: an assistant could attach another lesson's paid audio to a free audio item, which plays for everyone after the owner publishes it.
+2. `reorder('activity', a, b)` returned `ok: true`. The audit log, staff list or messages can be reordered, and each row gains a `sortOrder`. With a table name built from `kind`, this becomes a write to an arbitrary table.
+
+**Impact.** Paid content exposure once real, and tampering with the audit trail.
+
+**Fix.** Store each ticket server-side (id, user, size, type, expiry, used) as `lib/services/media.ts` does, and let `confirmUpload` take only a ticket id. Check `kind` against a fixed list, and limit lessons to one tier and module.
+
+**Sprint:** 5.8 (`confirmUpload`); `reorder` now.
+
+### F-11. The mock upload cap does not protect memory (Medium, demo-only)
+
+**What's wrong.** The 150 MB limit is applied after the whole body is in memory. Requests in progress are not counted, and unfinished uploads count against the cap but are never evicted.
+
+**Evidence** (`lib/services/media.ts:125-133`, shortened):
+```ts
+try{bytes=await readBody()}…
+while(total()+bytes.byteLength>MAX_MOCK_BYTES){
+  const old=media().assets.find(x=>x.status==='ready'&&…!usedBy(x.id).length)
+  if(!old)return 'processing-failed'
+```
+
+**Attack path.**
+1. A visitor sets the two owner cookies (F-13) and calls `requestImageUpload` 150 times. Tickets are unlimited.
+2. They open 150 PUTs of 15 MB at once, about 2.2 GB of buffers before any cap runs. The process dies and the store is lost. *(Read; not load-tested.)*
+3. Or they send ten 15 MB uploads and never finalise. *Executed:* every later upload returned `processing-failed`. Pending uploads expire after 10 minutes, so repeating it blocks the client's demo.
+4. Successful uploads are served from the site's origin to anyone with the address: arbitrary image hosting on the client's demo domain. Evicting an unused image also silently removes the owner's history.
+
+**What does hold.** Visitors, members and assistants get 403 before the body is read. Types are limited to four image types, taken from validation and not from the request, with `nosniff`. No stored XSS path was found.
+
+**Fix.** Count reserved bytes at ticket time, limit tickets per user, limit concurrent PUTs, and include pending uploads in eviction. Or disable uploads on the public demo.
+
+**Sprint:** now if the demo stays public; otherwise removed in 5.6.
+
+### F-12. One request breaks sign-up and the owner's admin (Medium)
+
+**What's wrong.** Pending sign-ups are kept in a plain object and looked up with a client string.
+
+**Evidence** (`lib/services/onboarding.ts:43-46`):
+```ts
+const p:MemberProfile|undefined=store.pending?.[token]
+if(!REVIEW||!p)throw Error('That link has expired…')
+delete store.pending[token]
+if(!store.people.some(x=>x.email===p.email))store.people.push(p)
+```
+
+**Attack path** (1 and 2 executed, no account needed; for 3, the function in `people` was confirmed, and the failed page load is inferred):
+1. Call `confirmSignUp('constructor')`. The lookup finds `Object` on the prototype, and a *function* is added to `store.people`.
+2. Every later sign-up fails with `Cannot read properties of undefined (reading 'toLowerCase')`.
+3. The owner's `getWorkspace` now returns a function in `people`, which a Server Action cannot send to the browser, so the owner's admin stops loading. It lasts until a restart.
+
+**Impact.** Anyone can take the demo down during a client review. The line is behind `REVIEW`, but the same lookup style is used with client values elsewhere: `store.access[memberId]` in `grantAccess` (`lib/services/admin.ts:35`, owner-only) and `store.pages[slug]` (`lib/services/pages.ts:6`).
+
+**Fix.** Use `Object.hasOwn` or a `Map`, and require the token format `/^[0-9a-f]{32}$/`.
+
+**Sprint:** fix now.
+
+### F-13. Everyone on the demo shares one set of data (Medium, demo-only)
+
+**What's wrong.** Identity is a cookie any browser can set, and the store is one object for all visitors. The sign-up form tells people that "only the Reset to Sovereignty team can see it" (`components/sign-up.tsx:78`), and the preview guide says nothing done there reaches real people. Neither says other visitors can read it.
+
+**Evidence** (`lib/services/store.ts:72,76`, shortened):
+```ts
+identity(){if(!REVIEW)return 'visitor';return parseIdentity(ctx()?.cookies['rts-review'])}
+secure=()=>staff()&&ctx()?.cookies['rts-mfa']===identity()
+```
+
+**Attack path.**
+1. The client or a tester types a real name, email, message or photo.
+2. A stranger opens the demo URL, picks "Owner" in the switcher, types any 6 digits, and opens Members and Messages. `getWorkspace` returns every profile, sign-up answer, photo and message.
+3. They can also sign in *as* that person: member ids are in the same response, and `rts-review=u-…` is accepted.
+4. They can edit public pages (`savePage`), including links to other sites, shown to everyone. Because `getPublicPage` is cached with `cacheLife('max')`, this can outlast the store.
+
+**Impact.** Disclosure of personal data the client and her staff type, and defacement of a page carrying her brand. `robots.ts` hides the demo from search engines only.
+
+**Fix.** Put the demo behind HTTP basic auth in `proxy.ts` (all paths, secret in a server variable). Add a visible "demo: do not enter real details" line to the contact and sign-up forms when `REVIEW`. Ask the client now whether real details were entered, and restart the app to clear them.
+
+**Sprint:** now.
+
+### F-14. Unbounded memory growth without signing in (Medium)
+
+**What's wrong and evidence.**
+- `startSignUp` stores up to 400 KB of photo for each new email, with no count limit, expiry or rate limit (`lib/services/onboarding.ts:13,32-36`).
+- `/api/progress` parses the whole JSON body before any check, and Route Handlers have no size limit (`app/api/progress/route.ts:8`):
+```ts
+try{body=await request.json()}catch{return new Response(null,{status:400})}
+```
+- The `saveProgress` *action* has no length limit on the lesson id and does not check that the lesson exists or is owned (`lib/services/member.ts:25`). *Executed:* a 50,000-character id was stored.
+- `sendContactMessage` keeps unlimited messages of 5,000 characters.
+
+**Attack path.** A script posts sign-ups with fresh addresses and a 400 KB photo. About 5,000 requests hold 2 GB until the process dies. The sign-up step does not need review mode, only mocks. `/api/progress` with a very large body works in any build.
+
+**Impact.** Denial of service. In Phase 5, junk progress rows for lessons the member does not own.
+
+**Fix.** Reject `/api/progress` when `content-length` is missing or over 2 KB, and check the session before parsing. Move the 100-character check into the service, and require an existing lesson that is a preview or owned. Cap and expire `store.pending`. Rate limits are already planned.
+
+**Sprint:** `/api/progress` and `saveProgress` now; rate limits in 5.3 and 5.10.
+
+### F-15. Staff removal and owner deletion (Medium)
+
+**What's wrong.** Authority comes from the identity value alone. `removeStaff` deletes the person's row but nothing checks that row. `deleteAccount` has no role check, no re-authentication and no last-owner rule.
+
+**Evidence** (`lib/services/store.ts:74`, `lib/services/member.ts:31`):
+```ts
+export const staff=()=>['owner','assistant'].includes(identity())
+deleteAccount=()=>result(()=>{const id=identity();store.access[id]=[];…store.people=store.people.filter(p=>p.id!==id);…
+```
+
+**Attack path** (executed).
+1. The owner removes the assistant. The assistant's existing session still got `ok: true` from `getWorkspace`, which returns every member's details.
+2. The owner's session calls `deleteAccount`. No owner remains. One stolen or unattended session is enough.
+
+**Impact.** With Supabase, the same design means a removed assistant keeps access until their token expires if the role is read from the JWT. Losing the only owner locks the client out. `grantAccess` and `removeAccess` also accept any member or tier id.
+
+**Fix.** In `guard`, read the role from the staff table on each call, or revoke sessions and keep tokens very short. Refuse `deleteAccount` for staff. Ask for a fresh sign-in before deletion.
+
+**Sprint:** 5.2 and 5.4.
+
+### F-16. Server Action arguments are not validated at run time (Medium)
+
+**What's wrong.** Server Actions are public POST endpoints, and TypeScript types do not exist at run time. Apart from the contact form, sign-up and page saves, values are stored as received, with no type or length checks.
+
+**Evidence** (`lib/services/coaching.ts:7`):
+```ts
+saveCoachingSettings=(input)=>result(()=>{guard();if(input.calLink&&!/^https:\/\/cal\.com\//.test(input.calLink))throw …;store.coaching={...input};…
+```
+
+**Attack path.**
+1. An assistant calls `saveCoachingSettings({calLink:'',introMd:{x:1}})`. *Executed:* stored.
+2. `/coaching` passes `introMd` to `Copy`, which calls `s.split`, and the public page fails for everyone (*read*).
+3. `saveAudio`, `saveLesson` and `saveTranscript` accept non-text or very large titles and text in the same way. An array also passes the `calLink` pattern. The coaching price shown to the public is assistant-writable.
+
+In the media service, `alt` is length-limited and `focal` is clamped on the server, and neither reaches HTML unescaped. Non-string `alt` and null `focal` are refused only by accident, through a thrown TypeError (F-08).
+
+**Impact.** A persistent outage of public pages caused by staff input.
+
+**Fix.** Add a schema per action. zod is planned, but do it before writing the queries. Decide whether coaching price and booking link are owner-only, as tier prices are.
+
+**Sprint:** 5.5; media and coaching now.
+
+### F-17. Checkout ignores tier status and ownership (Medium)
+
+**Evidence** (`lib/services/checkout.ts:5`, shortened):
+```ts
+const t=store.tiers.find(t=>t.id===tierId);if(id==='visitor'||!t?.pricePence)throw …
+if(!store.lessons.some(l=>l.tierId===tierId&&l.status==='published'))throw …
+```
+
+**Attack path.**
+1. The owner archives a tier but leaves its price. A member calls `startCheckout('tier-1')` directly. *Executed* with an archived tier: it returned a checkout address.
+2. A member who owns the tier calls it again. Nothing refuses (*read*), so with Stripe they can be charged twice for a non-refundable purchase.
+3. The button being disabled is the only other protection, and it is in the browser.
+
+The seed tiers are all `draft` and no action changes a tier's status, so the status has no meaning yet. Granting access from a timer is mock-only and is already marked to be replaced by the webhook.
+
+**Fix.** Define tier status, require `published`, and refuse when an active entitlement exists. Re-check both in the webhook.
+
+**Sprint:** 5.11.
+
+### F-18. Drafts are public (Medium)
+
+**Evidence** (`lib/services/courses.ts:10,12`):
+```ts
+listModules=(id)=>result(()=>store.modules.filter(m=>m.tierId===id)…)
+listLessons=(id)=>result(()=>store.lessons.filter(l=>l.tierId===id)….map(l=>({...l,transcriptMd:undefined})))
+```
+
+**Attack path.** An assistant saves a new lesson, forced to `draft`. *Executed:* a visitor's `listLessons('tier-1')` returned its title and status straight away. Archived lessons and modules, draft tiers with prices, and `getLesson` summaries are equally public.
+
+**Impact.** Unreleased content leaks, and an assistant can put text on the public site without the owner: a path around "assistants must never publish". Transcript text itself is protected correctly.
+
+**Fix.** Filter to `published` unless `secure()`. If "Coming soon" rows are wanted, publish a title-only teaser set by the owner.
+
+**Sprint:** 5.2 (RLS) and 5.8; also enforce in the service.
+
+### F-19. Upload tickets are loosely bound (Low)
+
+**Evidence** (`lib/services/media.ts:63-67,79-81`): finalise and assign look up the asset by id only; `createdBy` and `expiresAt` are not compared, and the slot is used only for the width check.
+
+**Attack path.** Two staff members are allowed to edit (flag on). One can PUT to, finalise or assign the other's asset if they learn its id. An asset requested for one slot can be assigned to another (*executed*: About to Contact). Finalise succeeded after the ticket's expiry time had passed (*executed*).
+
+**Impact.** Small today: role is always checked, only `ready` assets can be assigned, and the target slot's minimum width is checked again. Size is bound. Type is bound by comparing the real bytes with the declared type.
+
+**History, reset and delete** were checked for a way to show an asset that was never validated: none was found beyond F-05 and F-06. "Use this one" goes through `assignSlot`, deleted assets are excluded, and `in-use` holds.
+
+**Fix.** Compare `createdBy` with the caller and check expiry in finalise. State in the contract that assets are reusable across slots, or store the slot and enforce it.
+
+**Sprint:** 5.6.
+
+### F-20. Account enumeration (Low)
+
+**Evidence** (`lib/services/onboarding.ts:24`): `throw Error('An account with this email already exists. Sign in instead.')`.
+
+**Attack path.** A visitor submits sign-up with a target's email. The answer reveals whether that person is a member of a wellbeing service. `PLAN.md` section 5 already requires the opposite.
+
+**Fix.** Always show "Check your email", and send existing members a sign-in link instead.
+
+**Sprint:** 5.3.
+
+### F-21. Headers (Low)
+
+**Evidence** (`next.config.mjs:38,48`): `Content-Security-Policy-Report-Only` with no `report-uri` or `report-to`, `script-src … 'unsafe-inline'`, and `remotePatterns` with `pathname: '/**'` on two public photo hosts.
+
+**Attack path.** The policy blocks nothing and reports nowhere, so no one learns from it before it is enforced. Anyone can have `/_next/image` fetch and resize any picture on those two hosts, using the server's CPU and the site's domain.
+
+**What holds:** `X-Frame-Options: DENY`, `nosniff`, a two-year HSTS, `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive Permissions-Policy are all sent. Framing is blocked by `X-Frame-Options` even though the CSP `frame-ancestors` is not enforced.
+
+**Fix.** Enforce `object-src`, `base-uri`, `frame-ancestors` and `form-action` now in a second, enforcing header: they do not need nonces. Limit `remotePatterns` to the `/photo-*` and `/photos/*` paths in use. Remove both hosts in 5.7.
+
+**Sprint:** now for the four directives; the rest in 5.7 and after the backend.
+
+### F-22. Identity and role are one value, and the MFA gate conflicts with D3 (Low)
+
+**Evidence** (`lib/services/store.ts:75-78`, `lib/services/media.ts:19`):
+```ts
+// TODO(backend): Supabase Auth — require aal2 from the session's assurance level.
+export const secure=()=>staff()&&ctx()?.cookies['rts-mfa']===identity()
+const allowed=()=>secure()&&canEditImages(identity())
+```
+`identity()` is used as the user id (`store.access[identity()]`, `createdBy`) *and* as the role (`identity()==='owner'`, `canEditImages(identity())`).
+
+**Attack path / impact.** With real ids, `identity()` becomes a UUID and every role check refuses. That is safe in itself, but the likely quick repair is to return the role, which would make every member share one key in `store.access` and progress. And D3 proposes no second factor, so "require aal2" locks all staff out, with an equally likely quick repair of dropping `secure()` from the guards.
+
+**Fix.** Split it now: `userId()`, `role()`, and one `assurance()` used by `secure()`. Decide D3 before 5.4.
+
+**Sprint:** split now; assurance in 5.4.
+
+### F-23. GET on the mock image route has no mocks-off check (Info)
+
+**Evidence** (`app/api/mock-images/[id]/route.ts:19-25`, `lib/services/media.ts:137-140`): PUT is refused when mocks are off; GET is not checked.
+
+**Attack path.** None found. With mocks off, PUT returns `forbidden`, every `result()` call fails, the store stays empty, and GET can only answer 404. `publicSlotImages()` likewise reads the store without a check. The protection is indirect and would disappear if a Phase 5 service wrote to `store.media`.
+
+**Fix.** Return 404 when `!USE_MOCKS` in both places, and delete the route in 5.6.
+
+**Sprint:** now (one line); removal in 5.6.
+
+## 4. What's done well
+
+Each item was checked, not assumed.
+
+- **Members and visitors are kept out of the admin services.** All exports of `lib/services/admin.ts` were called as both, and all refused; reading confirms `guard()` is the first statement in each. Checks are in the services, not only in the UI. `setStatus`, `removeAudio`, prices, access grants, team, pages and site settings require the owner.
+- **Media functions all check role and MFA**, before reading a body, and follow one flag for the UI and the server.
+- **Cookies are gated.** `identity()`, `clientIdentity()` and `proxy.ts` ignore `rts-review` when `REVIEW` is false, and `REVIEW` cannot be true with mocks off. With mocks off, `result()` refuses everything: it fails closed. The exceptions are harmless: `mfaEnrolled` reads `rts-enrolled-*` without the check, and it affects display only.
+- **A build that passes the guard** has mocks and review compiled out as constants.
+- **SVG is refused** by name, type and content, and client-reported width is not used by the server.
+- **No script injection found.** Raw HTML is not rendered, link protocols are limited by the sanitiser, JSON-LD escapes `<`, and the theme script is constant. Alt text is rendered by React, and the focal point is clamped numbers.
+- **Intent values are safe.** Only `purchase|buy:tier-[123]` is accepted, it only chooses a page, and it triggers no action.
+- **Server-side limits exist** on sign-up answers, the contact form and page saves.
+- **Paid playback and transcripts** check entitlement and publish state on the server.
+- **No secrets** were found in code, public variables, `.env.example` or committed `docs/`. `.env*` is ignored and has no history. The client PDFs are not committed.
+
+## 5. Needs verification
+
+| Suspicion | How to confirm |
+|---|---|
+| The live demo runs with `NEXT_PUBLIC_REVIEW=1`, and nobody knows whether `DEPLOY_TARGET` is set | Read the app's environment variables in hPanel |
+| Real personal data has already been typed into the demo | Ask the client; look at Messages and Members, then restart the app |
+| `hostingersite.com` is not on the Public Suffix List. If so, other customers' sites count as same-site: they could set cookies for the demo, and `SameSite=Lax` would not stop their posts to `/api/progress` and `/api/mock-images` (neither checks `Origin`) | Look the domain up at publicsuffix.org |
+| `new URL(next, request.url)` in the auth routes uses a proxy or attacker-controlled host | `curl -H 'Host: evil.test' -H 'X-Forwarded-Host: evil.test'` on staging and read `Location` |
+| `next start` on Hostinger loads `next.config.mjs`, so the guard also runs at start | Start a staging copy with a deliberately failing combination |
+| Memory use of F-06 (large PNG through the optimiser) and F-11 (parallel PUTs) | Load-test a staging copy with a memory limit |
+| Edits made on the demo survive a restart in the page cache while the store does not (F-13) | Save a page, restart, and reload it |
+| A `%` in the contact email's local part could add mail headers through the `mailto:` link (`lib/contact.ts:9`, `components/admin/messages.tsx:42`) | Submit an address such as `a%0D%0Ab@example.com` and open Reply in the client's mail app |
+| A cached or CDN copy of an image survives deletion, because it is sent as `immutable` for a year | On staging, delete an image and request it through the CDN. Decide the rule for images that must be withdrawn |
+| Dependencies beyond known advisories | `pnpm audit` covers published advisories only. Next 16.4.6 and sharp 0.35.5 show none today |
+
+## 6. Phase 5 gate
+
+Before any Supabase, R2 or Stripe code is written:
+
+- [ ] F-01, F-03: saves use named fields; assistants cannot write status, approval, preview, tier, category or cover.
+- [ ] F-02: decide who approves transcripts (DECISIONS and PLAN disagree), and store draft and approved text separately.
+- [ ] F-04: review and mocks are opt-in, the guard fails closed, it checks compiled values at start, and CI builds production.
+- [ ] F-07: `safeNext` fixed and tested before a real code exchange lands on those routes.
+- [ ] F-08: `result()` awaits, and only intended messages reach the browser.
+- [ ] F-22: user id, role and assurance are separate; D3 decided.
+- [ ] F-16: a schema at every action and route handler.
+- [ ] F-05, F-06: finalise decodes once, re-encodes, enforces a pixel limit, strips EXIF/GPS, and only variants are served. Presigned PUTs are treated as replayable.
+- [ ] F-10, F-19: upload tickets stored server-side and bound to user, size, type and expiry, for audio as well as images.
+- [ ] F-15: role read live or sessions revoked on removal; last-owner rule.
+- [ ] F-17, F-18: tier status defined; RLS hides drafts; checkout and webhook re-check status and ownership.
+- [ ] A permission test for each role against each action, including hostile arguments (extra fields, wrong types, `__proto__`, another user's id). Today's tests cover expected input only.
+- [ ] The demo is behind a password, or uploads, sign-up and the contact form are closed on it.

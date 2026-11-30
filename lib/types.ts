@@ -13,7 +13,10 @@ export interface AudioCategory { id: string; slug: string; title: string; descri
 export interface AudioItem {
   id: string; slug: string; categoryId: string; title: string; description: string
   durationSeconds: number; coverUrl?: string; coverAlt?: string
-  transcriptMd?: string            // approved only — never expose drafts publicly
+  /** The approved text: the only transcript text a public read may use. Changes only on approval. */
+  transcriptMd?: string
+  /** Text being worked on, staff only. `transcriptStatus` describes this draft, not what is live. */
+  transcriptDraftMd?: string
   transcriptStatus: TranscriptStatus; status: ContentStatus; sortOrder: number; publishedAt?: string
 }
 export interface Tier {
@@ -23,7 +26,7 @@ export interface Tier {
 export interface CourseModule { id: string; tierId: string; title: string; description?: string; sortOrder: number; status: ContentStatus }
 export interface Lesson {
   id: string; slug: string; tierId: string; moduleId: string; title: string; summary: string
-  durationSeconds: number; isPreview: boolean; transcriptMd?: string; transcriptStatus: TranscriptStatus
+  durationSeconds: number; isPreview: boolean; transcriptMd?: string; transcriptDraftMd?: string; transcriptStatus: TranscriptStatus
   status: ContentStatus; sortOrder: number
 }
 /** Answers collected during sign-up (onboarding). Visible to staff in A06. No health data is asked for. */

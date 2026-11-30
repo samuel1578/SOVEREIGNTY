@@ -1,5 +1,14 @@
-export const USE_MOCKS=process.env.NEXT_PUBLIC_USE_MOCKS!=='false'
-// D4 — review mode is an explicit flag, independent of NODE_ENV, so production previews can be reviewed.
+import {isDemoTarget} from './env-guard.mjs'
+// F-04 — fixed at build time: next.config.mjs inlines all three, so a runtime variable can't change them.
+// Mocks are off unless explicitly on, and only a local or preview build can have them at all.
+const DEMO_BUILD=isDemoTarget(process.env.RTS_BUILD_TARGET)
+export const USE_MOCKS=DEMO_BUILD&&process.env.NEXT_PUBLIC_USE_MOCKS==='true'
+// D4 — review mode is an explicit flag, independent of NODE_ENV, so previews can be reviewed.
+// On the server use `reviewOn()` / `mocksOn()` (lib/runtime-target.ts), which also check the running environment.
 export const REVIEW=USE_MOCKS&&process.env.NEXT_PUBLIC_REVIEW==='1'
 // F-015 — canonical origin for metadata, sitemap and robots. Never derived from the request Host header.
 export const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL||'http://localhost:3000').replace(/\/+$/,'')
+// D5 (PLAN.md) — only the owner changes site images until the client decides otherwise.
+export const ASSISTANT_CAN_EDIT_IMAGES:boolean=false
+// F-02 (PLAN.md open question 6) — only the owner approves, unapproves or replaces the transcript of live content.
+export const ASSISTANT_CAN_APPROVE_TRANSCRIPTS:boolean=false

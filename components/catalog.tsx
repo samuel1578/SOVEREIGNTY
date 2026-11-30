@@ -11,7 +11,8 @@ import {getLibrary,getEntitlement,getContinueListening,getProgress} from '@/app/
 import {startCheckout} from '@/app/actions/checkout'
 import {read} from '@/lib/client'
 import type {AudioItem,AudioCategory,TierSummary,OwnedTier,TierKey} from '@/lib/types'
-import {coverFor,continueArt,listenUpsell,tierArt,coursesHero} from '@/lib/home-media'
+import {coverFor,focalStyle,tierSlot,type GetImage} from '@/lib/home-media'
+import {SlotImage,useImages} from './slot-image'
 import {price} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
 import {purchaseIntent} from '@/lib/intent'
@@ -32,16 +33,16 @@ export function Transcript({md,lesson=false}:{md?:string;lesson?:boolean}){const
 type Cat={title:string;slug:string}
 const audioHref=(a:AudioItem,cat?:Cat)=>cat?`/listen/${cat.slug}/${a.slug}`:'/listen'
 /** Player track for a free audio item, with artwork and a link back to its page for the now-playing view. */
-export const audioTrack=(a:AudioItem,cat?:Cat):Track=>({id:a.id,title:a.title,group:cat?.title||'Free audio',kind:'audio',duration:a.durationSeconds,getSourceUrl:source(a.id,'audio'),cover:coverFor(a),href:audioHref(a,cat)})
+export const audioTrack=(a:AudioItem,cat:Cat|undefined,images:GetImage):Track=>{const c=coverFor(a,images);return {id:a.id,title:a.title,group:cat?.title||'Free audio',kind:'audio',duration:a.durationSeconds,getSourceUrl:source(a.id,'audio'),cover:c.src,focal:c.focal,href:audioHref(a,cat)}}
 
 /** Artwork card (UI revamp): cover image with a play button, duration and title. Short audio (≤ 5 min) gets a square card. */
 export function ArtCard({a,cat,wide=false}:{a:AudioItem;cat?:Cat;wide?:boolean}){
-  const p=usePlayer(),on=p.track?.id===a.id&&p.playing,short=a.durationSeconds<=300
+  const p=usePlayer(),images=useImages(),img=coverFor(a,images),on=p.track?.id===a.id&&p.playing,short=a.durationSeconds<=300
   return <article className={'rail-card'+(wide?' wide':short?' square':'')}>
     <div className="art">
-      <Image src={coverFor(a)} alt={a.coverAlt||''} fill sizes={wide?'(max-width:767px) 85vw, 40vw':'(max-width:767px) 65vw, 24vw'}/>
+      <Image src={img.src} alt={img.alt} style={focalStyle(img.focal)} fill sizes={wide?'(max-width:767px) 85vw, 40vw':'(max-width:767px) 65vw, 24vw'}/>
       <span className="dur">{formatDuration(a.durationSeconds)}</span>
-      <button className="play" aria-label={`${on?'Pause':'Play'} ${a.title}`} onClick={()=>p.play(audioTrack(a,cat))}>{on?<Pause size={18}/>:<Play size={18}/>}</button>
+      <button className="play" aria-label={`${on?'Pause':'Play'} ${a.title}`} onClick={()=>p.play(audioTrack(a,cat,images))}>{on?<Pause size={18}/>:<Play size={18}/>}</button>
     </div>
     <small>{cat?<Copy s={cat.title}/>:'Free audio'}</small>
     <Link href={audioHref(a,cat)}><b><Copy s={a.title}/></b></Link>
@@ -60,7 +61,7 @@ export function Rail({title,href,children}:{title:ReactNode;href?:string;childre
 
 /** Course link with a photo, used at the foot of the listening pages. */
 function PhotoUpsell(){return <section className="wrap section"><div className="photo-upsell">
-  <div className="photo-upsell-img"><Image src={listenUpsell.src} alt={listenUpsell.alt} fill sizes="(max-width:767px) 100vw, 50vw"/></div>
+  <div className="photo-upsell-img"><SlotImage slot="listen.upsell" fill sizes="(max-width:767px) 100vw, 50vw"/></div>
   <div className="photo-upsell-text"><small className="eyebrow">Courses</small><h2>Ready to go deeper?</h2><p>The course tiers take you further, lesson by lesson.</p><Action href="/courses">View the tiers</Action></div>
 </div></section>}
 
@@ -71,7 +72,7 @@ function ContinueRow(){
   const left=Math.max(0,data.durationSeconds-data.positionSeconds),pct=data.durationSeconds?Math.round(data.positionSeconds/data.durationSeconds*100):0
   return <Rail title="Continue listening"><article className="rail-card wide">
     <Link href={`/courses/${data.tierKey}/learn/${data.lessonSlug}`} className="art" aria-label={`Resume ${data.lessonTitle}`}>
-      <Image src={continueArt.src} alt={continueArt.alt} fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
+      <SlotImage slot="listen.continue" fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
     </Link>
     <small><Copy s={data.tierName}/></small><b><Copy s={data.lessonTitle}/></b>
   </article></Rail>
@@ -95,10 +96,10 @@ export function HeroPlayer({t}:{t:Track}){
 }
 
 function AudioPage({a,cat,next}:{a:AudioItem;cat:AudioCategory;next?:AudioItem}){
-  const p=usePlayer(),t=audioTrack(a,cat)
+  const p=usePlayer(),images=useImages(),t=audioTrack(a,cat,images),img=coverFor(a,images),nextImg=next&&coverFor(next,images)
   return <>
     <section className="photo-hero">
-      <div className="photo-hero-bg"><Image src={coverFor(a)} alt={a.coverAlt||''} fill priority sizes="100vw"/></div>
+      <div className="photo-hero-bg"><Image src={img.src} alt={img.alt} style={focalStyle(img.focal)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
         <nav className="crumb" aria-label="Breadcrumb"><Link href="/listen">Free audio</Link> / <Link href={'/listen/'+cat.slug}><Copy s={cat.title}/></Link></nav>
         <h1><Copy s={a.title}/></h1><p><Copy s={a.description}/></p>
@@ -108,10 +109,10 @@ function AudioPage({a,cat,next}:{a:AudioItem;cat:AudioCategory;next?:AudioItem})
     <div className="wrap section audio-body">
       <aside className="audio-facts"><div><b>Length</b>{formatDuration(a.durationSeconds)}</div><div><b>Category</b><Link href={'/listen/'+cat.slug}><Copy s={cat.title}/></Link></div><p className="fine">{DOWNLOAD_NOTE}</p></aside>
       <div><Transcript md={a.transcriptMd}/>
-        {next&&<div className="up-next">
-          <span className="up-next-art"><Image src={coverFor(next)} alt="" fill sizes="88px"/></span>
+        {next&&nextImg&&<div className="up-next">
+          <span className="up-next-art"><Image src={nextImg.src} alt="" style={focalStyle(nextImg.focal)} fill sizes="88px"/></span>
           <div><small>Up next · {formatDuration(next.durationSeconds)}</small><Link href={audioHref(next,cat)}><b><Copy s={next.title}/></b></Link></div>
-          <button className="outline compact" onClick={()=>p.play(audioTrack(next,cat))}>Play next</button>
+          <button className="outline compact" onClick={()=>p.play(audioTrack(next,cat,images))}>Play next</button>
         </div>}
         <Action quiet href="/listen">All free audio</Action>
       </div>
@@ -121,7 +122,7 @@ function AudioPage({a,cat,next}:{a:AudioItem;cat:AudioCategory;next?:AudioItem})
 }
 
 export function AudioLibrary({parts=[]}:{parts?:string[]}){
-  const q=useSearchParams(),router=useRouter(),filter=parts[0]||q.get('category')||'',p=usePlayer()
+  const q=useSearchParams(),router=useRouter(),filter=parts[0]||q.get('category')||'',p=usePlayer(),images=useImages()
   const {data,error,mutate}=useSWR(['audio',filter],()=>Promise.all([read(listAudio({categorySlug:filter||undefined})),read(listCategories())]))
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage cards={parts[1]?0:6} player={!!parts[1]}/>
@@ -140,13 +141,13 @@ export function AudioLibrary({parts=[]}:{parts?:string[]}){
     <div className="wrap section">{items.length?<div className="art-grid">{items.map(a=><ArtCard key={a.id} a={a} cat={cat}/>)}</div>:<p className="panel">There&apos;s nothing in this category yet.</p>}<p className="fine">{DOWNLOAD_NOTE}</p></div>
     <PhotoUpsell/></>
   // All: featured hero, then one sideways row per category.
-  const f=items[0],fc=f&&catOf(f) // TODO(backend): owner-chosen featured audio; newest for now.
+  const f=items[0],fc=f&&catOf(f),fi=f&&coverFor(f,images) // TODO(backend): owner-chosen featured audio; newest for now.
   return <>
     {f?<section className="photo-hero listen-hero">
-      <div className="photo-hero-bg"><Image src={coverFor(f)} alt={f.coverAlt||''} fill priority sizes="100vw"/></div>
+      <div className="photo-hero-bg"><Image src={fi.src} alt={fi.alt} style={focalStyle(fi.focal)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
         <small className="eyebrow">Featured · free</small><h1><Copy s={f.title}/></h1><p><Copy s={f.description}/></p>
-        <div className="actions"><button className="pill" onClick={()=>p.play(audioTrack(f,fc))}>{p.track?.id===f.id&&p.playing?<Pause size={16}/>:<Play size={16}/>} {p.track?.id===f.id&&p.playing?'Pause':'Play'} · {formatDuration(f.durationSeconds)}</button>{fc&&<Link className="hero-link" href={audioHref(f,fc)}>Details and transcript</Link>}</div>
+        <div className="actions"><button className="pill" onClick={()=>p.play(audioTrack(f,fc,images))}>{p.track?.id===f.id&&p.playing?<Pause size={16}/>:<Play size={16}/>} {p.track?.id===f.id&&p.playing?'Pause':'Play'} · {formatDuration(f.durationSeconds)}</button>{fc&&<Link className="hero-link" href={audioHref(f,fc)}>Details and transcript</Link>}</div>
       </div>
     </section>:<Intro title="Free audio" body={copy('listen.intro')}/>}
     <div className="lib-chips-pad">{chips}</div>
@@ -161,9 +162,9 @@ function Ring({percent}:{percent:number}){const r=20,c=2*Math.PI*r,p=Math.min(10
 
 /** Tier card (UI revamp, D18): the tier's photo on top, its colour panel below. */
 export function TierCard({tier,owned,extra}:{tier:TierSummary|OwnedTier;owned?:boolean;extra?:ReactNode}){
-  const o='percent' in tier&&owned?tier:null,art=tierArt[tier.key]
+  const o='percent' in tier&&owned?tier:null
   return <article className="tier-card tier-door" data-tier={tier.theme}>
-    <div className="door-img"><Image src={art.src} alt={art.alt} fill sizes="(max-width:767px) 100vw, 33vw"/></div>
+    <div className="door-img"><SlotImage slot={tierSlot(tier.key)} fill sizes="(max-width:767px) 100vw, 33vw"/></div>
     <div className="door-body">
       <div className="row"><small className="eyebrow">{tier.label}</small><Headphones size={22} strokeWidth={1.3} aria-hidden/></div>
       <h3><Copy s={tier.name}/></h3><p><Copy s={tier.tagline}/></p>{extra}
@@ -186,7 +187,7 @@ export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:b
 
 export function Courses(){return <>
   <section className="photo-hero">
-    <div className="photo-hero-bg"><Image src={coursesHero.src} alt={coursesHero.alt} fill priority sizes="100vw"/></div>
+    <div className="photo-hero-bg"><SlotImage slot="courses.hero" fill priority sizes="100vw"/></div>
     <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{copy('courses.hero.heading')}</h1><p><Copy s={copy('courses.hero.body')}/></p></div>
   </section>
   <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{(['courses.step.1','courses.step.2','courses.step.3'] as const).map((k,i)=><div className="step" key={k}><span className="step-n" aria-hidden>{i+1}</span><h3>{copy(k).split('**')[1]}</h3><p>{copy(k).split('**')[2]}</p></div>)}</section></div>
@@ -205,10 +206,10 @@ export function useTierProgress(tierId:string,lessonIds:string[],on:boolean){
   const role=useRole()
   return useSWR(on&&lessonIds.length?['tier-progress',role,tierId,lessonIds.join()]:null,()=>Promise.all(lessonIds.map(id=>read(getProgress(id))))).data
 }
-export const lessonTrack=(l:{id:string;title:string;slug:string;durationSeconds:number},t:{name:string;key:TierKey}):Track=>({id:l.id,title:l.title,group:t.name,kind:'lesson',duration:l.durationSeconds,getSourceUrl:source(l.id,'lesson'),cover:tierArt[t.key].src,href:`/courses/${t.key}/learn/${l.slug}`})
+export const lessonTrack=(l:{id:string;title:string;slug:string;durationSeconds:number},t:{name:string;key:TierKey},images:GetImage):Track=>{const c=images(tierSlot(t.key));return {id:l.id,title:l.title,group:t.name,kind:'lesson',duration:l.durationSeconds,getSourceUrl:source(l.id,'lesson'),cover:c.src,focal:c.focal,href:`/courses/${t.key}/learn/${l.slug}`}}
 
 export function TierLanding({id}:{id:string}){
-  const role=useRole(),router=useRouter(),q=useSearchParams(),p=usePlayer(),[msg,setMsg]=useState('')
+  const role=useRole(),router=useRouter(),q=useSearchParams(),p=usePlayer(),images=useImages(),[msg,setMsg]=useState('')
   const hero=useRef<HTMLElement>(null),[bar,setBar]=useState(false)
   const {data,error,mutate}=useSWR(['tier',id,role],()=>Promise.all([read(getTier(id)),role==='visitor'?Promise.resolve(false):read(getEntitlement(id)),read(listModules(id)),read(listLessons(id))]))
   const owned=!!data?.[1],lessons=data?.[3]||[]
@@ -219,7 +220,7 @@ export function TierLanding({id}:{id:string}){
   if(!data)return <SkeletonPage/>
   const [t,,mods]=data
   if(!t)return <Missing/>
-  const lesson=lessons.find(l=>l.status==='published'),total=lessons.reduce((n,l)=>n+l.durationSeconds,0),art=tierArt[t.key]
+  const lesson=lessons.find(l=>l.status==='published'),total=lessons.reduce((n,l)=>n+l.durationSeconds,0)
   const preview=lessons.find(l=>l.isPreview&&l.status==='published')
   const at=(l:{id:string})=>prog?.[lessons.findIndex(x=>x.id===l.id)]
   const published=lessons.filter(l=>l.status==='published'),doneCount=published.filter(l=>at(l)?.completedAt).length
@@ -233,7 +234,7 @@ export function TierLanding({id}:{id:string}){
   const previewOn=!!preview&&p.track?.id===preview.id&&p.playing
   return <>
     <section className="photo-hero tier-photo" data-tint={t.theme} ref={hero}>
-      <div className="photo-hero-bg"><Image src={art.src} alt={art.alt} fill priority sizes="100vw"/></div>
+      <div className="photo-hero-bg"><SlotImage slot={tierSlot(t.key)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
         <small className="eyebrow">{t.label}</small><h1><Copy s={t.name}/></h1><p><Copy s={t.tagline}/></p>
         {t.descriptionMd&&<p className="tier-desc"><Copy s={t.descriptionMd}/></p>}
@@ -241,7 +242,7 @@ export function TierLanding({id}:{id:string}){
           :<div className="tier-buy">
             <span className="tier-price"><Copy s={price(t.pricePence)}/></span><small>One-time payment · Lifetime access <ReviewPrice show={t.samplePrice}/></small>
             <button className="pill" disabled={!canBuy} title={t.pricePence===null?'Price coming soon':!lesson?'Coming soon':undefined} onClick={buy}>{buyLabel}<ArrowRight size={16}/></button>
-            {preview&&<button className="hero-link" onClick={()=>p.play(lessonTrack(preview,t))}>{previewOn?<Pause size={15}/>:<Play size={15}/>}&nbsp;{previewOn?'Pause the free preview':'Listen to a free preview'}</button>}
+            {preview&&<button className="hero-link" onClick={()=>p.play(lessonTrack(preview,t,images))}>{previewOn?<Pause size={15}/>:<Play size={15}/>}&nbsp;{previewOn?'Pause the free preview':'Listen to a free preview'}</button>}
           </div>}
         {(msg||q.get('checkout')==='cancelled')&&<p role="status">{msg||"Checkout cancelled. You haven't been charged."}</p>}
       </div>
@@ -256,7 +257,7 @@ export function TierLanding({id}:{id:string}){
               {owned&&<LessonDot p={at(l)}/>}
               <Link href={`/courses/${id}/learn/${l.slug}`}><Copy s={l.title}/> <small>· {formatDuration(l.durationSeconds)}</small></Link>
               {!owned&&<small className="badge">{l.isPreview?'Free preview':'Members only'}</small>}
-              {!owned&&(pv?<button className="outline compact" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,t))}>{on?<Pause size={14}/>:<Play size={14}/>}Preview</button>:!l.isPreview&&<LockKeyhole size={16} role="img" aria-label="Locked lesson"/>)}
+              {!owned&&(pv?<button className="outline compact" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,t,images))}>{on?<Pause size={14}/>:<Play size={14}/>}Preview</button>:!l.isPreview&&<LockKeyhole size={16} role="img" aria-label="Locked lesson"/>)}
             </div>})}</details></li>})}</ol>:<div className="panel">Coming soon</div>}
     </section>
     <div className="surface"><section className="wrap section"><small className="eyebrow">What you get</small>
@@ -286,12 +287,12 @@ export function NextLine({tierKey}:{tierKey:TierKey}){
 }
 /** Artwork card for the member's next lesson in a tier (Next up row). */
 export function NextLessonCard({tier}:{tier:{key:TierKey;name:string;label:string}}){
-  const n=useNextLesson(tier.key),p=usePlayer()
+  const n=useNextLesson(tier.key),p=usePlayer(),images=useImages()
   if(!n?.lesson)return null
   const l=n.lesson,on=p.track?.id===l.id&&p.playing,href=`/courses/${tier.key}/learn/${l.slug}`
   return <article className="rail-card">
-    <div className="art"><Image src={tierArt[tier.key].src} alt="" fill sizes="(max-width:767px) 65vw, 24vw"/><span className="dur">{formatDuration(l.durationSeconds)}</span>
-      <button className="play" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,tier))}>{on?<Pause size={18}/>:<Play size={18}/>}</button></div>
+    <div className="art"><SlotImage slot={tierSlot(tier.key)} alt="" fill sizes="(max-width:767px) 65vw, 24vw"/><span className="dur">{formatDuration(l.durationSeconds)}</span>
+      <button className="play" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,tier,images))}>{on?<Pause size={18}/>:<Play size={18}/>}</button></div>
     <small>{tier.label} · Lesson {n.number}</small>
     <Link href={href}><b><Copy s={l.title}/></b></Link>
   </article>

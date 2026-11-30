@@ -6,6 +6,7 @@ import {ScanQrCode} from 'lucide-react'
 import {getMfaStatus,verifyMfa} from '@/app/actions/auth'
 import type {getWorkspace} from '@/app/actions/admin'
 import {read} from '@/lib/client'
+import {safeNext} from '@/lib/redirect'
 import {useRole} from '../shell'
 import {Failure,SkeletonText} from '../states'
 import {Action} from '../editorial'
@@ -34,7 +35,7 @@ export function Security(){
   if(!data)return <div className="auth-surface"><div className="auth panel"><SkeletonText lines={4}/></div></div>
   const enrolled=data.enrolled
   return <div className="auth-surface"><div className="auth panel"><h1>{enrolled?'Enter your security code':'Protect your admin access'}</h1><p>{enrolled?'Open your authenticator app and enter the 6-digit code.':'Scan this code with an authenticator app (such as Google Authenticator or 1Password), then enter the 6-digit code.'}</p>{!enrolled&&<div className="qr" aria-label="6-digit code"><ScanQrCode size={70} strokeWidth={1}/></div>}
-    <form onSubmit={async e=>{e.preventDefault();const r=await verifyMfa(code.join(''));if(r.ok){await mutate();window.dispatchEvent(new Event('rts-mfa'));const next=new URLSearchParams(location.search).get('next');router.push(next&&/^\/admin(?:\/[a-z0-9-]+)*$/.test(next)?next:'/admin')}else M(r.error)}}>
+    <form onSubmit={async e=>{e.preventDefault();const r=await verifyMfa(code.join(''));if(r.ok){await mutate();window.dispatchEvent(new Event('rts-mfa'));const next=safeNext(new URLSearchParams(location.search).get('next'),'/admin');router.push(/^\/admin(?:\/[a-z0-9-]+)*$/.test(next)?next:'/admin')}else M(r.error)}}>
       <label id="otp-label">6-digit code</label>
       <div className="otp" role="group" aria-labelledby="otp-label">{code.map((v,i)=><input key={i} aria-label={`6-digit code ${i+1}`} value={v} inputMode="numeric" autoComplete={i===0?'one-time-code':'off'} ref={el=>{refs.current[i]=el}} onChange={e=>{const s=e.target.value.replace(/\D/g,'');const n=[...code];n[i]=s.slice(-1);C(n);if(s)refs.current[i+1]?.focus()}} onKeyDown={e=>{if(e.key==='Backspace'&&!v)refs.current[i-1]?.focus()}} onPaste={e=>{e.preventDefault();const n=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6).padEnd(6,' ').split('').map(x=>x.trim());C(n);refs.current[5]?.focus()}}/>)}</div>
       <button className="pill">{enrolled?'Verify':'Turn on protection'}</button><span role="alert">{msg}</span>

@@ -5,7 +5,7 @@ export const categories:AudioCategory[]=[1,2].map(n=>({id:`c${n}`,slug:`category
 const audioSeconds=[60,720,540,1260,300,900]
 export const audio:AudioItem[]=Array.from({length:6},(_,i)=>({id:`a${i+1}`,slug:i?`audio-${i+1}`:'trial-audio',categoryId:categories[i%2].id,title:i?`[Audio title ${i+1}]`:'[Audio title]',description:'[Short description — client]',durationSeconds:audioSeconds[i],transcriptStatus:(['approved','draft','processing','failed','none','draft'] as TranscriptStatus[])[i],transcriptMd:'[Transcript]',status:i?'draft':'published',sortOrder:i}))
 // SAMPLE
-export const tiers:Tier[]=[1,2,3].map((n,i)=>({id:`tier-${n}`,key:`tier-${n}` as Tier['key'],theme:(['brown','white','blue'] as const)[i],label:`Tier ${n}`,name:`[TIER ${n} NAME]`,tagline:`[TIER ${n} ONE-LINER]`,descriptionMd:`[TIER ${n} DESCRIPTION]`,pricePence:null,currency:'GBP',status:'draft'}))
+export const tiers:Tier[]=[1,2,3].map((n,i)=>({id:`tier-${n}`,key:`tier-${n}` as Tier['key'],theme:(['brown','white','blue'] as const)[i],label:`Tier ${n}`,name:`[TIER ${n} NAME]`,tagline:`[TIER ${n} ONE-LINER]`,descriptionMd:`[TIER ${n} DESCRIPTION]`,pricePence:null,currency:'GBP',status:'published'}))
 // SAMPLE — review-only price (D4). Applied only when NEXT_PUBLIC_REVIEW=1; launch prices stay null.
 export const reviewPrices:Record<string,number>={'tier-1':4900}
 // SAMPLE

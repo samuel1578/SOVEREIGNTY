@@ -1,5 +1,8 @@
 import 'server-only'
+import {UserError} from './errors'
 import {store,result,guard} from './store'
+import {valid} from './fields'
+import {adminArgs} from '../schemas/admin'
 import {validateContact,type ContactInput} from '../contact'
 import type {MessageStatus,Result} from '../types'
 
@@ -18,12 +21,10 @@ export async function sendContactMessage(input:ContactInput):Promise<Result<null
   })
 }
 
-const STATUSES:MessageStatus[]=['new','read','archived']
 // TODO(backend): Supabase — update status under RLS (staff + aal2).
 export const setMessageStatus=(id:string,status:MessageStatus)=>result(()=>{
-  guard()
-  if(!STATUSES.includes(status))throw Error('Nothing here yet.')
+  guard();valid(adminArgs.setMessageStatus,[id,status])
   const m=store.messages.find(x=>x.id===id)
-  if(!m)throw Error('Nothing here yet.')
+  if(!m)throw new UserError('Nothing here yet.')
   m.status=status
 })

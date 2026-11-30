@@ -1,5 +1,5 @@
 import {NextResponse,type NextRequest} from 'next/server'
-import {REVIEW} from './lib/config'
+import {reviewOn} from './lib/runtime-target'
 import {parseIdentity,isMemberIdentity} from './lib/identity'
 
 // D8 — request-time gate (Next 16 `proxy`, formerly middleware). Server actions re-check role and
@@ -7,7 +7,7 @@ import {parseIdentity,isMemberIdentity} from './lib/identity'
 // TODO(backend): Supabase — refresh the session (updateSession) and read role + aal2 from verified claims.
 export function proxy(request:NextRequest){
   const {pathname}=request.nextUrl
-  const id=REVIEW?parseIdentity(request.cookies.get('rts-review')?.value):'visitor'
+  const id=reviewOn()?parseIdentity(request.cookies.get('rts-review')?.value):'visitor'
   const staff=id==='owner'||id==='assistant'
   const to=(path:string)=>NextResponse.redirect(new URL(path,request.url))
   if(pathname==='/admin'||pathname.startsWith('/admin/')){

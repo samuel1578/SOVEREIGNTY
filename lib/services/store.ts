@@ -1,11 +1,14 @@
 import 'server-only'
+import {UserError} from './errors'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import * as mocks from '../mocks/catalog'
 import {pages} from '../editorial'
 import {copy} from '../copy'
 import type {ActivityEntry,ContactMessage,Result,LessonProgress,CoachingSettings,Identity,MemberProfile} from '../types'
-import {REVIEW,USE_MOCKS} from '../config'
+import {REVIEW} from '../config'
+import {mocksOn,reviewOn} from '../runtime-target'
 import {parseIdentity} from '../identity'
+import type {ImageSlotValue,MediaAsset,SlotHistoryEntry} from '../media-types'
 export type {Identity}
 
 // ---------------------------------------------------------------------------
@@ -14,10 +17,12 @@ export type {Identity}
 // Public cached reads have no context and therefore always act as a Visitor (D7).
 // ---------------------------------------------------------------------------
 export type CookieWrite={name:string;value:string;maxAge?:number}
-export type RequestContext={cookies:Record<string,string>;mockError:boolean;writes:CookieWrite[]}
+export type RequestContext={cookies:Record<string,string>;mockError:boolean;mockUpload?:string;writes:CookieWrite[]}
 const als=new AsyncLocalStorage<RequestContext>()
 export const runWith=<T,>(context:RequestContext,fn:()=>T)=>als.run(context,fn)
 const ctx=()=>als.getStore()
+/** `?mockUpload=stopped|processing-failed` on the calling page: simulates an image upload failure. */
+export const mockUpload=()=>mocksOn()?ctx()?.mockUpload:undefined
 /** Queue a cookie write; `withRequest` applies it to the response. Later reads in this request see it. */
 export function setCookie(name:string,value:string,maxAge?:number){const c=ctx();if(!c)return;c.writes.push({name,value,maxAge});if(maxAge===0)delete c.cookies[name];else c.cookies[name]=value}
 
@@ -49,6 +54,13 @@ function createStore(){
       {id:'m2',name:'[Member name]',email:'member@example.com',topic:'Help with a purchase or my account',message:'[Sample message — a member asking for help with their account.]',status:'read',createdAt:'2026-11-20T16:05:00Z'},
     ] as ContactMessage[],
     activity:([['[Owner name]','published','[Audio title]'],['[Assistant name]','Save draft','[Lesson title]'],['[Owner name]','approved a transcript','[Audio title]'],['[Assistant name]','Saved','Coaching settings'],['[Owner name]','Saved','[TIER 1 NAME]']].map(([actorName,action,target],i)=>({id:`sample-${i}`,actorName,action,target,createdAt:`2026-11-19T0${8-i}:00:00Z`}))) as ActivityEntry[],
+    /** PLAN.md Sprint 4.1 — uploaded images, the slots they fill and each slot's earlier images. */
+    media:{
+      assets:[] as MediaAsset[],
+      uploads:{} as Record<string,{slotKey:string;expiresAt:string;used:boolean;bytes?:ArrayBuffer}>,
+      slots:{} as Record<string,ImageSlotValue>,
+      history:{} as Record<string,Omit<SlotHistoryEntry,'src'|'originalName'>[]>,
+    },
     coaching:{calLink:'',introMd:copy('coaching.intro'),sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'} as CoachingSettings,
   }
 }
@@ -59,13 +71,27 @@ export const store:Store=g.__rtsStore??=createStore()
 export const isSamplePrice=(tierId:string,pricePence:number|null)=>REVIEW&&pricePence!==null&&mocks.reviewPrices[tierId]===pricePence
 
 // TODO(backend): Supabase Auth — resolve identity from the verified session, not a review cookie.
-export function identity():Identity{if(!REVIEW)return 'visitor';return parseIdentity(ctx()?.cookies['rts-review'])}
+export function identity():Identity{if(!reviewOn())return 'visitor';return parseIdentity(ctx()?.cookies['rts-review'])}
 export const session=()=>store.people.find(p=>p.id===identity())||null
 export const staff=()=>['owner','assistant'].includes(identity())
 // TODO(backend): Supabase Auth — require aal2 from the session's assurance level.
 export const secure=()=>staff()&&ctx()?.cookies['rts-mfa']===identity()
-export const mfaEnrolled=()=>ctx()?.cookies[`rts-enrolled-${identity()}`]==='1'
-export function guard(owner=false){if(!secure()||(owner&&identity()!=='owner'))throw Error('This area is for the Reset to Sovereignty team only.')}
+export const mfaEnrolled=()=>reviewOn()&&ctx()?.cookies[`rts-enrolled-${identity()}`]==='1'
+export const isOwner=()=>secure()&&identity()==='owner'
+export function guard(owner=false){if(!secure()||(owner&&identity()!=='owner'))throw new UserError('This area is for the Reset to Sovereignty team only.')}
 export function log(action:string,target:string){store.activity.unshift({id:crypto.randomUUID(),actorName:session()?.name||'',action,target,createdAt:new Date().toISOString()})}
-export async function result<T>(fn:()=>T):Promise<Result<T>>{await new Promise(r=>setTimeout(r,320));try{if(!USE_MOCKS||ctx()?.mockError)throw Error("We couldn't load this right now. Check your connection and try again.");return {ok:true,data:fn()}}catch(e){return{ok:false,error:e instanceof Error?e.message:'Something went wrong on our side.'}}}
+/** Runs a service body and turns its outcome into a `Result`. F-08 — async bodies are awaited, so an async refusal is
+ *  `ok:false`. Only a `UserError` reaches the browser; anything else is logged with a reference and shown as that. */
+export async function result<T>(fn:()=>T|Promise<T>):Promise<Result<T>>{
+  await new Promise(r=>setTimeout(r,320))
+  try{
+    if(!mocksOn()||ctx()?.mockError)throw new UserError("We couldn't load this right now. Check your connection and try again.")
+    return {ok:true,data:await fn()}
+  }catch(e){
+    if(e instanceof UserError)return {ok:false,error:e.message,...(e.fields&&{fieldErrors:e.fields})}
+    const ref=crypto.randomUUID().slice(0,8)
+    console.error(`[rts ${ref}]`,e)
+    return {ok:false,error:`Something went wrong on our side. Please try again. (Reference ${ref})`}
+  }
+}
 export const progressFor=(id:string):LessonProgress=>({memberId:identity(),lessonId:id,positionSeconds:store.progress[`${identity()}:${id}`]||0,completedAt:store.completed[`${identity()}:${id}`]?'2026-11-19':undefined,updatedAt:'2026-11-19'})

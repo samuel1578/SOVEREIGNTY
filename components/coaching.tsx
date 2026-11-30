@@ -1,13 +1,12 @@
 'use client'
 import useSWR from 'swr'
-import Image from 'next/image'
 import {CalendarDays,Clock,PoundSterling,MapPin,RotateCcw} from 'lucide-react'
 import {read} from '@/lib/client'
 import {getCoachingSettings} from '@/app/actions/coaching'
 import {Copy,Wellbeing} from './editorial'
 import {price} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
-import {pageArt} from '@/lib/home-media'
+import {SlotImage} from './slot-image'
 import {Failure,SkeletonPage} from './states'
 // TODO(backend): Cal.com embed (@calcom/embed-react) with its live booking link.
 // F-017 — the fallback is always available: the configured Cal.com link, else the default booking page.
@@ -26,7 +25,7 @@ export function Coaching(){
     <section className="coach-hero" data-tier="brown">
       <div className="wrap coach-hero-in">
         <div className="coach-hero-text"><small className="eyebrow">1:1 coaching</small><h1>{copy('coaching.hero.heading')}</h1><p><Copy s={data.introMd}/></p><a className="pill" href="#book">Choose a time</a></div>
-        <div className="coach-portrait"><Image src={pageArt.coaching.src} alt={pageArt.coaching.alt} fill priority sizes="(max-width:1023px) 100vw, 45vw"/></div>
+        <div className="coach-portrait"><SlotImage slot="page.coaching" fill priority sizes="(max-width:1023px) 100vw, 45vw"/></div>
       </div>
     </section>
     <div className="wrap coach-details">{details.map(([I,k,v])=><div key={k}><I aria-hidden/><small>{k}</small><b><Copy s={v}/></b></div>)}</div>

@@ -22,3 +22,5 @@ jobs:
       - run: pnpm build
         env:
           NEXT_PUBLIC_SITE_URL: https://example.invalid
+          DEPLOY_TARGET: local
+          NEXT_PUBLIC_USE_MOCKS: 'true'

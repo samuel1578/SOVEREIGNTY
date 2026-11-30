@@ -1,14 +1,13 @@
 'use client'
 // Admin dashboard (UI revamp, D20): greeting + quick actions, "Needs your attention", number tiles with trends,
 // two charts, recent activity as a timeline, and content at a glance. Numbers the site can't count yet say so.
-import Image from 'next/image'
 import {useState} from 'react'
 import Link from 'next/link'
 import {Plus,MessagesSquare,FileText,CircleCheck,TriangleAlert,ArrowRight} from 'lucide-react'
 import {Copy} from '../editorial'
 import {useAdmin} from './shared'
 import {Sparkline,AreaChart,Bars} from './charts'
-import {adminHero} from '@/lib/home-media'
+import {SlotImage} from '../slot-image'
 
 const DAY=86_400_000
 /** Monday-start week buckets for the last `n` weeks. */
@@ -44,7 +43,7 @@ export function Dashboard({stats,greeting}:{stats:Record<string,number>;greeting
   const byDay=d.activity.slice(0,6).reduce<[string,typeof d.activity][]>((g,a)=>{const k=dayLabel(a.createdAt),last=g[g.length-1];if(last&&last[0]===k)last[1].push(a);else g.push([k,[a]]);return g},[])
   return <>
     <section className="admin-hello">
-      <div className="admin-hello-bg"><Image src={adminHero.src} alt={adminHero.alt} fill priority sizes="(max-width:1023px) 100vw, 75vw"/></div>
+      <div className="admin-hello-bg"><SlotImage slot="admin.hero" fill priority sizes="(max-width:1023px) 100vw, 75vw"/></div>
       <small className="eyebrow">{owner?'Owner':'Assistant'} · Dashboard</small>
       <h1><Copy s={greeting}/></h1>
       <p>{waiting?`${waiting} ${waiting===1?'thing needs':'things need'} you today. Everything else is running smoothly.`:'Nothing needs you right now. Everything is running smoothly.'}</p>

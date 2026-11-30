@@ -33,6 +33,8 @@ Where this file and an earlier document disagree, this file wins for the v0 buil
 **Reason.** PRD BR-14: "public only after an owner **or assistant** approves it". This is also in the PRD §5 permission matrix.
 **Closes:** F-003. **Supersedes:** the owner-only guard in the v0 mock.
 
+**Amended (30 Nov 2026, SECURITY-REVIEW.md F-02; PLAN.md open question 6).** On **published** audio or lessons, approving, unapproving or replacing the transcript is owner-only, because it changes the public site. Assistants can still do it on drafts. One flag changes this: `ASSISTANT_CAN_APPROVE_TRANSCRIPTS` in `lib/config.ts` (default `false`).
+
 ## D3 — Saving never changes publish state
 
 **Decision.** `saveLesson`, `saveAudio` (and every other save) keep the existing `status` for every role. Only the owner's `setStatus` changes `status`. A new lesson is created as `draft`.
@@ -40,6 +42,8 @@ Where this file and an earlier document disagree, this file wins for the v0 buil
 **Closes:** F-004.
 
 ## D4 — Review mode
+
+**Deploy target (30 Nov 2026, SECURITY-REVIEW.md F-04).** `DEPLOY_TARGET` is required for every build and start, with no default. Valid values: `local` (a developer's machine, CI), `preview` (the hosted demo) and `production` (the live site). Mocks are **off** unless `NEXT_PUBLIC_USE_MOCKS=true`. Review mode and mocks work only with `local` or `preview`, both in the build and in the running environment.
 
 **Decision.** `NEXT_PUBLIC_REVIEW=1` (with mocks on) is the only switch for:
 - the floating role switcher,
