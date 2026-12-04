@@ -304,6 +304,25 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** PLAN.md Sprint 5.1 (F-14) needs limits before the database exists. Memory counts reset on restart and aren't shared between processes, so Sprint 5.2 moves them to `private.rate_limits`. Whether Hostinger has one proxy hop is unknown (PLAN.md §7).
 **Where:** `lib/rate-limit.ts`, `lib/services/request.ts`, `lib/services/onboarding.ts`, `lib/services/contact.ts`, `lib/services/member.ts`, `tests/limits.test.ts`.
 
+## D33 — D3 settled: staff sign in without a second factor; the role lives in the database (4 December 2026)
+
+**Decision.** D3 option 3 is settled. Owner and assistants sign in with a magic link or Google only. There is no MFA and no `aal2` check anywhere: the RLS helpers are `private.is_staff()`, `private.is_owner()`, `private."current_role"()` and `private.has_entitlement(tier)`, with no `*_mfa` variants. The role is always read from `public.profiles.role`, never from JWT claims the client can influence. Roles change only through `private.set_role` (owner only; the last owner can't be removed). User id, role and assurance are separate (F-22). The TOTP screen, the 6-digit mock and the aal2 gate in `secure()` are removed in Sprint 5.4.
+**Also:** tiers are written by the owner only. SRS §8 let assistants edit tier copy, but the app (`setTierPrice`) is owner-only, and the database matches the app (D23).
+**Reason.** The client doesn't want a second phone or QR code (PLAN.md open question 10). Mitigations: short staff sessions, new-device alerts and owner-only sensitive actions (PLAN.md Sprint 5.4), and staff turning on 2-Step Verification for their email or Google account.
+**Where:** `supabase/migrations/0004_rls.sql`, PLAN.md Sprint 5.4 and §5, roadmap S1.P3–S1.P4. **Amends:** D3 decision table in PLAN.md.
+
+## D34 — No Docker: migrations are applied by hand in the SQL Editor (4 December 2026)
+
+**Decision.** There is no local Supabase, no `supabase init`, no `db reset` and no CI `db` job. Migrations are `supabase/migrations/NNNN_name.sql`. Each is complete, runs top to bottom in the Supabase SQL Editor with no edits, says what must run before it and whether it is safe to re-run, and records itself in `private.schema_migrations`. Each has a rollback in `supabase/rollback/NNNN_name.down.sql`. The owner applies them to a DEV project first. pgTAP tests are SQL Editor scripts that roll back. Types come from `npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF"`.
+**Reason.** The development machine doesn't run Docker. Hand-applied, re-runnable files keep the schema reviewable and reproducible without it.
+**Where:** `supabase/`, roadmap S1.P1–S1.P4.
+
+## D35 — Protected lesson and audio columns are not granted to the API roles (4 December 2026)
+
+**Decision.** `anon` and `authenticated` may select only the outline columns of `lessons` and `audio_tracks`. `r2_key`, `mime`, `size_bytes`, the draft transcript and the approval stamps are never granted to them. The row policies decide which rows, and `lessons_public` (security invoker) shows the outline. The approved lesson transcript is read through `public.lesson_transcript(id)`, which checks preview or entitlement. Staff read full rows through `public.admin_lessons()` and `public.admin_audio_tracks()`, which refuse anyone but staff. Audio files are signed by the server (service role) after the app's check.
+**Reason.** SRS §8 asks for a security-invoker `lessons_public` showing every visible lesson's outline *and* for `r2_key` and transcripts to be hidden from members without entitlement. Row policies alone can't do both, because a row is either readable or not. Column grants do both, and they are enforced by the database. The cost is that staff reads of protected columns go through two security-definer functions (the advisor may flag them; they check `private.is_staff()` first).
+**Where:** `supabase/migrations/0004_rls.sql`.
+
 ---
 
 ## Conflicts also resolved

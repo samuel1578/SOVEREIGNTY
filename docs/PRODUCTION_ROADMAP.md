@@ -32,8 +32,8 @@ This plan has **9 sprints and 34 phases**. **One phase is one agent session.** A
 ```bash
 # Baseline gate: must stay green after every phase
 pnpm typecheck && pnpm lint && pnpm test && pnpm check-terms && pnpm build
-# From S1.P1 onward, also:
-supabase test db
+# From S1.P1 onward, also (D34: no Docker): run the supabase/tests/*.test.sql files in the SQL Editor of the DEV
+# project, as supabase/tests/README.md describes
 ```
 
 ### 0.4 Rules that hold for every phase
@@ -63,7 +63,7 @@ Status values: `todo` · `in-progress` · `partial` · `blocked` · `done`
 | S1.P1 | Supabase CLI and core schema migration | todo | | |
 | S1.P2 | Indexes, triggers, audit log | todo | | |
 | S1.P3 | RLS helpers, policies, `lessons_public` | todo | | |
-| S1.P4 | pgTAP suite, generated types, seed, CI job | todo | | |
+| S1.P4 | pgTAP suite, generated types, seed | todo | | |
 | S2.P1 | Supabase clients and `proxy.ts` session refresh | todo | | |
 | S2.P2 | Magic link, Google, callback/confirm, sign-up | todo | | |
 | S2.P3 | Identity, roles, `guard()` on real claims | todo | | |
@@ -190,13 +190,13 @@ Builds the SRS §7 and §8 data model, RLS and tests. No app code calls the DB y
 
 ### S1.P1 Supabase CLI and core schema migration
 
-- **Needs:** Docker running locally, and the Supabase CLI.
+- **Needs:** a DEV Supabase project. **No Docker or local Supabase (D34):** migrations are `supabase/migrations/NNNN_name.sql`, run by hand in the SQL Editor in numeric order, each with a rollback in `supabase/rollback/`. No `supabase init` or `db reset`.
 - **Do:**
   1. `supabase init`. Commit `supabase/config.toml`. Set auth redirect URLs to localhost only for now.
   2. Migration `0001_schema.sql`: enums `app_role`, `transcript_status`, `content_status`, `entitlement_src` and `purchase_status`, plus every public table in SRS §7 with the listed checks: `currency='gbp'`, `unit_amount>0`, the `mime` allow-list, `theme_key`, PKs and uniques. Also `contact_messages` (D14): id, name, email citext, topic text check (the four topics), message text check (10–5,000 characters), status `new|read|archived`, created_at, read_by, read_at.
   3. `private` schema: `stripe_events`, `audit_log`, `rate_limits`. Revoke Data API access to `private`.
   4. Enable RLS on **every** public table, default deny. Policies come in S1.P3.
-- **Exit gate:** `supabase db reset` applies cleanly, and the baseline gate is green.
+- **Exit gate:** the migrations run top to bottom in the SQL Editor of the DEV project, and the baseline gate is green.
 
 ### S1.P2 Indexes, triggers, audit log
 
@@ -207,19 +207,19 @@ Builds the SRS §7 and §8 data model, RLS and tests. No app code calls the DB y
   - `published_at` set when status first becomes `published`.
   - `private.audit()` (security definer, `search_path=''`) on content, tier, price, entitlement, settings and profile-role changes.
   - an `auth.users` insert trigger that creates `profiles` with role `member` and copies the onboarding answers from `raw_user_meta_data` (AUTH-02).
-- **Exit gate:** `supabase db reset` is clean. Run `supabase db lint` and fix what it finds.
+- **Exit gate:** the migration runs cleanly in the SQL Editor, and the Studio advisors (Database → Advisors) show nothing new.
 
 ### S1.P3 RLS helpers, policies, `lessons_public`
 
 - **Do:**
-  1. Helpers in `private` (security definer, stable, `search_path=''`): `current_role()`, `is_staff_mfa()`, `is_owner_mfa()`, `has_entitlement(tier)`. Use `(select auth.uid())` everywhere.
-  2. Write every policy in the SRS §8 matrix, table by table. `contact_messages` (D14): no anon access through the Data API; inserts only through the server action. Staff aal2 can select and update `status`, and nobody can delete.
-  3. A BEFORE UPDATE trigger that blocks changes to `status` / `published_at` unless `is_owner_mfa()`. Assistants may update `site_settings` key `coaching` only. Draft transcript columns are staff-only. Keep the assistant rules behind **one** helper (SRS §8).
+  1. Helpers in `private` (security definer, stable, `search_path=''`): `current_role()`, `is_staff()`, `is_owner()`, `has_entitlement(tier)`. No `*_mfa` helpers and no `aal` check (D33): the role comes from `profiles.role` only. Use `(select auth.uid())` everywhere.
+  2. Write every policy in the SRS §8 matrix, table by table. `contact_messages` (D14): no anon access through the Data API; inserts only through the server action. Staff can select and update `status`, and nobody can delete.
+  3. A BEFORE UPDATE trigger that blocks changes to `status` / `published_at` unless `is_owner()`. Assistants may update `site_settings` key `coaching` only. Draft transcript columns are staff-only. Keep the assistant rules behind **one** helper (SRS §8).
   4. A `lessons_public` view (security invoker) without `r2_key` and `transcript_md`. Apply the same column rule to `audio_tracks` drafts.
   5. `private.set_role(user, role)`, callable by the owner only (AUTH-06).
-- **Exit gate:** `supabase db reset` is clean, and the Supabase security advisor shows **0** warnings (`supabase db advisors` or the Studio advisor).
+- **Exit gate:** the migration runs cleanly in the SQL Editor, and the Studio security advisor shows **0** unexplained warnings.
 
-### S1.P4 pgTAP suite, generated types, seed, CI job
+### S1.P4 pgTAP suite, generated types, seed
 
 - **Do:**
   1. `supabase/tests/*.sql` covers every SRS §17 pgTAP line:
@@ -228,12 +228,12 @@ Builds the SRS §7 and §8 data model, RLS and tests. No app code calls the DB y
      - only staff read draft transcripts.
      - assistants can't change status.
      - members read only their own purchases and progress, and can't change their own role.
-     - assistant at aal1 can't write. Assistant at aal2 can write content but not prices, entitlements, settings or team.
-     - owner at aal2 has full access, and audit rows are written.
+     - (D33 replaces the aal1/aal2 lines) a staff member can write content; a member can't. An assistant can't change status, prices, entitlements, settings or team.
+     - the owner has full access, and audit rows are written.
   2. `supabase/seed.sql` mirrors `lib/mocks/catalog.ts` (placeholder copy, prices `null`).
-  3. `supabase gen types typescript --local > lib/database.types.ts`, plus a `pnpm db:types` script.
-  4. CI: a `db` job that starts Supabase and runs `supabase db reset && supabase test db`.
-- **Exit gate:** `supabase test db` reports all passing. The CI `db` job is green.
+  3. `pnpm db:types`: `npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" > lib/database.types.ts` (no Docker, no global install).
+  4. No CI `db` job (D34): the tests run by hand in the SQL Editor of the DEV project.
+- **Exit gate:** every `supabase/tests/*.test.sql` file reports all passing in the SQL Editor.
 
 ---
 

@@ -66,7 +66,8 @@
 | Follow-up: module publish control | Done | `components/admin/courses.tsx` |
 | Follow-up: cover input hidden until 5.8 | Done | `components/admin/audio.tsx` |
 | Sprint 4.5 independent re-read | Done (4 Dec 2026), merged to `main` | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02, R-04 to R-07 open and scheduled |
-| Sprint 5.1 foundations | In progress on `feat/sprint-5.1` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
+| Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
+| Sprint 5.2 database and RLS | **Partial** on `feat/sprint-5.2` (4 Dec 2026) | Done: migrations 0000–0004 and rollbacks (`supabase/`), D33–D35. Not yet run against a database. Left: pgTAP tests, seed, `pnpm db:types`, `SUPABASE_PROJECT_REF`, tests README |
 
 **Still pending, with what blocks it**
 
@@ -630,7 +631,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - **F-20, account enumeration.** `startSignUp` says when an email already has an account (`lib/services/onboarding.ts`). Acceptance: known and unknown emails get the same response and status. A test compares them.
   - **F-15, sessions.** A removed staff member loses access on their next request, because the role is read from the database and not only from the token. Acceptance: remove an assistant who is signed in; their next admin action is refused. The staff-list side is in 5.5.
 
-#### Sprint 5.4 — B1b: staff sign-in. D3 proposed: option 3, awaiting client confirmation
+#### Sprint 5.4 — B1b: staff sign-in. D3 settled: option 3 (DECISIONS.md D33)
 - **Goal:** owner and assistant sign in securely on one device. No QR code, no second phone.
 - **Launch plan (proposed, pending open question 10):**
   - Magic link + Google sign-in for staff.
@@ -660,7 +661,8 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - An alert email arrives for a new device.
   - The staff session expires within the configured lifetime.
   - An assistant cannot reach owner-only actions.
-- **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
+- **Deletions left to this sprint (D33):** the TOTP/QR Security screen (`components/admin/shared.tsx`), the any-6-digits mock (`verifyMfa` in `lib/services/auth.ts`), and the aal2 gate in `secure()` (`lib/services/store.ts`). The database already has no MFA check (Sprint 5.2, `supabase/migrations/0004_rls.sql`).
+- **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles: a verified staff session whose role is read from `profiles.role`. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
 
 #### Sprint 5.5 — CMS persistence (roadmap S3.P1–S3.P4)
 - **Goal:** admin saves (pages, settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only).
@@ -901,7 +903,7 @@ V3, V4 independent ; V5 only if another mock demo happens
 R1 ──► (after V1/V2 visuals settle) ; R2 ──► B1 profile.text_size (members)
 
 A1 contracts ──► B2 ; A2 doc (4.3) ──► B5
-5.1 Foundations ──► 5.2 DB/RLS ──► 5.3 B1a auth ──► 5.4 B1b (D3 proposed: option 3, awaiting Q10)
+5.1 Foundations ──► 5.2 DB/RLS ──► 5.3 B1a auth ──► 5.4 B1b (D3 settled: option 3, D33)
                                      │
                                      ├─► 5.5 CMS persistence ──► 5.8 B3a ──► 5.9a manual transcripts ──► 5.10 B3c ──► 5.14 B5
                                      │                                  └──► 5.9b auto drafts (blocked by D4, post-launch)
@@ -914,7 +916,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 |---|---|---|
 | D1 palette ratio | Open (pending mockup approval) | V2, tier themes (Tier 2), indirectly R2 timing |
 | D2 film poster managed by client | Open | V4 scope, A1 slot list, B2 slot seed |
-| D3 staff sign-in method | **Proposed: option 3** (magic link + Google, no second factor). Awaiting client confirmation (open question 10) | Sprint 5.4, staff invite flow, `components/admin/shared.tsx` Security screen |
+| D3 staff sign-in method | **Settled: option 3** (magic link + Google, no second factor; DECISIONS.md D33, 4 Dec 2026). Role from `profiles.role`; no aal2 check anywhere | Sprint 5.4, staff invite flow, `components/admin/shared.tsx` Security screen |
 | D4 speech-to-text provider | Open; needed only after launch | **Only Sprint 5.9b** (no longer blocks 5.10 or B5) |
 | D5 number of assistants and image permissions | Open | A1 navigation and permissions, B2 RLS, team invite UI |
 
@@ -928,7 +930,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 - [ ] Identity and role only from verified Supabase claims (`getUser()` or JWT verification), never from cookies set by the client.
 - [ ] Auth cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Session refresh in `proxy.ts`.
 - [ ] Redirect allow-list in Supabase. `safeNext` on every post-auth redirect (`lib/redirect.ts`).
-- [ ] **No second factor exists at launch** (D3 proposed option 3, pending confirmation). Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade.
+- [ ] **No second factor exists at launch** (D3 settled: option 3, D33). The database helpers are `private.is_staff()` / `private.is_owner()`, role from `profiles.role`, no `aal` check. Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade.
 - [ ] Account enumeration avoided (same response for known and unknown emails).
 
 **Authorisation / RLS**
