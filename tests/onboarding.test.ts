@@ -1,13 +1,21 @@
-import {describe,it,expect} from 'vitest'
+import {beforeEach,describe,it,expect} from 'vitest'
 import {as} from './helpers'
 import {runWith,store} from '@/lib/services/store'
 import * as onboarding from '@/lib/services/onboarding'
 import * as member from '@/lib/services/member'
 import {parseIdentity} from '@/lib/identity'
+import {resetRateLimits} from '@/lib/rate-limit'
 
-const answers={preferredName:'Sam',country:'Ghana',ageRange:'25–34',broughtYou:'  I wanted a quieter way to start the day.\nAnd to stop scrolling.  ',reasons:['A legacy preset'],practice:'New to it',heardFrom:'Instagram',notes:'Hello',marketing:true}
+const answers={preferredName:'Sam',country:'Ghana',ageRange:'25–34',broughtYou:'  I wanted a quieter way to start the day.\nAnd to stop scrolling.  ',practice:'New to it',heardFrom:'Instagram',notes:'Hello',marketing:true}
 
 describe('mock sign-up (onboarding)', ()=>{
+  // Sprint 5.1 — sign-up is rate-limited per caller; every test here is the same caller.
+  beforeEach(()=>resetRateLimits())
+  it('refuses the legacy preset reasons (F-16: unknown fields are refused, not ignored)', async()=>{
+    const r=await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'legacy@example.org',terms:true,answers:{...answers,reasons:['A legacy preset']}}))
+    expect(r.ok).toBe(false)
+    expect(store.people.some(p=>p.email==='legacy@example.org')||[...store.pending.values()].some(p=>p.email==='legacy@example.org')).toBe(false)
+  })
   it('validates the account step', async()=>{
     expect((await as('visitor',()=>onboarding.startSignUp({name:'',email:'a@b.co',terms:true,answers}))).ok).toBe(false)
     expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'nope',terms:true,answers}))).ok).toBe(false)

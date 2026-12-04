@@ -286,6 +286,24 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** Identity is still a review cookie, so without a password any stranger can become the owner and read what the client and her staff typed (SECURITY-REVIEW.md F-13).
 **Where:** `proxy.ts`, `lib/env-guard.mjs`, `.env.example`, `tests/preview-auth.test.ts`, `tests/env-guard.test.ts`. **Closes:** SECURITY-REVIEW.md F-13.
 
+## D30 — R2 uses separate buckets for audio and images (4 December 2026)
+
+**Decision.** Two private R2 buckets, named by `R2_BUCKET_AUDIO` (lesson and session audio) and `R2_BUCKET_IMAGES` (site image originals and their WebP variants), replace the single `R2_BUCKET`. Both share one account, endpoint (`R2_ENDPOINT`) and API token. `R2_BUCKET_IMAGES` is required from Sprint 5.6, `R2_BUCKET_AUDIO` from 5.8.
+**Reason.** The owner created the two buckets. Separate buckets keep paid audio and public images under separate CORS, lifecycle and access rules: a mistake in the image serving route can't expose audio keys, and orphan clean-up rules can differ.
+**Where:** `.env.example`, `lib/env.ts`, `tests/env.test.ts`.
+
+## D31 — The environment is validated by phase (4 December 2026)
+
+**Decision.** `lib/env.ts` lists every variable with its scope, whether it is a secret, its format, and the Phase 5 sprint that makes it required. A variable is required only with mocks off and once `BACKEND_SPRINT` reaches that sprint; each sprint raises `BACKEND_SPRINT` when it lands. Mock mode needs none. A set value must be well-formed even before it is required, and a secret-looking value (or any secret's value) in a `NEXT_PUBLIC_` variable is refused. Problems name the variable, never the value. `GET /api/health` answers 503 when the running environment fails the contract. `DEPLOY_TARGET` and the preview credentials stay with `lib/env-guard.mjs`.
+**Reason.** The later sprints' keys (Stripe, Cal.com, alerts, transcription) don't exist yet, and the demo must keep running without any service. Failing at the sprint that needs a key keeps the contract honest without blocking work.
+**Where:** `lib/env.ts`, `app/api/health/route.ts`, `tests/env.test.ts`, `tests/health.test.ts`.
+
+## D32 — Rate limits: in memory for now, keyed by a salted hash (4 December 2026)
+
+**Decision.** `lib/rate-limit.ts` keeps fixed-window counts in process memory, keyed by HMAC-SHA256 of the limit name and its parts with `RATE_LIMIT_SALT`, capped at 10,000 keys. Limits: sign-up 5 per 10 minutes and contact 5 per hour per caller address (counted only once the details are valid), progress 60 per minute per member. The refusal uses the site's copy (content.md line 335). The caller address is the last `X-Forwarded-For` entry (the one the host's proxy added), else `X-Real-IP`.
+**Reason.** PLAN.md Sprint 5.1 (F-14) needs limits before the database exists. Memory counts reset on restart and aren't shared between processes, so Sprint 5.2 moves them to `private.rate_limits`. Whether Hostinger has one proxy hop is unknown (PLAN.md §7).
+**Where:** `lib/rate-limit.ts`, `lib/services/request.ts`, `lib/services/onboarding.ts`, `lib/services/contact.ts`, `lib/services/member.ts`, `tests/limits.test.ts`.
+
 ---
 
 ## Conflicts also resolved

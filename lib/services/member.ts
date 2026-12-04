@@ -4,6 +4,9 @@ import {result,store,identity,session,progressFor,setCookie} from './store'
 import {summarise} from './courses'
 import type {OwnedTier,ContinueListening} from '../types'
 import {lessonVisible,ownsTier as owned,tierVisible} from './visibility'
+import {valid} from './fields'
+import {publicArgs as args} from '../schemas/public'
+import {limit} from '../rate-limit'
 // TODO(backend): Supabase — join active entitlements to tiers, with lesson progress per tier.
 export const getLibrary=()=>result(():OwnedTier[]=>store.tiers.filter(t=>owned(t.id)&&tierVisible(t)).map(t=>{
   const published=store.lessons.filter(l=>l.tierId===t.id&&lessonVisible(l))
@@ -19,14 +22,22 @@ export const getContinueListening=()=>result(():ContinueListening|null=>{
   return l&&t?{lessonTitle:l.title,lessonSlug:l.slug,tierKey:t.key,tierName:t.name,positionSeconds:store.progress[`${identity()}:${l.id}`]||0,durationSeconds:l.durationSeconds}:null
 })
 // TODO(backend): Supabase — query non-revoked entitlement for this member.
-export const getEntitlement=(id:string)=>result(()=>owned(id))
+export const getEntitlement=(id:string)=>result(()=>{const [tierId]=valid(args.getEntitlement,[id]);return owned(tierId)})
 // TODO(backend): Supabase — get resume position.
-export const getProgress=(id:string)=>result(()=>progressFor(id))
+export const getProgress=(id:string)=>result(()=>{const [lessonId]=valid(args.getProgress,[id]);return progressFor(lessonId)})
 // TODO(backend): Supabase — upsert member-scoped progress (also reached via `navigator.sendBeacon` on pagehide).
-export const saveProgress=(id:string,pos:number,complete:boolean)=>result(()=>{if(!session()||!Number.isFinite(pos))return;const k=`${identity()}:${id}`;store.progress[k]=Math.max(0,pos);if(complete)store.completed[k]=true})
+// F-14 — session first, then shape, then the lesson: it must exist, be visible, and be a preview or owned. Else nothing is stored.
+export const saveProgress=(id:string,pos:number,complete:boolean)=>result(()=>{
+  if(!session())return
+  const [lessonId,position,done]=valid(args.saveProgress,[id,pos,complete])
+  const l=store.lessons.find(x=>x.id===lessonId)
+  if(!l||!lessonVisible(l)||!(l.isPreview||owned(l.tierId)))throw new UserError('Nothing here yet.')
+  limit('progress',[identity()])
+  const k=`${identity()}:${l.id}`;store.progress[k]=position;if(done)store.completed[k]=true
+})
 // TODO(backend): Supabase — read immutable purchase history.
 export const listPurchases=()=>result(()=>store.purchaseHistory[identity()]||[])
 // TODO(backend): Supabase — update own profile only.
-export const updateProfile=(name:string)=>result(()=>{const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
+export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
 // TODO(backend): server-only — anonymise purchases and erase account data.
 export const deleteAccount=()=>result(()=>{const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0);setCookie('rts-mfa','',0)})

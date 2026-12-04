@@ -8,6 +8,7 @@ import type {ActivityEntry,ContactMessage,Result,LessonProgress,CoachingSettings
 import {REVIEW} from '../config'
 import {mocksOn,reviewOn} from '../runtime-target'
 import {parseIdentity} from '../identity'
+import {logError} from '../log'
 import type {ImageSlotValue,MediaAsset,SlotHistoryEntry} from '../media-types'
 export type {Identity}
 
@@ -17,12 +18,15 @@ export type {Identity}
 // Public cached reads have no context and therefore always act as a Visitor (D7).
 // ---------------------------------------------------------------------------
 export type CookieWrite={name:string;value:string;maxAge?:number}
-export type RequestContext={cookies:Record<string,string>;mockError:boolean;mockUpload?:string;writes:CookieWrite[]}
+/** `ip` is the caller's address as the host's proxy reports it, used only to key rate limits (lib/rate-limit.ts). */
+export type RequestContext={cookies:Record<string,string>;mockError:boolean;mockUpload?:string;writes:CookieWrite[];ip?:string}
 const als=new AsyncLocalStorage<RequestContext>()
 export const runWith=<T,>(context:RequestContext,fn:()=>T)=>als.run(context,fn)
 const ctx=()=>als.getStore()
 /** `?mockUpload=stopped|processing-failed` on the calling page: simulates an image upload failure. */
 export const mockUpload=()=>mocksOn()?ctx()?.mockUpload:undefined
+/** The caller's address for rate limits. Callers without one share the `unknown` count. */
+export const clientIp=()=>ctx()?.ip||'unknown'
 /** Queue a cookie write; `withRequest` applies it to the response. Later reads in this request see it. */
 export function setCookie(name:string,value:string,maxAge?:number){const c=ctx();if(!c)return;c.writes.push({name,value,maxAge});if(maxAge===0)delete c.cookies[name];else c.cookies[name]=value}
 
@@ -93,7 +97,8 @@ export async function result<T>(fn:()=>T|Promise<T>):Promise<Result<T>>{
   }catch(e){
     if(e instanceof UserError)return {ok:false,error:e.message,...(e.fields&&{fieldErrors:e.fields})}
     const ref=crypto.randomUUID().slice(0,8)
-    console.error(`[rts ${ref}]`,e)
+    // Sprint 5.1 — no personal data in the log: class, code, scrubbed message and frames only (lib/log.ts).
+    logError(ref,e)
     return {ok:false,error:`Something went wrong on our side. Please try again. (Reference ${ref})`}
   }
 }

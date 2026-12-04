@@ -19,8 +19,16 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm check-terms
-      - run: pnpm build
+      - name: Build (local, mocks on)
+        run: pnpm build
         env:
           NEXT_PUBLIC_SITE_URL: https://example.invalid
           DEPLOY_TARGET: local
           NEXT_PUBLIC_USE_MOCKS: 'true'
+      # SECURITY-REVIEW.md R-03 — the production build: mocks and review mode unset, so code that only breaks with
+      # mocks off fails here and not on the host. No service keys are needed to build.
+      - name: Build (production, mocks off)
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.invalid
+          DEPLOY_TARGET: production

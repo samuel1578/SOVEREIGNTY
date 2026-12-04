@@ -65,7 +65,8 @@
 | Follow-up: transcript draft and approved text kept apart | Done | `lib/types.ts`, `lib/services/admin.ts`, `lib/services/visibility.ts`, `tests/public-reads.test.ts` |
 | Follow-up: module publish control | Done | `components/admin/courses.tsx` |
 | Follow-up: cover input hidden until 5.8 | Done | `components/admin/audio.tsx` |
-| Sprint 4.5 independent re-read | Done (4 Dec 2026) | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02 to R-07 open and scheduled |
+| Sprint 4.5 independent re-read | Done (4 Dec 2026), merged to `main` | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02, R-04 to R-07 open and scheduled |
+| Sprint 5.1 foundations | In progress on `feat/sprint-5.1` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 
 **Still pending, with what blocks it**
 
@@ -613,7 +614,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - `@supabase/ssr` clients, and session refresh in `proxy.ts`.
   - `signInWithOtp`/`signUp` with onboarding answers in metadata, plus a trigger writing `profiles`.
   - `exchangeCodeForSession` / `verifyOtp` in the two auth routes.
-  - Brevo SMTP in the Supabase dashboard 👤, with a sender domain that has SPF/DKIM/DMARC records on the domain's DNS at Hostinger 👤.
+  - Brevo SMTP in the Supabase dashboard 👤, with a sender domain that has SPF/DKIM/DMARC records on the domain's DNS (registrar: Wix; DNS host to be decided: Wix or Hostinger nameservers) 👤.
   - A redirect allow-list (site URL, staging URL, localhost).
   - Branded templates for confirm, magic link, invite and email change, using the copy in `lib/services/emails.ts`.
   - Delete `switchIdentity` and the review cookies on non-mock paths.
@@ -1044,6 +1045,8 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 | Whether legal drafts are her text or G10's | No authorship in the repo | Ask her or the G10 brief |
 | Whether the PDFs in `docs/` are safe to commit (Sprint 0.1) | Not opened in this investigation | Check them before un-ignoring `docs/` |
 | Real-device mobile issues | No browser testing by agreement; the list in Sprint 3.1/3.2 comes from code | Manual check on her phone model after Phase 3 |
+| Which nameservers host the domain's DNS | The domain is registered at Wix; DNS can stay with Wix or move to Hostinger's nameservers. The SPF/DKIM/DMARC records for Brevo (Sprint 5.3) go wherever DNS is hosted | Owner decides; check the domain's NS records in the Wix dashboard |
+| How many proxies sit in front of the Node app on Hostinger | Rate limits key on the last `X-Forwarded-For` entry (D32), which is right only with one trusted hop | On staging, log the raw `X-Forwarded-For` for a request from a known address |
 | Whether the hosted demo has `NEXT_PUBLIC_REVIEW=1` baked in | Local `.env.local` has it; the Hostinger build env isn't in the repo | Check the Hostinger app environment variables |
 
 ---

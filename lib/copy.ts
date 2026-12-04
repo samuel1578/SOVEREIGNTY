@@ -116,6 +116,8 @@ export const COPY={
   'contact.privacy':{value:text(579)},
   'contact.send':{value:text(580)},
   'contact.sending':{value:text(581)},
+  // content.md:335 (global error copy) — the rate-limit refusal (PLAN.md Sprint 5.1).
+  'error.tooMany':{value:line(335).replace(/^.*?`|`$/g,'')},
   'contact.error.name':{value:text(582)},
   'contact.error.email':{value:text(583)},
   'contact.error.topic':{value:text(584)},

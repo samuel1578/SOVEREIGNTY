@@ -32,6 +32,13 @@ export function makeRoute(pattern:string){
 
 /** Static params for public dynamic routes (prerendered; new slugs render on demand and are cached). */
 export async function staticParams(pattern:string){
+  const params=await knownParams(pattern)
+  // Cache Components needs at least one param per dynamic route. With nothing published yet (or mocks off, as in the
+  // production CI build, R-03) a placeholder stands in: no such slug exists, so the page answers notFound() for it
+  // (bundled docs, generate-static-params "With Cache Components").
+  return params.length?params:[Object.fromEntries(pattern.split('/').filter(s=>s.startsWith('[')).map(s=>[s.slice(1,-1),'__placeholder__']))]
+}
+async function knownParams(pattern:string):Promise<Record<string,string>[]>{
   const {audio,categories}=await getPublicCatalogue()
   if(pattern==='listen/[category]')return categories.map(c=>({category:c.slug}))
   if(pattern==='listen/[category]/[audio]')return audio.map(a=>({category:categories.find(c=>c.id===a.categoryId)?.slug||'',audio:a.slug})).filter(p=>p.category)

@@ -1,0 +1,113 @@
+import 'server-only'
+import {z} from 'zod'
+import {DEPLOY_TARGETS} from './env-guard.mjs'
+import {mocksOn} from './runtime-target'
+
+// PLAN.md Sprint 5.1 — the environment contract. Every variable the app reads is listed here and in .env.example
+// (tests/env.test.ts keeps the two in step). Values are never logged or put in an error: problems name the variable only.
+//
+// Required by phase: a variable becomes required once BACKEND_SPRINT reaches the sprint that first needs it, and only
+// when mocks are off. Mock mode (local or preview with NEXT_PUBLIC_USE_MOCKS=true) needs none of them.
+// DEPLOY_TARGET and the preview credentials are enforced by lib/env-guard.mjs at build and start, as before.
+
+/** Phase 5 sprints in build order (PLAN.md §3). */
+export const SPRINTS=['5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8','5.9a','5.9b','5.10','5.11','5.12','5.13','5.14'] as const
+export type Sprint=typeof SPRINTS[number]
+/** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
+export const BACKEND_SPRINT:Sprint='5.1'
+
+type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'
+type Requirement=Sprint|'guard'|'optional'
+type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
+const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
+
+export const ENV=[
+  v('NEXT_PUBLIC_SITE_URL','public',false,'5.1','https-url'),
+  v('NEXT_PUBLIC_USE_MOCKS','public',false,'optional','flag'),
+  v('NEXT_PUBLIC_REVIEW','public',false,'optional','flag'),
+  v('DEPLOY_TARGET','server',false,'guard','target'),
+  v('PREVIEW_AUTH_USER','server',true,'guard','token'),
+  v('PREVIEW_AUTH_PASSWORD','server',true,'guard','token'),
+  v('NEXT_PUBLIC_SUPABASE_URL','public',false,'5.2','https-url'),
+  v('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','public',false,'5.2','token'),
+  v('SUPABASE_SECRET_KEY','server',true,'5.2','token'),
+  v('R2_ACCOUNT_ID','server',false,'5.6','token'),
+  v('R2_ENDPOINT','server',false,'5.6','https-url'),
+  v('R2_ACCESS_KEY_ID','server',true,'5.6','token'),
+  v('R2_SECRET_ACCESS_KEY','server',true,'5.6','token'),
+  v('R2_BUCKET_IMAGES','server',false,'5.6','bucket'),
+  v('R2_BUCKET_AUDIO','server',false,'5.8','bucket'),
+  v('STRIPE_SECRET_KEY','server',true,'5.11','token'),
+  v('STRIPE_WEBHOOK_SECRET','server',true,'5.12','token'),
+  v('NEXT_PUBLIC_CAL_LINK','public',false,'5.13','text'),
+  v('RATE_LIMIT_SALT','server',true,'5.1','token'),
+  v('ALERT_EMAIL_TO','server',false,'5.12','email'),
+  v('ALERT_EMAIL_API_KEY','server',true,'5.12','token'),
+  v('NEXT_PUBLIC_ANALYTICS_ID','public',false,'optional','text'),
+  v('TRANSCRIBE_API_KEY','server',true,'5.9b','token'),
+  v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'5.9b','token'),
+] as const satisfies readonly Spec[]
+export type EnvName=typeof ENV[number]['name']
+export type ServerEnv={readonly [K in EnvName]?:string}
+export type EnvProblem={name:EnvName;problem:'missing'|'invalid'|'secret-in-public'}
+type Options={mocks:boolean;target:string|undefined;sprint?:Sprint}
+
+const at=(s:Sprint)=>SPRINTS.indexOf(s)
+const isSprint=(r:Requirement):r is Sprint=>(SPRINTS as readonly string[]).includes(r)
+/** True when this variable must be set now. */
+export const isRequired=(spec:Spec,o:Options)=>!o.mocks&&isSprint(spec.required)&&at(spec.required)<=at(o.sprint??BACKEND_SPRINT)
+
+const url=z.url({protocol:/^https?$/})
+const BUCKET=/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/
+const TOKEN=/^\S{8,4096}$/
+/** Secret key prefixes of the services in this contract. None may sit in a NEXT_PUBLIC_ variable. */
+const SECRET_PREFIX=/^(sb_secret_|sk_live_|sk_test_|rk_live_|rk_test_|whsec_)/
+function passes(rule:Rule,value:string,target:string|undefined):boolean{
+  switch(rule){
+    case 'target':return DEPLOY_TARGETS.includes(value)
+    case 'flag':return true
+    case 'url':return url.safeParse(value).success
+    // http is accepted for a developer's own machine only.
+    case 'https-url':return url.safeParse(value).success&&(value.startsWith('https://')||target==='local'&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(value))
+    case 'bucket':return BUCKET.test(value)
+    case 'token':return TOKEN.test(value)
+    case 'email':return z.email().max(254).safeParse(value).success
+    case 'text':return value.length<=500&&!/\s/.test(value)
+  }
+}
+const valueOf=(env:Readonly<Record<string,string|undefined>>,name:string)=>env[name]?.trim()||undefined
+
+/** Pure: checks one variable. Never returns or logs the value. */
+function problemWith(spec:Spec,env:Readonly<Record<string,string|undefined>>,o:Options):EnvProblem['problem']|null{
+  const value=valueOf(env,spec.name)
+  if(!value)return isRequired(spec,o)?'missing':null
+  if(!passes(spec.rule,value,o.target))return 'invalid'
+  if(spec.scope==='public'&&(SECRET_PREFIX.test(value)||ENV.some(s=>s.secret&&valueOf(env,s.name)===value)))return 'secret-in-public'
+  return null
+}
+/** Pure: every problem in `env`, by variable name only. */
+export function checkEnv(env:Readonly<Record<string,string|undefined>>,o:Options):EnvProblem[]{
+  return ENV.flatMap(spec=>{const problem=problemWith(spec,env,o);return problem?[{name:spec.name,problem}]:[]})
+}
+
+export class EnvError extends Error{
+  constructor(readonly problems:readonly EnvProblem[]){super('Environment: '+problems.map(p=>`${p.name} ${p.problem}`).join(', ')+'. See .env.example.');this.name='EnvError'}
+}
+const running=():Options=>({mocks:mocksOn(),target:process.env.DEPLOY_TARGET})
+/** Problems with the running environment (for /api/health). */
+export const envProblems=()=>checkEnv(process.env,running())
+/** One variable, checked on its own so a problem elsewhere doesn't stop unrelated work. Throws EnvError if it is
+ *  required and missing, or set and invalid. */
+export function env(name:EnvName):string|undefined{
+  const spec=ENV.find(s=>s.name===name)
+  if(!spec)throw new EnvError([{name,problem:'invalid'}])
+  const problem=problemWith(spec,process.env,running())
+  if(problem)throw new EnvError([{name,problem}])
+  return valueOf(process.env,name)
+}
+/** Like `env`, for code that cannot run without the variable, whatever the sprint. */
+export function requireEnv(name:EnvName):string{
+  const value=env(name)
+  if(!value)throw new EnvError([{name,problem:'missing'}])
+  return value
+}
