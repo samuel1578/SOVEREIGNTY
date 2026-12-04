@@ -337,6 +337,13 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** The service role bypasses RLS and the guard triggers treat it as trusted (0004). An admin write through it would skip every rule the pgTAP tests prove.
 **Where:** `lib/supabase/service.ts`, PLAN.md Sprint 5.5.
 
+## D38 — Real sign-in: magic links through /auth/confirm, httpOnly sessions, the same reply for every address (4 December 2026)
+
+**Decision.** With mocks off (Sprint 5.3), sign-up and sign-in are passwordless Supabase Auth. `startSignUp` calls `signInWithOtp` with `shouldCreateUser: true` and the sign-up answers as user metadata (never a role; never the photo, which waits for Storage in 5.7); the auth.users trigger writes the profile as a member. `sendMagicLink` uses `shouldCreateUser: false`. Every email link goes to `/auth/confirm` with `token_hash` and `type` (`verifyOtp`), so it works in any browser; the templates are in `supabase/templates/`. Google comes back through `/auth/callback` (`exchangeCodeForSession`) and is offered only when `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. The session cookies are httpOnly (there is no browser Supabase client); `proxy.ts` refreshes them from verified claims on every request and keeps a harmless `rts-auth=1` hint for the navigation. The person and their role are read from `public.profiles` on every call (F-15). Known and unknown addresses get the same reply (F-20); only an outage is an error. Sign-in is limited per address (5 per 10 minutes) and per email (5 per hour), on top of Supabase's own limits.
+**Reason.** Token-hash links survive being opened on another device, which PKCE links don't. httpOnly cookies keep a script injected into the page from reading the session. Reading the role from the database means a demotion takes effect on the next request.
+**Not yet:** staff navigation and `/admin` with mocks off (5.4), deliverability from her domain (Brevo SMTP and the Wix DNS records, 👤).
+**Where:** `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`, `tests/auth-live.test.ts`, `tests/proxy-session.test.ts`.
+
 ## Conflicts also resolved
 
 | ID | Decision |

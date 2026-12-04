@@ -1,6 +1,7 @@
 import {NextResponse,type NextRequest} from 'next/server'
 import {createHash,timingSafeEqual} from 'node:crypto'
-import {reviewOn} from './lib/runtime-target'
+import {mocksOn,reviewOn} from './lib/runtime-target'
+import {refreshSession,syncHint,redirectWith} from './lib/supabase/proxy'
 import {parseIdentity,isMemberIdentity} from './lib/identity'
 
 // D29 / F-13 — a preview deploy is password-protected on every path, including static assets, API routes,
@@ -23,22 +24,34 @@ function previewGate(request:NextRequest):NextResponse|null{
   return ok?null:new NextResponse(null,{status:401,headers:{'WWW-Authenticate':'Basic realm="Preview"'}})
 }
 
-// D8 — request-time gate (Next 16 `proxy`, formerly middleware). Server actions re-check role and
-// MFA on every call; this only stops the staff/member shells being served to the wrong people.
-// TODO(backend): Supabase — refresh the session (updateSession) and read role + aal2 from verified claims.
-export function proxy(request:NextRequest){
+// D8 — request-time gate (Next 16 `proxy`, formerly middleware). Server actions re-check role on every call; this
+// only stops the staff/member shells being served to the wrong people.
+// Mocks off (Sprint 5.3): the Supabase session is refreshed here and /account needs a verified signed-in user.
+// /admin stays closed with mocks off until Sprint 5.4 (staff from public.profiles, no MFA screen, D33).
+export async function proxy(request:NextRequest){
   const gate=previewGate(request)
   if(gate)return gate
   const {pathname}=request.nextUrl
+  const to=(path:string)=>NextResponse.redirect(new URL(path,request.url))
+  const isAdmin=pathname==='/admin'||pathname.startsWith('/admin/')
+  const isAccount=pathname==='/account'||pathname.startsWith('/account/')
+  if(!mocksOn()){
+    // Static files and build assets carry no session work.
+    if(pathname.startsWith('/_next/')||/\.[a-z0-9]{2,5}$/i.test(pathname))return NextResponse.next()
+    const {response,userId}=await refreshSession(request)
+    syncHint(request,response,!!userId)
+    if(isAdmin&&pathname!=='/admin/security')return redirectWith(response,new URL('/admin/security',request.url))
+    if(isAccount&&!userId)return redirectWith(response,new URL('/sign-in?next='+encodeURIComponent(pathname),request.url))
+    return response
+  }
   const id=reviewOn()?parseIdentity(request.cookies.get('rts-review')?.value):'visitor'
   const staff=id==='owner'||id==='assistant'
-  const to=(path:string)=>NextResponse.redirect(new URL(path,request.url))
-  if(pathname==='/admin'||pathname.startsWith('/admin/')){
+  if(isAdmin){
     if(pathname==='/admin/security')return NextResponse.next()
     if(!staff)return to('/admin/security')
     if(request.cookies.get('rts-mfa')?.value!==id)return to('/admin/security?next='+encodeURIComponent(pathname))
   }
-  if((pathname==='/account'||pathname.startsWith('/account/'))&&!(isMemberIdentity(id)||staff))
+  if(isAccount&&!(isMemberIdentity(id)||staff))
     return to('/sign-in?next='+encodeURIComponent(pathname))
   return NextResponse.next()
 }

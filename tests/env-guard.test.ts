@@ -84,7 +84,7 @@ describe('runtime check: a preview build started in another environment', ()=>{
     })
     expect(ctx.writes).toEqual([])
     const {NextRequest}=await import('next/server')
-    const r=proxy.proxy(new NextRequest('https://site.test/admin',{headers:{cookie:'rts-review=owner; rts-mfa=owner'}}))
+    const r=await proxy.proxy(new NextRequest('https://site.test/admin',{headers:{cookie:'rts-review=owner; rts-mfa=owner'}}))
     expect(r.headers.get('location')).toBe('https://site.test/admin/security')
   })
   it.each(['local','preview'])('DEPLOY_TARGET=%s: review works', async run=>{

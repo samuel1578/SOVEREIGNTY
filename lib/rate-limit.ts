@@ -7,7 +7,7 @@ import {copy} from './copy'
 import {logError} from './log'
 import {serviceClient} from './supabase/service'
 
-// F-14 — fixed-window rate limits (docs/DECISIONS.md D32). Keys are HMAC-SHA256 of the limit name and its parts (an
+// F-14 — fixed-window rate limits (docs/DECISIONS.md D32, D36). Keys are HMAC-SHA256 of the limit name and its parts (an
 // address, a normalised email, a user id) with RATE_LIMIT_SALT, so no address, email or id is stored as written.
 // Mocks off: one shared count in the database (private.rate_limit_hit, migration 0005) through the service client.
 // Mocks on (D6), or if the database call fails: in memory, per process.
@@ -18,6 +18,9 @@ export const LIMITS={
   signUp:{max:5,windowMs:10*60_000},
   /** Per email, whatever the address: one inbox can't be flooded with sign-up links. */
   signUpEmail:{max:3,windowMs:60*60_000},
+  /** Sign-in links (Sprint 5.3): per address, then per email. The 6th request in a few minutes is refused. */
+  signIn:{max:5,windowMs:10*60_000},
+  signInEmail:{max:5,windowMs:60*60_000},
   contact:{max:5,windowMs:60*60_000},
   contactEmail:{max:5,windowMs:60*60_000},
   progress:{max:60,windowMs:60_000},
@@ -77,10 +80,10 @@ const refuse=()=>new UserError(copy('error.tooMany'))
 /** For services: refuses with the site's "too many attempts" message once the limit is passed. */
 export async function limit(name:LimitName,parts:readonly string[]){if(!(await allowed(name,parts)))throw refuse()}
 
-/** Sign-up and contact: always per email; also per client address when there is one. With no address there is no
+/** Sign-up, sign-in and contact: always per email; also per client address when there is one. With no address there is no
  *  shared "unknown" count: the email alone decides. */
-export async function limitCaller(name:'signUp'|'contact',email:string,address:string|undefined){
-  const byEmail=allowed(name==='signUp'?'signUpEmail':'contactEmail',[normalEmail(email)])
+export async function limitCaller(name:'signUp'|'signIn'|'contact',email:string,address:string|undefined){
+  const byEmail=allowed(`${name}Email`,[normalEmail(email)])
   const byAddress=address?allowed(name,[address]):Promise.resolve(true)
   const [a,b]=await Promise.all([byEmail,byAddress])
   if(!a||!b)throw refuse()

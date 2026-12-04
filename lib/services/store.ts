@@ -25,7 +25,6 @@ export const runWith=<T,>(context:RequestContext,fn:()=>T)=>als.run(context,fn)
 const ctx=()=>als.getStore()
 /** `?mockUpload=stopped|processing-failed` on the calling page: simulates an image upload failure. */
 export const mockUpload=()=>mocksOn()?ctx()?.mockUpload:undefined
-/** The caller's address for rate limits. Callers without one share the `unknown` count. */
 /** The caller's address, if the request had one. No shared fallback value: callers decide what to do without one. */
 export const clientIp=():string|undefined=>ctx()?.ip||undefined
 /** Queue a cookie write; `withRequest` applies it to the response. Later reads in this request see it. */
@@ -89,11 +88,14 @@ export const isOwner=()=>secure()&&identity()==='owner'
 export function guard(owner=false){if(!secure()||(owner&&identity()!=='owner'))throw new UserError('This area is for the Reset to Sovereignty team only.')}
 export function log(action:string,target:string){store.activity.unshift({id:crypto.randomUUID(),actorName:session()?.name||'',action,target,createdAt:new Date().toISOString()})}
 /** Runs a service body and turns its outcome into a `Result`. F-08 — async bodies are awaited, so an async refusal is
- *  `ok:false`. Only a `UserError` reaches the browser; anything else is logged with a reference and shown as that. */
-export async function result<T>(fn:()=>T|Promise<T>):Promise<Result<T>>{
-  await new Promise(r=>setTimeout(r,320))
+ *  `ok:false`. Only a `UserError` reaches the browser; anything else is logged with a reference and shown as that.
+ *  With mocks off a body runs only if it is `live` (it has a real backend path, e.g. Supabase Auth since Sprint 5.3);
+ *  every other service keeps refusing until its own sprint wires it. */
+export async function result<T>(fn:()=>T|Promise<T>,o:{live?:boolean}={}):Promise<Result<T>>{
+  const mocks=mocksOn()
+  if(mocks)await new Promise(r=>setTimeout(r,320))
   try{
-    if(!mocksOn()||ctx()?.mockError)throw new UserError("We couldn't load this right now. Check your connection and try again.")
+    if(mocks?ctx()?.mockError:!o.live)throw new UserError("We couldn't load this right now. Check your connection and try again.")
     return {ok:true,data:await fn()}
   }catch(e){
     if(e instanceof UserError)return {ok:false,error:e.message,...(e.fields&&{fieldErrors:e.fields})}

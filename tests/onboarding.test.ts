@@ -20,7 +20,13 @@ describe('mock sign-up (onboarding)', ()=>{
     expect((await as('visitor',()=>onboarding.startSignUp({name:'',email:'a@b.co',terms:true,answers}))).ok).toBe(false)
     expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'nope',terms:true,answers}))).ok).toBe(false)
     expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'a@b.co',terms:false,answers}))).ok).toBe(false)
-    expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'member@example.com',terms:true,answers}))).ok).toBe(false)
+  })
+  it('F-20 — an existing account gets the same reply as a new address',async()=>{
+    const shape=(r:Awaited<ReturnType<typeof onboarding.startSignUp>>)=>r.ok?{ok:true,keys:Object.keys(r.data).sort(),token:typeof r.data.token}:r
+    const known=await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'member@example.com',terms:true,answers}))
+    const unknown=await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'brand-new@example.org',terms:true,answers}))
+    expect(known.ok).toBe(true)
+    expect(shape(known)).toEqual(shape(unknown))
   })
   it('rejects non-image avatars', async()=>{
     const r=await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'x@y.co',terms:true,answers,avatarUrl:'data:text/html;base64,PGI+'}))

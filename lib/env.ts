@@ -25,6 +25,7 @@ export const ENV=[
   v('NEXT_PUBLIC_SITE_URL','public',false,'5.1','https-url'),
   v('NEXT_PUBLIC_USE_MOCKS','public',false,'optional','flag'),
   v('NEXT_PUBLIC_REVIEW','public',false,'optional','flag'),
+  v('NEXT_PUBLIC_GOOGLE_SIGN_IN','public',false,'optional','flag'),
   v('DEPLOY_TARGET','server',false,'guard','target'),
   v('PREVIEW_AUTH_USER','server',true,'guard','token'),
   v('PREVIEW_AUTH_PASSWORD','server',true,'guard','token'),

@@ -7,6 +7,9 @@ export const USE_MOCKS=DEMO_BUILD&&process.env.NEXT_PUBLIC_USE_MOCKS==='true'
 // On the server use `reviewOn()` / `mocksOn()` (lib/runtime-target.ts), which also check the running environment.
 export const REVIEW=USE_MOCKS&&process.env.NEXT_PUBLIC_REVIEW==='1'
 // F-015 — canonical origin for metadata, sitemap and robots. Never derived from the request Host header.
+// Sprint 5.3 — Google sign-in is offered only once the owner has created the Google OAuth client and enabled the
+// provider in Supabase (PLAN.md §1a, 👤). Until then the button is hidden with mocks off.
+export const GOOGLE_SIGN_IN=process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN==='true'
 export const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL||'http://localhost:3000').replace(/\/+$/,'')
 // D5 (PLAN.md) — only the owner changes site images until the client decides otherwise.
 export const ASSISTANT_CAN_EDIT_IMAGES:boolean=false

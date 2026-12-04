@@ -8,6 +8,7 @@ import {sendMagicLink,signInWithGoogle} from '@/app/actions/auth'
 import {Copy,Plain} from './editorial'
 import {copy} from '@/lib/copy'
 import {safeNext} from '@/lib/redirect'
+import {GOOGLE_SIGN_IN,USE_MOCKS} from '@/lib/config'
 import {intentTier} from '@/lib/intent'
 import {SlotImage} from './slot-image'
 
@@ -43,15 +44,18 @@ export function SignIn(){
   }
   return <AuthLayout>
     <h1>{sent?'Check your email':'Sign in'}</h1>
-    <p>{sent?<>We&apos;ve sent a sign-in link to <strong><Plain s={email||'[email]'}/></strong>. It works once and expires soon.</>:copy('signIn.intro')}</p>
+    {/* F-20 — the same words whether or not the address has an account. */}
+    <p>{sent?<>If there&apos;s an account for <strong><Plain s={email||'[email]'}/></strong>, we&apos;ve sent it a sign-in link. It works once and expires soon.</>:copy('signIn.intro')}</p>
     {sent?<>
       <button className="textlink" onClick={()=>{const n=new URLSearchParams(q);n.delete('sent');n.delete('email');router.replace('/sign-in?'+n);setMsg('')}}>Use a different email</button>
       <button disabled={left>0||busy||!email} className="pill" onClick={submit}>{left?`Resend in ${left}s`:'Resend link'}</button>
     </>:<>
       {tier&&<p>Sign in to purchase Tier {tier}. It only takes a moment.</p>}
       <form noValidate onSubmit={e=>{e.preventDefault();void submit()}}><label>Email address<input type="email" autoComplete="email" required value={email} placeholder="you@example.com" onChange={e=>setEmail(e.target.value)}/></label><Button disabled={busy} aria-busy={busy} type="submit">Send my sign-in link</Button></form>
-      <div className="divider">or</div>
-      <button className="outline" onClick={async()=>{const r=await signInWithGoogle();if(!r.ok)setMsg(r.error)}}>Continue with Google</button>
+      {(USE_MOCKS||GOOGLE_SIGN_IN)&&<>
+        <div className="divider">or</div>
+        <button className="outline" onClick={async()=>{const r=await signInWithGoogle(safeNext(q.get('next')));if(!r.ok){setMsg(r.error);return}window.location.assign(r.data.url)}}>Continue with Google</button>
+      </>}
       <p className="fine"><Copy s={copy('signIn.smallPrint')}/></p>
       <p className="fine">New here? <Link href={'/sign-up'+(q.toString()?'?'+q:'')}>Create an account</Link></p>
     </>}

@@ -1,0 +1,15 @@
+<!-- Supabase dashboard → Authentication → Emails → Magic Link. Subject: Your sign-in link for Reset to Sovereignty
+     Sprint 5.3. The link goes to /auth/confirm (token_hash + type), which signs the person in and then follows the
+     `next` inside {{ .RedirectTo }}. Paste the whole file as the message body. -->
+<!doctype html>
+<html lang="en"><body style="margin:0;padding:0;background:#f6f1ea;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1ea;padding:32px 16px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px;font-family:Georgia,'Times New Roman',serif;color:#2b211b;">
+<tr><td>
+<p style="margin:0 0 24px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#6b5a4e;">Reset to Sovereignty</p>
+<p style="margin:0 0 16px;font-size:17px;line-height:1.55;">Hello,</p><p style="margin:0 0 16px;font-size:17px;line-height:1.55;">Here's your secure link to sign in. It works once and expires soon.</p><p style="margin:24px 0;"><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;redirect_to={{ .RedirectTo }}" style="display:inline-block;background:#5a4636;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:999px;font-family:Arial,sans-serif;font-size:15px;">Sign in</a></p><p style="margin:0;font-size:14px;line-height:1.5;color:#6b5a4e;">If you didn't ask for this, you can ignore this email.</p>
+<p style="margin:32px 0 0;font-size:15px;color:#2b211b;">— Reset to Sovereignty</p>
+</td></tr></table>
+</td></tr></table>
+</body></html>

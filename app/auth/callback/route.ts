@@ -1,10 +1,21 @@
 import type {NextRequest} from 'next/server'
 import {safeNext} from '@/lib/redirect'
-// D12 — OAuth / magic-link (PKCE) callback stub. Redirects to a validated same-origin `next`.
-// TODO(backend): Supabase — exchange `code` for a session (exchangeCodeForSession) before redirecting;
-// on failure redirect to /sign-in?expired=1.
-export function GET(request:NextRequest){
-  const next=safeNext(request.nextUrl.searchParams.get('next'))
-  // Relative, so a forged Host header can't choose the site.
-  return new Response(null,{status:307,headers:{Location:next}})
+import {mocksOn} from '@/lib/runtime-target'
+import {userClient} from '@/lib/supabase/server'
+import {logError} from '@/lib/log'
+// D12 — OAuth (Google) and PKCE callback. Sprint 5.3: with mocks off the `code` is exchanged for a session (the
+// cookies are set on this response), then the browser goes to a validated same-origin `next`.
+// Any failure: /sign-in?expired=1. Locations are relative, so a forged Host header can't choose the site.
+const go=(path:string)=>new Response(null,{status:307,headers:{Location:path,'Cache-Control':'no-store'}})
+export async function GET(request:NextRequest){
+  const q=request.nextUrl.searchParams,next=safeNext(q.get('next'))
+  if(mocksOn())return go(next)
+  const code=q.get('code')
+  if(!code||code.length>512)return go('/sign-in?expired=1')
+  try{
+    const supabase=await userClient()
+    const {error}=await supabase.auth.exchangeCodeForSession(code)
+    if(error)throw error
+  }catch(e){logError('auth.callback',e);return go('/sign-in?expired=1')}
+  return go(next)
 }

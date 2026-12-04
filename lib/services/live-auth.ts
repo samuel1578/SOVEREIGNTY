@@ -1,0 +1,57 @@
+import 'server-only'
+import type {AuthError} from '@supabase/supabase-js'
+import {userClient} from '../supabase/server'
+import {SITE_URL} from '../config'
+import {logError} from '../log'
+import type {MemberProfile,Role} from '../types'
+
+// Sprint 5.3 — the real (mocks off) side of sign-up, sign-in and the session. Used by lib/services/auth.ts and
+// lib/services/onboarding.ts. Every call goes through the signed-in user's client (RLS applies, D37).
+
+/** Where an email link lands: /auth/confirm verifies it and then goes to `next` (already checked by safeNext). */
+export const confirmUrl=(next:string)=>`${SITE_URL}/auth/confirm?next=${encodeURIComponent(next)}`
+export const callbackUrl=(next:string)=>`${SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`
+
+/** Supabase answers for an address it won't send to (no account, sign-ups closed). Not logged: they are routine. */
+const ROUTINE=new Set(['otp_disabled','user_not_found','signup_disabled','email_address_not_authorized'])
+const serverFault=(e:AuthError)=>!e.status||e.status>=500
+
+/** Sends a magic link (and, with `create`, makes the account on first use). F-20: whatever Supabase answers about the
+ *  address, the caller gets the same reply; only an outage becomes an error (with a reference, no detail). */
+export async function sendLink(email:string,o:{create:boolean;next:string;data?:Record<string,string|boolean>}){
+  const supabase=await userClient()
+  const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:o.create,emailRedirectTo:confirmUrl(o.next),...(o.data&&{data:o.data})}})
+  if(!error)return
+  if(serverFault(error))throw error
+  if(!ROUTINE.has(error.code??''))logError('auth.link',error)
+}
+
+const COLUMNS='id,email,full_name,preferred_name,role,created_at,avatar_url,country,age_range,brought_you,practice,heard_from,notes,marketing'
+type ProfileRow={
+  id:string;email:string|null;full_name:string|null;preferred_name:string|null;role:Exclude<Role,'visitor'>;created_at:string
+  avatar_url:string|null;country:string|null;age_range:string|null;brought_you:string|null;practice:string|null
+  heard_from:string|null;notes:string|null;marketing:boolean
+}
+const opt=(v:string|null)=>v??undefined
+export const toMember=(p:ProfileRow):MemberProfile=>({
+  id:p.id,name:p.full_name||p.preferred_name||'',email:p.email??'',role:p.role,joinedAt:p.created_at.slice(0,10),avatarUrl:opt(p.avatar_url),
+  onboarding:{preferredName:opt(p.preferred_name),country:opt(p.country),ageRange:opt(p.age_range),broughtYou:opt(p.brought_you),
+    practice:opt(p.practice),heardFrom:opt(p.heard_from),notes:opt(p.notes),marketing:p.marketing},
+})
+
+/** The signed-in member, with the role read from public.profiles on every call (F-15), or null. getUser asks the
+ *  auth server, so a revoked or deleted session is refused at once. */
+export async function liveMember():Promise<MemberProfile|null>{
+  const supabase=await userClient()
+  const {data:{user},error}=await supabase.auth.getUser()
+  if(error||!user)return null
+  const {data,error:readError}=await supabase.from('profiles').select(COLUMNS).eq('id',user.id).maybeSingle<ProfileRow>()
+  if(readError)throw readError
+  return data?toMember(data):null
+}
+
+export async function liveSignOut(){
+  const supabase=await userClient()
+  const {error}=await supabase.auth.signOut({scope:'local'})
+  if(error&&serverFault(error))throw error
+}

@@ -68,11 +68,14 @@
 | Sprint 4.5 independent re-read | Done (4 Dec 2026), merged to `main` | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02, R-04 to R-07 open and scheduled |
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 | Sprint 5.2 database and RLS | **Done in code** on `feat/sprint-5.2` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
+| Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code** on `feat/sprint-5.3` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
 
 **Still pending, with what blocks it**
 
 | Item | Blocker |
 |---|---|
+| Sprint 5.3 B: sign-up email from her domain, not in spam | 👤 Brevo SMTP + SPF/DKIM/DMARC records at Wix DNS (PLAN Sprint 5.3, owner step 7) |
+| Google sign-in | 👤 Google OAuth client + Supabase Google provider, then `NEXT_PUBLIC_GOOGLE_SIGN_IN=true` (owner step 8). Hidden until then |
 | C1 task 5 (paste her originals) | Her originals (open question 1) |
 | C2 legal lines 350 and 370 | Her approval (open question 3) |
 | C3 /coaching hero wording | Her answer (open question 16) |
@@ -623,10 +626,22 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Supabase Auth's own email/OTP limits (dashboard, raised once custom SMTP is on).
   - App-level limits on `sendMagicLink`/`startSignUp` per hashed IP plus email (uses `RATE_LIMIT_SALT`, `.env.example:35`).
   - A generic "If that address can be used, we've sent a link" response, so the site doesn't reveal which emails exist.
-- **Acceptance (manual):**
-  - Sign up with a real Gmail and Outlook address and receive the confirmation within a minute (not in spam).
-  - Clicking it lands in My library.
-  - Request 6 links in a minute and the 6th is refused politely.
+- **Acceptance, split in two (4 Dec 2026, the owner's client is unavailable):**
+  - **A. Code and flow verified** — done in code (commit on `feat/sprint-5.3`); the live click-through is 👤 below.
+    - Sign up and sign in with Supabase's built-in email (it delivers only to members of the Supabase organization, and only a few an hour: acceptable for DEV).
+    - Clicking the link lands in My library, signed in. (The library's content stays empty with mocks off until its services are wired.)
+    - Request 6 links within a few minutes: the 6th is refused politely (app limit, D38).
+    - Automated: `tests/auth-live.test.ts`, `tests/proxy-session.test.ts`, `tests/onboarding.test.ts` (F-20). Smoke-checked against the DEV project: `/auth/confirm` with a bogus token reaches Supabase (`otp_expired`) and goes back to sign-in.
+  - **B. Deliverability from the client's domain, not in spam** — 👤 pending: Brevo account and SMTP, sender-domain records (SPF, DKIM, DMARC) at Wix DNS. Then: sign up with a real Gmail and Outlook address and receive the confirmation within a minute, not in spam.
+- **Owner steps (👤), DEV first:**
+  1. `.env.local`: add `RATE_LIMIT_SALT` (a long random value, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and `SUPABASE_PROJECT_REF`. Without the salt, sign-in and sign-up refuse every request with mocks off.
+  2. Run migrations 0000–0005 in the DEV SQL Editor if not done (`supabase/tests/README.md`).
+  3. Supabase → Authentication → URL Configuration: Site URL `http://localhost:3000` for DEV (the live domain on production); Redirect URLs: `http://localhost:3000/**`, the staging URL `/**`, later `https://<domain>/**`.
+  4. Authentication → Emails → Templates: paste `supabase/templates/confirm-signup.html`, `magic-link.html`, `invite.html`, `email-change.html` (the subject is in each file's first line).
+  5. Authentication → Sign In / Providers → Email: enabled, "Confirm email" on.
+  6. Try it: `.env.local` with `NEXT_PUBLIC_USE_MOCKS` unset (or `false`) and `DEPLOY_TARGET=local`, `pnpm dev`, sign up with an address that is a member of the Supabase organization, open the link.
+  7. Deliverability (B): Brevo → Senders & Domains → add the domain → copy its SPF, DKIM and DMARC records into Wix DNS → verify. Supabase → Authentication → Emails → SMTP Settings: host `smtp-relay.brevo.com`, port 587, user = the Brevo SMTP login, password = a Brevo SMTP key, sender `no-reply@<domain>`, name "Reset to Sovereignty". Then raise Authentication → Rate Limits → emails per hour.
+  8. Google (optional): Google Cloud → OAuth client (Web), authorised redirect URI `https://<project ref>.supabase.co/auth/v1/callback`; Supabase → Providers → Google: client id and secret; then `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. Until then the button is hidden with mocks off.
 - **Security tasks:**
   - **F-20, account enumeration.** `startSignUp` says when an email already has an account (`lib/services/onboarding.ts`). Acceptance: known and unknown emails get the same response and status. A test compares them.
   - **F-15, sessions.** A removed staff member loses access on their next request, because the role is read from the database and not only from the token. Acceptance: remove an assistant who is signed in; their next admin action is refused. The staff-list side is in 5.5.

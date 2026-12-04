@@ -7,14 +7,16 @@ import {Button} from './ui/button'
 import {startSignUp,confirmSignUp} from '@/app/actions/onboarding'
 import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '@/lib/onboarding'
 import {copy} from '@/lib/copy'
-import {REVIEW} from '@/lib/config'
+import {REVIEW,USE_MOCKS} from '@/lib/config'
 import {safeNext} from '@/lib/redirect'
 import {intentTier} from '@/lib/intent'
 import type {OnboardingAnswers} from '@/lib/types'
 import {AuthLayout} from './sign-in'
 import {PhotoPicker} from './profile'
 
-const STEPS=['Create your account','A little about you','Add a profile photo']
+// Sprint 5.3 — the photo step needs Storage (Sprint 5.7); with mocks off it is left out until then.
+const STEPS=USE_MOCKS?['Create your account','A little about you','Add a profile photo']:['Create your account','A little about you']
+const LAST=STEPS.length-1
 
 // Mock onboarding (no email is sent). TODO(backend): Supabase sign-up + email confirmation; Stripe
 // Checkout can follow confirmation when the visitor arrived with `?intent=buy:tier-n`.
@@ -36,12 +38,13 @@ export function SignUp(){
       if(!/^\S+@\S+\.\S+$/.test(email))return setMsg('Please enter a valid email address.')
       if(!terms)return setMsg('Please agree to the Terms and Privacy Policy to continue.')
     }
-    if(step<2){setStep(step+1);return}
+    if(step<LAST){setStep(step+1);return}
     void submit()
   }
   async function submit(){
     setBusy(true)
-    const r=await startSignUp({name,email,terms,answers:a,avatarUrl:photo||undefined})
+    const next=tier?`/courses/tier-${tier}`:safeNext(q.get('next'))
+    const r=await startSignUp({name,email,terms,answers:a,avatarUrl:USE_MOCKS?photo||undefined:undefined,next})
     setBusy(false)
     if(!r.ok){setMsg(r.error);if(/email|name|Terms/.test(r.error))setStep(0);return}
     setSent(r.data)
@@ -92,8 +95,8 @@ export function SignUp(){
         <p className="fine">Optional. Your photo appears in your library and to the Reset to Sovereignty team.</p>
         <PhotoPicker value={photo} name={name} onChange={setPhoto}/>
       </>}
-      <Button disabled={busy} aria-busy={busy} type="submit">{step<2?'Continue':'Create my account'}</Button>
-      {step>0&&<div className="actions step-actions"><button type="button" className="textlink" onClick={()=>{setMsg('');setStep(step-1)}}>Back</button>{step===1&&<button type="button" className="textlink" onClick={()=>setStep(2)}>Skip this step</button>}</div>}
+      <Button disabled={busy} aria-busy={busy} type="submit">{step<LAST?'Continue':'Create my account'}</Button>
+      {step>0&&<div className="actions step-actions"><button type="button" className="textlink" onClick={()=>{setMsg('');setStep(step-1)}}>Back</button>{step===1&&step<LAST&&<button type="button" className="textlink" onClick={()=>setStep(2)}>Skip this step</button>}</div>}
     </form>
     {msg&&<p role="alert">{msg}</p>}
     {step===0&&<p className="fine">Already have an account? <Link href={'/sign-in'+(q.toString()?'?'+q:'')}>Sign in</Link></p>}

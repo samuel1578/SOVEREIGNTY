@@ -16,10 +16,10 @@ describe('safeNext', ()=>{
 })
 describe.each([['callback',callback],['confirm',confirm]] as const)('/auth/%s', (_,GET)=>{
   const go=(v:string)=>GET(new NextRequest('https://site.test/auth/x?next='+encodeURIComponent(v),{headers:{host:'evil.com','x-forwarded-host':'evil.com'}}))
-  it.each(evil)('never leaves the site for %j', v=>{
-    const to=go(v).headers.get('location')!
+  it.each(evil)('never leaves the site for %j', async v=>{
+    const to=(await go(v)).headers.get('location')!
     expect(new URL(to,'https://site.test/auth/x').origin).toBe('https://site.test')
     expect(to).toBe('/account/library')
   })
-  it('follows an internal path', ()=>{const r=go('/courses/tier-1?x=1');expect(r.status).toBe(307);expect(r.headers.get('location')).toBe('/courses/tier-1?x=1')})
+  it('follows an internal path', async()=>{const r=await go('/courses/tier-1?x=1');expect(r.status).toBe(307);expect(r.headers.get('location')).toBe('/courses/tier-1?x=1')})
 })
