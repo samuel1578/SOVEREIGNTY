@@ -31,6 +31,8 @@ export const ENV=[
   v('NEXT_PUBLIC_SUPABASE_URL','public',false,'5.2','https-url'),
   v('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','public',false,'5.2','token'),
   v('SUPABASE_SECRET_KEY','server',true,'5.2','token'),
+  // Tooling only (pnpm db:types); the app never reads it. Not secret: it is part of the project URL.
+  v('SUPABASE_PROJECT_REF','server',false,'optional','text'),
   v('R2_ACCOUNT_ID','server',false,'5.6','token'),
   v('R2_ENDPOINT','server',false,'5.6','https-url'),
   v('R2_ACCESS_KEY_ID','server',true,'5.6','token'),

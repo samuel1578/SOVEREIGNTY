@@ -1,0 +1,48 @@
+# Database tests (pgTAP)
+
+Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Editor). No Docker, no CLI, no CI job
+(docs/DECISIONS.md D34). Never run them on production.
+
+## Run order
+
+1. Migrations, once each, in order. Each is safe to run again.
+   1. `supabase/migrations/0000_migration_log.sql`
+   2. `supabase/migrations/0001_enums.sql`
+   3. `supabase/migrations/0002_tables.sql`
+   4. `supabase/migrations/0003_indexes_triggers.sql`
+   5. `supabase/migrations/0004_rls.sql`
+2. Seed (optional, DEV only): `supabase/seed.sql`. The tests don't need it and ignore its rows.
+3. Tests, in any order. Paste each whole file and run it:
+   1. `0001_schema.test.sql`: 18 tests
+   2. `0002_visibility.test.sql`: 26 tests
+   3. `0003_members.test.sql`: 16 tests
+   4. `0004_staff.test.sql`: 32 tests
+
+## What "all pass" looks like
+
+Each file runs inside `begin … rollback`, so it leaves nothing behind. That includes its test users in `auth.users`
+and the pgtap extension, if the file had to create it.
+
+- **Pass:** the run finishes with no error. The last result is an empty `finish` row ("Success. No rows returned").
+- **Fail:** the run stops with an error such as `ERROR: 2 tests failed of 26` or `planned 26 tests but ran 25`.
+  To see which test failed, change the last `select * from finish(true);` to `select * from finish();`, run again
+  and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
+  output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
+- **Error before any test:** a migration is missing. Check `select * from private.schema_migrations`.
+
+## How the tests act as a user
+
+The SQL Editor connects as the database owner, which bypasses RLS. Each block switches to a Data API role:
+
+```sql
+reset role;
+select set_config('request.jwt.claims', '{"sub":"<user uuid>","role":"authenticated"}', true);
+set local role authenticated;   -- or: '{"role":"anon"}' and set local role anon
+```
+
+`auth.uid()` then returns that user, and RLS, column grants and the guard triggers apply as they do for the app.
+The fixture users have fixed ids: owner `…a000-000000000001`, assistant `…02`, member `…03`, second member `…04`.
+Their roles come from `public.profiles.role` only (D33). The files contain no MFA or `aal` checks.
+
+To check a test can fail, change one policy in a scratch transaction (or flip a rule in `private.can`), run the
+file, and see it go red. Then run the migration again.

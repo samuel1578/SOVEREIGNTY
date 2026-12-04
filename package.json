@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "check-terms": "node scripts/check-terms.mjs"
+    "check-terms": "node scripts/check-terms.mjs",
+    "db:types": "node scripts/db-types.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
