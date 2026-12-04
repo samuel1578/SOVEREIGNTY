@@ -22,7 +22,20 @@ describe('deploy guard', ()=>{
   it('passes a clean production build, and local or preview with review on', ()=>{
     expect(deployGuardError({DEPLOY_TARGET:'production'})).toBeNull()
     expect(deployGuardError({DEPLOY_TARGET:'production',NEXT_PUBLIC_USE_MOCKS:'false'})).toBeNull()
-    for(const t of ['local','preview'])expect(deployGuardError({DEPLOY_TARGET:t,NEXT_PUBLIC_REVIEW:'1',NEXT_PUBLIC_USE_MOCKS:'true'})).toBeNull()
+    expect(deployGuardError({DEPLOY_TARGET:'local',NEXT_PUBLIC_REVIEW:'1',NEXT_PUBLIC_USE_MOCKS:'true'})).toBeNull()
+    expect(deployGuardError({DEPLOY_TARGET:'preview',NEXT_PUBLIC_REVIEW:'1',NEXT_PUBLIC_USE_MOCKS:'true',PREVIEW_AUTH_USER:'client',PREVIEW_AUTH_PASSWORD:'secret'})).toBeNull()
+  })
+  it('fails closed on preview when either Basic Auth credential is missing or empty', ()=>{
+    const cases=[
+      {DEPLOY_TARGET:'preview'},
+      {DEPLOY_TARGET:'preview',PREVIEW_AUTH_USER:'client'},
+      {DEPLOY_TARGET:'preview',PREVIEW_AUTH_PASSWORD:'secret'},
+      {DEPLOY_TARGET:'preview',PREVIEW_AUTH_USER:'',PREVIEW_AUTH_PASSWORD:'secret'},
+      {DEPLOY_TARGET:'preview',PREVIEW_AUTH_USER:'client',PREVIEW_AUTH_PASSWORD:'  '},
+    ]
+    for(const env of cases)expect(deployGuardError(env)).toMatch(/DEPLOY_TARGET=preview.*PREVIEW_AUTH_(USER|PASSWORD)/)
+    expect(deployGuardError({DEPLOY_TARGET:'preview',PREVIEW_AUTH_USER:'client'})).toMatch(/PREVIEW_AUTH_PASSWORD/)
+    expect(deployGuardError({DEPLOY_TARGET:'preview',PREVIEW_AUTH_PASSWORD:'secret'})).toMatch(/PREVIEW_AUTH_USER/)
   })
   it('next.config.mjs runs the guard and fixes the flags at build time', ()=>{
     const src=readFileSync('next.config.mjs','utf8')

@@ -1,4 +1,4 @@
-import {Intro,Article,Action,Copy,Wellbeing} from './editorial'
+import {Intro,Article,Action,Copy,Plain,Wellbeing} from './editorial'
 import {legalNames,pages,headingId} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
 import type {SlotKey} from '@/lib/home-media'
@@ -10,7 +10,7 @@ import {REVIEW} from '@/lib/config'
 function PhotoHero({eyebrow,title,body,img}:{eyebrow:string;title:string;body?:string;img:SlotKey}){
   return <section className="photo-hero">
     <div className="photo-hero-bg"><SlotImage slot={img} fill priority sizes="100vw"/></div>
-    <div className="wrap photo-hero-in"><small className="eyebrow">{eyebrow}</small><h1><Copy s={title}/></h1>{body&&<p><Copy s={body}/></p>}</div>
+    <div className="wrap photo-hero-in"><small className="eyebrow">{eyebrow}</small><h1><Plain s={title}/></h1>{body&&<p><Copy s={body}/></p>}</div>
   </section>
 }
 
@@ -20,7 +20,7 @@ export function Reading({slug,value,heading}:{slug:string;value?:string;heading?
   if(slug==='about')return <section className="about-split">
     <div className="about-portrait"><SlotImage slot="page.about" fill priority sizes="(max-width:1023px) 100vw, 46vw"/></div>
     <div className="about-text">
-      <small className="eyebrow">About</small><h1><Copy s={heading||'About'}/></h1><p className="lead"><Copy s={copy('about.hero.sub')}/></p>
+      <small className="eyebrow">About</small><h1><Plain s={heading||'About'}/></h1><p className="lead"><Copy s={copy('about.hero.sub')}/></p>
       <Article value={body}/>
       <div className="actions"><Action href="/coaching">Book a 1:1 session</Action><Action quiet href="/listen">Start listening — free</Action></div>
     </div>

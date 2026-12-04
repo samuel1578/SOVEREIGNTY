@@ -2,6 +2,8 @@
 
 **Date:** 30 November 2026. **Reviewed:** working tree on `main` @ `219c220`, including the uncommitted Phase 3 and Phase 4 changes.
 
+**Update, 30 November 2026.** F-01 to F-09, F-12, F-13 and F-18 are fixed; see the Status column in section 2. Verdicts (a) and (b) below describe the code before the fixes. An independent re-read (PLAN.md Sprint 4.5) is still owed before Phase 5.
+
 **Independence.** The reviewer wrote the Sprint 4.1–4.3 code (media service, upload contract, mock image route, Images screens) in the same session. That part is a self-review, and three findings below (F-05, F-06, F-11) are the reviewer's own mistakes. Have someone else re-read `lib/services/media.ts` before Phase 5.
 
 **How findings were confirmed.**
@@ -26,31 +28,35 @@ No Critical findings. The closest is F-04, which needs a deploy mistake.
 
 ## 2. Findings table
 
-| ID | Severity | Area | File:lines | Scope | Issue |
-|---|---|---|---|---|---|
-| F-01 | High | Authorisation | `lib/services/admin.ts:17,19,21` | Production-carrying | Mass assignment in saves lets an assistant publish, unpublish and unlock paid content |
-| F-02 | High | Authorisation | `lib/services/admin.ts:27,29,31` | Production-carrying | An assistant can take down a live transcript, and can approve text onto live audio |
-| F-03 | High | Authorisation, images | `lib/services/admin.ts:15` | Production-carrying | `saveAudio` accepts `coverUrl`, so an assistant can change live images despite the owner-only flag |
-| F-04 | High | Build guard | `lib/env-guard.mjs:13`, `lib/config.ts:1-3` | Production-carrying | The guard is opt-in and fails open: review mode ships if `DEPLOY_TARGET` is missing or misspelt |
-| F-05 | Medium | Media upload | `lib/services/media.ts:120-135` | Both | A second PUT can replace a file after it was validated |
-| F-06 | Medium | Media upload | `lib/image-info.ts:52-63`, `lib/image-upload.ts:21` | Both | Header-only check: polyglots pass, and there is no pixel limit |
-| F-07 | Medium | Redirect | `lib/redirect.ts:3-6`, `app/auth/callback/route.ts:6-9`, `app/auth/confirm/route.ts:5-8` | Both | Open redirect through dot segments |
-| F-08 | Medium | Service seam | `lib/services/store.ts:80`, `lib/services/media.ts:14-17`, `app/actions/*.ts` | Production-carrying | `result()` does not await (denials become `ok: true`) and returns raw exception text |
-| F-09 | Medium | Input handling | `components/editorial.tsx:7`, `components/sign-in.tsx:45`, `components/admin/people.tsx:15,21` | Both | `Copy` turns user text into links: link injection on sign-in and in the admin |
-| F-10 | Medium | Uploads, reorder | `lib/services/admin.ts:13,53` | Production-carrying | `confirmUpload` trusts a key from the client; `reorder` accepts any store collection |
-| F-11 | Medium | Mock image route | `lib/services/media.ts:51-60,120-135` | Demo-only | The 150 MB cap is checked after buffering, and unfinished uploads block everyone else's |
-| F-12 | Medium | Demo denial of service | `lib/services/onboarding.ts:42-50` | Both | Sign-up token `constructor` corrupts the store and breaks the site until restart |
-| F-13 | Medium | Demo privacy | `lib/services/store.ts:72-76`, `lib/services/admin.ts:8` | Demo-only | Anyone can become owner and read everything other people typed |
-| F-14 | Medium | Resource limits | `lib/services/onboarding.ts:19-38`, `app/api/progress/route.ts:6-11`, `lib/services/member.ts:25` | Both | Unauthenticated, unbounded memory growth |
-| F-15 | Medium | Staff lifecycle | `lib/services/store.ts:72-76`, `lib/services/admin.ts:43`, `lib/services/member.ts:31` | Production-carrying | Removed staff keep access, and the only owner can delete themself |
-| F-16 | Medium | Input validation | `lib/services/coaching.ts:7`, `lib/services/admin.ts:15-31`, `lib/services/media.ts:78-84` | Production-carrying | No runtime validation of Server Action arguments |
-| F-17 | Medium | Checkout | `lib/services/checkout.ts:5` | Production-carrying | Checkout ignores the tier's status and whether the member already owns it |
-| F-18 | Medium | Drafts | `lib/services/courses.ts:6,10,12,14` | Production-carrying | Draft and archived lessons, modules and tiers are public |
-| F-19 | Low | Media contract | `lib/services/media.ts:63-90` | Production-carrying | Tickets are not bound to a user or slot, and finalise ignores expiry |
-| F-20 | Low | Account enumeration | `lib/services/onboarding.ts:24` | Both | Sign-up reveals whether an email has an account |
-| F-21 | Low | Headers | `next.config.mjs:10-24,38,48` | Both | CSP is report-only with no report target; image hosts allow any path |
-| F-22 | Low | Identity model | `lib/services/store.ts:72-78`, `lib/services/media.ts:19` | Production-carrying | User id and role are the same value; the MFA gate conflicts with D3 |
-| F-23 | Info | Mock route | `app/api/mock-images/[id]/route.ts:19-25`, `lib/services/media.ts:137-140` | Demo-only | GET has no mocks-off check; it is unreachable only because the store is empty |
+*Status added 30 November 2026. Sprint numbers refer to `PLAN.md`. Severity, line numbers and details are as reviewed, before the fixes.*
+
+*The tests were proved by break checks: each fix was undone on purpose, the named test failed on its own assertion, and the file was restored to the same checksum. 15 breaks covered F-01 to F-06 and F-08, one covered F-07, and 5 covered F-18 and the transcript draft/approved split. That is at least one break per fixed finding, not one per line of each fix. F-23, the `reorder` part of F-10 and the F-16 schemas of the non-save actions were not break-checked.*
+
+| ID | Severity | Area | File:lines | Scope | Issue | Status |
+|---|---|---|---|---|---|---|
+| F-01 | High | Authorisation | `lib/services/admin.ts:17,19,21` | Production-carrying | Mass assignment in saves lets an assistant publish, unpublish and unlock paid content | **Fixed.** `tests/admin-fields.test.ts` |
+| F-02 | High | Authorisation | `lib/services/admin.ts:27,29,31` | Production-carrying | An assistant can take down a live transcript, and can approve text onto live audio | **Fixed.** `tests/admin-fields.test.ts`, `tests/public-reads.test.ts`. Approval on unpublished items: PLAN.md DQ2 |
+| F-03 | High | Authorisation, images | `lib/services/admin.ts:15` | Production-carrying | `saveAudio` accepts `coverUrl`, so an assistant can change live images despite the owner-only flag | **Fixed.** `tests/admin-fields.test.ts` |
+| F-04 | High | Build guard | `lib/env-guard.mjs:13`, `lib/config.ts:1-3` | Production-carrying | The guard is opt-in and fails open: review mode ships if `DEPLOY_TARGET` is missing or misspelt | **Fixed.** `tests/env-guard.test.ts` |
+| F-05 | Medium | Media upload | `lib/services/media.ts:120-135` | Both | A second PUT can replace a file after it was validated | **Fixed** (mock). `tests/upload-contract.test.ts` |
+| F-06 | Medium | Media upload | `lib/image-info.ts:52-63`, `lib/image-upload.ts:21` | Both | Header-only check: polyglots pass, and there is no pixel limit | **Fixed** (mock). `tests/upload-contract.test.ts`. sharp re-encode: 5.6 |
+| F-07 | Medium | Redirect | `lib/redirect.ts:3-6`, `app/auth/callback/route.ts:6-9`, `app/auth/confirm/route.ts:5-8` | Both | Open redirect through dot segments | **Fixed.** `tests/redirect.test.ts` |
+| F-08 | Medium | Service seam | `lib/services/store.ts:80`, `lib/services/media.ts:14-17`, `app/actions/*.ts` | Production-carrying | `result()` does not await (denials become `ok: true`) and returns raw exception text | **Fixed.** `tests/result.test.ts`. Personal data in logs: 5.1 |
+| F-09 | Medium | Input handling | `components/editorial.tsx:7`, `components/sign-in.tsx:45`, `components/admin/people.tsx:15,21` | Both | `Copy` turns user text into links: link injection on sign-in and in the admin | **Fixed.** `tests/user-text.test.tsx`. User and admin-entered text uses `Plain`; `Copy` is trusted content only. Markdown links reject `//` and `/\`; images only from `/img/` |
+| F-10 | Medium | Uploads, reorder | `lib/services/admin.ts:13,53` | Production-carrying | `confirmUpload` trusts a key from the client; `reorder` accepts any store collection | Partly closed: `reorder` is restricted (`lib/schemas/admin.ts`; no direct test). Open: upload keys, 5.8 |
+| F-11 | Medium | Mock image route | `lib/services/media.ts:51-60,120-135` | Demo-only | The 150 MB cap is checked after buffering, and unfinished uploads block everyone else's | Open, demo-only: deleted in 5.6 |
+| F-12 | Medium | Demo denial of service | `lib/services/onboarding.ts:42-50` | Both | Sign-up token `constructor` corrupts the store and breaks the site until restart | **Fixed.** `tests/onboarding.test.ts`. Pending sign-ups use a `Map` and a 32-hex token check; every client-keyed store has no prototype |
+| F-13 | Medium | Demo privacy | `lib/services/store.ts:72-76`, `lib/services/admin.ts:8` | Demo-only | Anyone can become owner and read everything other people typed | **Fixed.** `tests/preview-auth.test.ts`, `tests/env-guard.test.ts`. HTTP Basic Auth on every preview request; missing credentials fail the build and return 503; demo notice on sign-up and contact forms |
+| F-14 | Medium | Resource limits | `lib/services/onboarding.ts:19-38`, `app/api/progress/route.ts:6-11`, `lib/services/member.ts:25` | Both | Unauthenticated, unbounded memory growth | Open: 5.1 and 5.2 |
+| F-15 | Medium | Staff lifecycle | `lib/services/store.ts:72-76`, `lib/services/admin.ts:43`, `lib/services/member.ts:31` | Production-carrying | Removed staff keep access, and the only owner can delete themself | Open: 5.3 and 5.5 |
+| F-16 | Medium | Input validation | `lib/services/coaching.ts:7`, `lib/services/admin.ts:15-31`, `lib/services/media.ts:78-84` | Production-carrying | No runtime validation of Server Action arguments | Partly closed: admin actions (`tests/admin-fields.test.ts`). Open: the rest, 5.1 |
+| F-17 | Medium | Checkout | `lib/services/checkout.ts:5` | Production-carrying | Checkout ignores the tier's status and whether the member already owns it | Open: 5.11 |
+| F-18 | Medium | Drafts | `lib/services/courses.ts:6,10,12,14` | Production-carrying | Draft and archived lessons, modules and tiers are public | **Fixed.** `tests/public-reads.test.ts`. RLS: 5.2 |
+| F-19 | Low | Media contract | `lib/services/media.ts:63-90` | Production-carrying | Tickets are not bound to a user or slot, and finalise ignores expiry | Open: 5.6 |
+| F-20 | Low | Account enumeration | `lib/services/onboarding.ts:24` | Both | Sign-up reveals whether an email has an account | Open: 5.3 |
+| F-21 | Low | Headers | `next.config.mjs:10-24,38,48` | Both | CSP is report-only with no report target; image hosts allow any path | Open: launch hardening (roadmap S7), hosts in 5.7 |
+| F-22 | Low | Identity model | `lib/services/store.ts:72-78`, `lib/services/media.ts:19` | Production-carrying | User id and role are the same value; the MFA gate conflicts with D3 | Open: 5.2 and 5.4 |
+| F-23 | Info | Mock route | `app/api/mock-images/[id]/route.ts:19-25`, `lib/services/media.ts:137-140` | Demo-only | GET has no mocks-off check; it is unreachable only because the store is empty | Fixed in code (`mocksOn()` in `lib/services/media.ts`). No direct test of GET with mocks off |
 
 ## 3. Finding details
 

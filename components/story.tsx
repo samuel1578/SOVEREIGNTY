@@ -9,7 +9,7 @@ import {listAudio,listCategories} from '@/app/actions/audio'
 import {listTiers} from '@/app/actions/courses'
 import {read} from '@/lib/client'
 import {price} from '@/lib/editorial'
-import {Copy} from './editorial'
+import {Plain} from './editorial'
 import {ArtCard} from './catalog'
 import {SkeletonCard} from './states'
 
@@ -58,7 +58,7 @@ export function ScrollStory({chapters,children}:{chapters:{id:string;label:strin
 export function Words({s}:{s:string}){
   const parts=s.split(/(\[[^\]]+\]\(\/[^)]*\)|\[[^\]]+\]|\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean)
   let k=0
-  return <p className="story-words">{parts.map(v=>/^(\[|\*)/.test(v)?<span className="w" key={k++}><Copy s={v}/>{' '}</span>:v.split(/[ \t\n\r\f\v]+/).filter(Boolean).map(w=><span className="w" key={k++}>{w} </span>))}</p>
+  return <p className="story-words">{parts.map(v=>/^(\[|\*)/.test(v)?<span className="w" key={k++}><Plain s={v}/>{' '}</span>:v.split(/[ \t\n\r\f\v]+/).filter(Boolean).map(w=><span className="w" key={k++}>{w} </span>))}</p>
 }
 
 /** Sideways audio row with large artwork. Uses each audio's cover when set, else placeholder art. */
@@ -81,5 +81,5 @@ export function AudioRail(){
 export function TierChips(){
   const {data}=useSWR(['tiers-chips'],()=>read(listTiers()))
   if(!data)return null
-  return <div className="chips">{data.map(t=><Link key={t.id} href={`/courses/${t.key}`}><Copy s={`${t.label} · ${price(t.pricePence)}`}/></Link>)}</div>
+  return <div className="chips">{data.map(t=><Link key={t.id} href={`/courses/${t.key}`}><Plain s={`${t.label} · ${price(t.pricePence)}`}/></Link>)}</div>
 }

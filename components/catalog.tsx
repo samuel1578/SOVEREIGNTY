@@ -17,7 +17,7 @@ import {price} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
 import {purchaseIntent} from '@/lib/intent'
 import {formatDuration,formatHours,clock} from '@/lib/format'
-import {Intro,Section,Copy,Action,Refund,Wellbeing,Article} from './editorial'
+import {Intro,Section,Copy,Plain,Action,Refund,Wellbeing,Article} from './editorial'
 import {usePlayer,keys,blockSpace,type Track} from './player'
 import {useRole} from './shell'
 import {Failure,Missing,SkeletonCard,SkeletonPage} from './states'
@@ -44,8 +44,8 @@ export function ArtCard({a,cat,wide=false}:{a:AudioItem;cat?:Cat;wide?:boolean})
       <span className="dur">{formatDuration(a.durationSeconds)}</span>
       <button className="play" aria-label={`${on?'Pause':'Play'} ${a.title}`} onClick={()=>p.play(audioTrack(a,cat,images))}>{on?<Pause size={18}/>:<Play size={18}/>}</button>
     </div>
-    <small>{cat?<Copy s={cat.title}/>:'Free audio'}</small>
-    <Link href={audioHref(a,cat)}><b><Copy s={a.title}/></b></Link>
+    <small>{cat?<Plain s={cat.title}/>:'Free audio'}</small>
+    <Link href={audioHref(a,cat)}><b><Plain s={a.title}/></b></Link>
   </article>
 }
 
@@ -74,7 +74,7 @@ function ContinueRow(){
     <Link href={`/courses/${data.tierKey}/learn/${data.lessonSlug}`} className="art" aria-label={`Resume ${data.lessonTitle}`}>
       <SlotImage slot="listen.continue" fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
     </Link>
-    <small><Copy s={data.tierName}/></small><b><Copy s={data.lessonTitle}/></b>
+    <small><Plain s={data.tierName}/></small><b><Plain s={data.lessonTitle}/></b>
   </article></Rail>
 }
 
@@ -101,17 +101,17 @@ function AudioPage({a,cat,next}:{a:AudioItem;cat:AudioCategory;next?:AudioItem})
     <section className="photo-hero">
       <div className="photo-hero-bg"><Image src={img.src} alt={img.alt} style={focalStyle(img.focal)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
-        <nav className="crumb" aria-label="Breadcrumb"><Link href="/listen">Free audio</Link> / <Link href={'/listen/'+cat.slug}><Copy s={cat.title}/></Link></nav>
-        <h1><Copy s={a.title}/></h1><p><Copy s={a.description}/></p>
+        <nav className="crumb" aria-label="Breadcrumb"><Link href="/listen">Free audio</Link> / <Link href={'/listen/'+cat.slug}><Plain s={cat.title}/></Link></nav>
+        <h1><Plain s={a.title}/></h1><p><Plain s={a.description}/></p>
         <HeroPlayer t={t}/>
       </div>
     </section>
     <div className="wrap section audio-body">
-      <aside className="audio-facts"><div><b>Length</b>{formatDuration(a.durationSeconds)}</div><div><b>Category</b><Link href={'/listen/'+cat.slug}><Copy s={cat.title}/></Link></div><p className="fine">{DOWNLOAD_NOTE}</p></aside>
+      <aside className="audio-facts"><div><b>Length</b>{formatDuration(a.durationSeconds)}</div><div><b>Category</b><Link href={'/listen/'+cat.slug}><Plain s={cat.title}/></Link></div><p className="fine">{DOWNLOAD_NOTE}</p></aside>
       <div><Transcript md={a.transcriptMd}/>
         {next&&nextImg&&<div className="up-next">
           <span className="up-next-art"><Image src={nextImg.src} alt="" style={focalStyle(nextImg.focal)} fill sizes="88px"/></span>
-          <div><small>Up next · {formatDuration(next.durationSeconds)}</small><Link href={audioHref(next,cat)}><b><Copy s={next.title}/></b></Link></div>
+          <div><small>Up next · {formatDuration(next.durationSeconds)}</small><Link href={audioHref(next,cat)}><b><Plain s={next.title}/></b></Link></div>
           <button className="outline compact" onClick={()=>p.play(audioTrack(next,cat,images))}>Play next</button>
         </div>}
         <Action quiet href="/listen">All free audio</Action>
@@ -133,7 +133,7 @@ export function AudioLibrary({parts=[]}:{parts?:string[]}){
     if(!a)return <Missing/>
     return <AudioPage a={a} cat={cat!} next={items[i+1]}/>
   }
-  const chips=<div className="wrap filters scroller lib-chips">{[{slug:'',title:'All'},...cats].map(c=><button key={c.slug} aria-pressed={filter===c.slug} onClick={()=>router.push(c.slug?`/listen?category=${c.slug}`:'/listen',{scroll:false})}><Copy s={c.title}/></button>)}</div>
+  const chips=<div className="wrap filters scroller lib-chips">{[{slug:'',title:'All'},...cats].map(c=><button key={c.slug} aria-pressed={filter===c.slug} onClick={()=>router.push(c.slug?`/listen?category=${c.slug}`:'/listen',{scroll:false})}><Plain s={c.title}/></button>)}</div>
   // One category (from a chip or /listen/<category>): its own heading and a wrapping grid of artwork cards.
   if(cat)return <>
     <Intro title={cat.title} body={cat.description}><Action quiet href="/listen">All free audio</Action></Intro>
@@ -146,13 +146,13 @@ export function AudioLibrary({parts=[]}:{parts?:string[]}){
     {f?<section className="photo-hero listen-hero">
       <div className="photo-hero-bg"><Image src={fi.src} alt={fi.alt} style={focalStyle(fi.focal)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
-        <small className="eyebrow">Featured · free</small><h1><Copy s={f.title}/></h1><p><Copy s={f.description}/></p>
+        <small className="eyebrow">Featured · free</small><h1><Plain s={f.title}/></h1><p><Plain s={f.description}/></p>
         <div className="actions"><button className="pill" onClick={()=>p.play(audioTrack(f,fc,images))}>{p.track?.id===f.id&&p.playing?<Pause size={16}/>:<Play size={16}/>} {p.track?.id===f.id&&p.playing?'Pause':'Play'} · {formatDuration(f.durationSeconds)}</button>{fc&&<Link className="hero-link" href={audioHref(f,fc)}>Details and transcript</Link>}</div>
       </div>
     </section>:<Intro title="Free audio" body={copy('listen.intro')}/>}
     <div className="lib-chips-pad">{chips}</div>
     <ContinueRow/>
-    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Copy s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{copy('listen.empty')}</p>}
+    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Plain s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{copy('listen.empty')}</p>}
     <p className="wrap fine lib-note">{DOWNLOAD_NOTE}</p>
     <PhotoUpsell/></>
 }
@@ -167,7 +167,7 @@ export function TierCard({tier,owned,extra}:{tier:TierSummary|OwnedTier;owned?:b
     <div className="door-img"><SlotImage slot={tierSlot(tier.key)} fill sizes="(max-width:767px) 100vw, 33vw"/></div>
     <div className="door-body">
       <div className="row"><small className="eyebrow">{tier.label}</small><Headphones size={22} strokeWidth={1.3} aria-hidden/></div>
-      <h3><Copy s={tier.name}/></h3><p><Copy s={tier.tagline}/></p>{extra}
+      <h3><Plain s={tier.name}/></h3><p><Plain s={tier.tagline}/></p>{extra}
       <div className="tier-end">
         {o?<div className="row owned"><Ring percent={o.percent}/><div><p>{o.percent}% complete</p><p>{o.completedCount} of {plural(o.publishedCount,'lesson')}</p></div></div>
           :<><p>{plural(tier.lessonCount,'lesson')}{tier.totalSeconds>0&&<> · {formatHours(tier.totalSeconds)} hrs</>}</p><b className="door-price"><Copy s={price(tier.pricePence)}/></b><ReviewPrice show={tier.samplePrice}/></>}
@@ -236,8 +236,8 @@ export function TierLanding({id}:{id:string}){
     <section className="photo-hero tier-photo" data-tint={t.theme} ref={hero}>
       <div className="photo-hero-bg"><SlotImage slot={tierSlot(t.key)} fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in">
-        <small className="eyebrow">{t.label}</small><h1><Copy s={t.name}/></h1><p><Copy s={t.tagline}/></p>
-        {t.descriptionMd&&<p className="tier-desc"><Copy s={t.descriptionMd}/></p>}
+        <small className="eyebrow">{t.label}</small><h1><Plain s={t.name}/></h1><p><Plain s={t.tagline}/></p>
+        {t.descriptionMd&&<p className="tier-desc"><Plain s={t.descriptionMd}/></p>}
         {owned?<div className="tier-progress"><span>{doneCount} of {plural(published.length,'lesson')}</span><span className="tier-bar" role="progressbar" aria-label="Tier progress" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={published.length}><i style={{width:`${published.length?doneCount/published.length*100:0}%`}}/></span><button className="pill" onClick={buy}>Continue<ArrowRight size={16}/></button></div>
           :<div className="tier-buy">
             <span className="tier-price"><Copy s={price(t.pricePence)}/></span><small>One-time payment · Lifetime access <ReviewPrice show={t.samplePrice}/></small>
@@ -251,11 +251,11 @@ export function TierLanding({id}:{id:string}){
     <section className="wrap section journey">
       <div><small className="eyebrow">What&apos;s inside</small><h2>Your journey through {t.label}</h2><p className="lead">Work through it in order, or dip in wherever you need. Your place is saved on every device.</p></div>
       {mods.length?<ol className="mods">{mods.map((m,i)=>{const ls=lessons.filter(l=>l.moduleId===m.id),modDone=owned&&ls.length>0&&ls.every(l=>at(l)?.completedAt)
-        return <li key={m.id} className={'mod'+(modDone?' done':'')}><details open={i===0}><summary><span className="mod-dot" aria-hidden>{modDone?<Check size={14}/>:i+1}</span><span className="mod-head"><span className="mod-title"><Copy s={m.title}/></span><small>{plural(ls.length,'lesson')} · {formatDuration(ls.reduce((n,l)=>n+l.durationSeconds,0))}</small></span></summary>
+        return <li key={m.id} className={'mod'+(modDone?' done':'')}><details open={i===0}><summary><span className="mod-dot" aria-hidden>{modDone?<Check size={14}/>:i+1}</span><span className="mod-head"><span className="mod-title"><Plain s={m.title}/></span><small>{plural(ls.length,'lesson')} · {formatDuration(ls.reduce((n,l)=>n+l.durationSeconds,0))}</small></span></summary>
           {ls.map(l=>{const pv=l.isPreview&&l.status==='published',on=p.track?.id===l.id&&p.playing
             return <div className="lesson-row lrow" key={l.id}>
               {owned&&<LessonDot p={at(l)}/>}
-              <Link href={`/courses/${id}/learn/${l.slug}`}><Copy s={l.title}/> <small>· {formatDuration(l.durationSeconds)}</small></Link>
+              <Link href={`/courses/${id}/learn/${l.slug}`}><Plain s={l.title}/> <small>· {formatDuration(l.durationSeconds)}</small></Link>
               {!owned&&<small className="badge">{l.isPreview?'Free preview':'Members only'}</small>}
               {!owned&&(pv?<button className="outline compact" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,t,images))}>{on?<Pause size={14}/>:<Play size={14}/>}Preview</button>:!l.isPreview&&<LockKeyhole size={16} role="img" aria-label="Locked lesson"/>)}
             </div>})}</details></li>})}</ol>:<div className="panel">Coming soon</div>}
@@ -264,7 +264,7 @@ export function TierLanding({id}:{id:string}){
       <div className="gets">{([[InfinityIcon,'Lifetime access',`Every lesson in ${t.label}, for good.`],[FileText,'Transcripts','Read along, or read later.'],[History,'Progress saved','Pick up where you left off, on any device.']] as const).map(([I,h,b])=><div key={h}><I size={24} strokeWidth={1.4} aria-hidden/><h3>{h}</h3><p>{b}</p></div>)}</div>
       <Refund/><Wellbeing/></section></div>
     <Section title="Explore other tiers"><TierGrid exclude={id}/></Section>
-    {!owned&&<div className={'buy-bar'+(bar?' show':'')} aria-hidden={!bar}><span className="buy-bar-name">{t.label} · <Copy s={t.name}/></span><b><Copy s={price(t.pricePence)}/></b><button className="pill" tabIndex={bar?0:-1} disabled={!canBuy} onClick={buy}>{buyLabel}</button></div>}
+    {!owned&&<div className={'buy-bar'+(bar?' show':'')} aria-hidden={!bar}><span className="buy-bar-name">{t.label} · <Plain s={t.name}/></span><b><Copy s={price(t.pricePence)}/></b><button className="pill" tabIndex={bar?0:-1} disabled={!canBuy} onClick={buy}>{buyLabel}</button></div>}
   </>
 }
 
@@ -283,7 +283,7 @@ export function useNextLesson(tierKey:string){
 export function NextLine({tierKey}:{tierKey:TierKey}){
   const n=useNextLesson(tierKey)
   if(!n)return null
-  return <p className="next-line">{n.done?'Tier complete. Revisit any lesson.':n.lesson?<>{n.number===1?'Start with':'Next up'}<b><Copy s={n.lesson.title}/></b></>:'Lessons coming soon.'}</p>
+  return <p className="next-line">{n.done?'Tier complete. Revisit any lesson.':n.lesson?<>{n.number===1?'Start with':'Next up'}<b><Plain s={n.lesson.title}/></b></>:'Lessons coming soon.'}</p>
 }
 /** Artwork card for the member's next lesson in a tier (Next up row). */
 export function NextLessonCard({tier}:{tier:{key:TierKey;name:string;label:string}}){
@@ -294,6 +294,6 @@ export function NextLessonCard({tier}:{tier:{key:TierKey;name:string;label:strin
     <div className="art"><SlotImage slot={tierSlot(tier.key)} alt="" fill sizes="(max-width:767px) 65vw, 24vw"/><span className="dur">{formatDuration(l.durationSeconds)}</span>
       <button className="play" aria-label={`${on?'Pause':'Play'} ${l.title}`} onClick={()=>p.play(lessonTrack(l,tier,images))}>{on?<Pause size={18}/>:<Play size={18}/>}</button></div>
     <small>{tier.label} · Lesson {n.number}</small>
-    <Link href={href}><b><Copy s={l.title}/></b></Link>
+    <Link href={href}><b><Plain s={l.title}/></b></Link>
   </article>
 }

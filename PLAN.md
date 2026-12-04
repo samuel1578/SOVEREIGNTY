@@ -1,6 +1,6 @@
 # PLAN — Client feedback (26–28 Nov 2026) for Reset to Sovereignty
 
-**Written:** 29 Nov 2026 · **Revised:** 29 Nov 2026 · **Type:** investigation only (no code changed) · **Repo state:** `main` @ `ffe5c09`, clean.
+**Written:** 29 Nov 2026 · **Revised:** 29 Nov 2026 · **Progress updated:** 30 Nov 2026 · **Repo state when investigated:** `main` @ `ffe5c09`, clean. The Summary, the sprint findings and their line numbers describe that commit. What has changed since is in **1a. Progress** and in the Status column of section 2.
 
 **Revision (29 Nov 2026)**
 - Removed every effort estimate, day count, phase total and timeline statement. Sprint splits are now based on scope.
@@ -35,28 +35,75 @@
 - **Admin course flow dead-ends.** A lesson created without a file gets `transcriptStatus:'none'`, so it never appears in Transcripts and can never be approved, so it can never be published (`components/admin/courses.tsx:25`, `lib/services/admin.ts:23`). Uploaded files are discarded, and playback always serves `/media/sample-audio.mp3` (`lib/services/audio.ts:13`).
 - **The backend is the critical path.** It waits on client accounts (Stripe, Cal.com, Brevo, Supabase, R2) and on her answers. That is why Sprint 0.3 sends the blocking questions first.
 
+### 1a. Progress (30 Nov 2026)
+
+"Done" means the code and tests show it. Manual acceptance checks (a real phone, the client's review) are marked where they are still owed.
+
+| Item | State | Evidence |
+|---|---|---|
+| Sprint 0.1 version the docs | Done | `.gitignore` (the `!docs/…` lines); `docs/content.md`, `DECISIONS.md`, `PRODUCTION_ROADMAP.md`, `admin-flow.md` are tracked |
+| Sprint 0.2 build guard | Done, then strengthened by F-04 | `lib/env-guard.mjs`, `lib/runtime-target.ts`, `next.config.mjs`, `tests/env-guard.test.ts` |
+| Sprint 0.3 send the client her questions | **Not verifiable from the repo** | No answers are logged in section 6 |
+| Sprint 1.1 named copy keys | Done except task 5 (her originals) | `lib/copy.ts`, `lib/copy-source.ts`, `lib/copy.verbatim.json`, `tests/verbatim.test.ts` (7 keys pending as `todo`) |
+| Sprint 1.2 "purchase" and coaching card | Done except the two legal lines and the /coaching hero question | `lib/copy.ts` (`coaching.card.*`), `scripts/check-terms.mjs` (allows only keys 350 and 370), `lib/intent.ts`, `tests/intent.test.ts` |
+| Sprint 1.3 onboarding questions | Done except label confirmation | `components/sign-up.tsx`, `lib/services/onboarding.ts`, `lib/types.ts`, `tests/onboarding.test.ts` |
+| Sprint 2.1 V1 imagery | **Partial** | `.shift` block and `public/icons` gone; slots separated (`lib/home-media.ts`). Her photos and the scenery swap are still to do |
+| Sprint 2.1 V3 menu emblem | Done | `components/menu/sovereignty-symbol.tsx` (static), `components/menu/menu.css` (`--sym-size`, `--sym-opacity`) |
+| Sprint 2.1 V4 hero still | Done | `components/film.tsx` (`FILM_MODE`) |
+| Sprints 3.1, 3.2 mobile pass | Code done; check on her phone owed | `app/globals.css` (bottom stack, `.contents-mobile`), `components/story.tsx`, `components/reading.tsx`, `components/player.tsx`, `components/admin/workspace.tsx` (`AdminNavSheet`) |
+| Sprint 4.1 image contracts and mock service | Done | `lib/media-types.ts`, `lib/home-media.ts`, `lib/services/media.ts`, `lib/image-upload.ts`, `app/actions/media.ts`, `tests/media.test.ts` |
+| Sprint 4.2 image screens | Code done; manual check owed | `components/admin/images.tsx`, `app/admin/images/` |
+| Sprint 4.3 admin flow document | Done | `docs/admin-flow.md` |
+| Security F-01, F-02, F-03 | Done | `lib/services/admin.ts`, `lib/services/fields.ts`, `lib/schemas/admin.ts`, `tests/admin-fields.test.ts` |
+| Security F-04 | Done | as Sprint 0.2 |
+| Security F-05, F-06 | Done for the mock; sharp and "never serve originals" are in Sprint 5.6 | `lib/services/media.ts`, `lib/image-info.ts`, `tests/upload-contract.test.ts` |
+| Security F-07 | Done | `lib/redirect.ts`, `tests/redirect.test.ts` |
+| Security F-08 | Done | `lib/services/store.ts` (`result`), `lib/services/errors.ts`, `tests/result.test.ts` |
+| Sprint 4.4 pre-demo security fixes (F-09, F-12, F-13) | Done | `components/editorial.tsx` (`Plain`), `lib/services/onboarding.ts`, `proxy.ts`, `lib/env-guard.mjs`; tests `tests/user-text.test.tsx`, `tests/onboarding.test.ts`, `tests/preview-auth.test.ts`, `tests/env-guard.test.ts`; D27–D29 |
+| Follow-up: floating-promises lint | Done | `eslint.config.mjs` (`lib/**`, `app/**`) |
+| Follow-up: F-18 drafts not public | Done | `lib/services/visibility.ts`, `tests/public-reads.test.ts` |
+| Follow-up: transcript draft and approved text kept apart | Done | `lib/types.ts`, `lib/services/admin.ts`, `lib/services/visibility.ts`, `tests/public-reads.test.ts` |
+| Follow-up: module publish control | Done | `components/admin/courses.tsx` |
+| Follow-up: cover input hidden until 5.8 | Done | `components/admin/audio.tsx` |
+
+**Still pending, with what blocks it**
+
+| Item | Blocker |
+|---|---|
+| C1 task 5 (paste her originals) | Her originals (open question 1) |
+| C2 legal lines 350 and 370 | Her approval (open question 3) |
+| C3 /coaching hero wording | Her answer (open question 16) |
+| C4 and C5 label wording | Her confirmation (open questions 5 and 4) |
+| V1 her photos and the scenery swap | Her photo mapping (open question 8) |
+| V2 palette (Sprint 2.3) | D1 |
+| R2 text size (Sprint 3.3) | V2 first. The mini player and purchase bar heights are fixed (`--mini-size`, `--buy-size` in `app/globals.css`) and must scale with the text |
+| Sprint 2.2 "Preview only" labels | Conditional: only if she sees another mock demo |
+| Phase 5 | Sprint 4.5 (independent re-read), then her accounts |
+
+**Demo note.** Every module of every published tier has at least one published sample lesson (DQ1, D28): Module 1 shows one and Module 2 shows one. The remaining "Coming soon" sample lessons are drafts and stay hidden from the public (F-18).
+
 ---
 
 ## 2. Audit table
 
 | ID | Item | Status | Evidence (file paths) | Notes |
 |---|---|---|---|---|
-| C1 | Her copy verbatim | **Partial** | `lib/copy.json` (460 keys, identical to `docs/content.md` lines; checked by script), `lib/editorial.ts:3-14`, `components/home.tsx:19-63`, `components/reading.tsx:16-47`, `lib/services/store.ts:51` | Source exists, but there are confirmed cuts and rewordings (§3, Sprint 1.1). Whether content.md matches her originals is **Unknown**: no originals are in the repo. content.md is a G10 rewrite, so some cuts may be G10's. |
-| C2 | "buy" → "purchase" | **Missing** | `components/catalog.tsx:230,264`, `components/member.tsx:117,200`, `components/sign-in.tsx:49`, `components/sign-up.tsx:68`, `app/guide/page.tsx:18-27`, `lib/copy.json` keys 129, 249, 260, 261, 264, 280, 282, 326, 350, 370, 396, 406 | No Stripe product or Checkout text and no email template uses "buy" (`lib/services/emails.ts:4`). The full list is in Sprint 1.2. |
-| C3 | Coaching card exact copy | **Missing** | Home coaching chapter `components/home.tsx:46-50` (uses `text(135)`, `text(136)`, "Book a session"); coaching hero `components/coaching.tsx:27` | Neither has her wording. **Assumption:** "card" means the Home coaching chapter. Confirm whether the /coaching hero changes too. |
-| C4 | "What brought you here" → free text | **Missing** | UI `components/sign-up.tsx:80` (checkbox fieldset); options `lib/onboarding.ts:4`; validation `lib/services/onboarding.ts:28`; type `lib/types.ts:31` (`reasons: string[]`); admin view `components/admin/people.tsx:13`; test `tests/onboarding.test.ts` | No DB column or enum exists yet (no schema). Current legend: "What brings you to Reset to Sovereignty?" |
-| C5 | Keep "What would you prefer we call you" | **Partial** | `components/sign-up.tsx:77` (label reads "What should we call you?"), `lib/services/onboarding.ts:27` (60-char clip), used by `components/member.tsx:29` greeting, shown in `components/admin/people.tsx:13` | The field exists and nothing overrides it. Gaps: the **label wording differs** from her phrase; members cannot edit it later (Account only edits `name`, `components/member.tsx:184-185`); the admin greeting uses `name`, not the preferred name (`lib/services/admin.ts:8` `me`). |
-| V1 | Natural imagery; replace diver and coaching images; remove stress/calm | **Mocked** | `lib/home-media.ts:9-55`, `components/home.tsx:55-60`, `app/globals.css:381-410`, `public/icons/{stress,calm}.png` | Full inventory in Sprint 2.1. Which photo is "the diver" is **Unknown** (alt text says "Sunlight shining down through clear ocean water", Pexels 73759). Confirm by viewing. |
-| V2 | Brown on light brown palette | **Missing** (gated D1) | Tokens `app/globals.css:26-41`; tier themes `:109-113`; tier types `lib/types.ts:10`; theme colours `app/layout.tsx:29`; contrast script `scripts/contrast.mjs` | Tier 2 = `white` (`globals.css:110`, `lib/mocks/catalog.ts:8`, label at `components/admin/courses.tsx:56`). Contrast calculation in Sprint 2.3. |
-| V3 | Logo-derived motif: locate and tone down | **Missing** (not toned down) | `components/menu/sovereignty-symbol.tsx:16-26` + `components/menu/menu.css:39,78-133` (`/brand/hamburger-icon.png`, animated auras/ripples/breath); `rts-mark-*` in `components/shell.tsx:99`, `components/sign-in.tsx:21`, `components/states.tsx:21`, `app/error.tsx:4`; logo watermark `components/sign-in.tsx:17` | **Assumption:** the motif she asked about is the menu emblem (two profiles, centre circle). Possible echoes are the "orb" visuals `components/player.tsx:108` (`np-orb`) and `components/member.tsx:40` (`continue-orb`). |
-| V4 | Hero film → still/poster for now | **Partial** | `components/film.tsx:8-88`; posters `public/media/hero-first-frame.jpg`, `hero-poster.jpg` (1280×720); reduced-motion logic `film.tsx:26-38,59,73-77` | Poster and reduced-motion handling exist. There is no "still only" mode, and the video always autoplays (`film.tsx:64`). Portrait posters were never delivered (`film.tsx:14-16`). |
+| C1 | Her copy verbatim | **Partly done** | `lib/copy.json` (460 keys, identical to `docs/content.md` lines; checked by script), `lib/editorial.ts:3-14`, `components/home.tsx:19-63`, `components/reading.tsx:16-47`, `lib/services/store.ts:51` | Source exists, but there are confirmed cuts and rewordings (§3, Sprint 1.1). Whether content.md matches her originals is **Unknown**: no originals are in the repo. content.md is a G10 rewrite, so some cuts may be G10's. **30 Nov:** named keys, verbatim test and teaser slot done (`lib/copy.ts`, `tests/verbatim.test.ts`). Left: her originals (task 5). |
+| C2 | "buy" → "purchase" | **Partly done** | `components/catalog.tsx:230,264`, `components/member.tsx:117,200`, `components/sign-in.tsx:49`, `components/sign-up.tsx:68`, `app/guide/page.tsx:18-27`, `lib/copy.json` keys 129, 249, 260, 261, 264, 280, 282, 326, 350, 370, 396, 406 | No Stripe product or Checkout text and no email template uses "buy" (`lib/services/emails.ts:4`). The full list is in Sprint 1.2. **30 Nov:** replaced everywhere and enforced by `scripts/check-terms.mjs`. Left: legal lines 350 and 370, waiting for her approval. |
+| C3 | Coaching card exact copy | **Partly done** | Home coaching chapter `components/home.tsx:46-50` (uses `text(135)`, `text(136)`, "Book a session"); coaching hero `components/coaching.tsx:27` | Neither has her wording. **Assumption:** "card" means the Home coaching chapter. Confirm whether the /coaching hero changes too. **30 Nov:** the Home card has her exact words (`lib/copy.ts`, `lib/copy.verbatim.json`). Left: whether the /coaching hero changes too (open question 16). |
+| C4 | "What brought you here" → free text | **Done**, label to confirm | UI `components/sign-up.tsx:80` (checkbox fieldset); options `lib/onboarding.ts:4`; validation `lib/services/onboarding.ts:28`; type `lib/types.ts:31` (`reasons: string[]`); admin view `components/admin/people.tsx:13`; test `tests/onboarding.test.ts` | No DB column or enum exists yet (no schema). Current legend: "What brings you to Reset to Sovereignty?" **30 Nov:** free text, clipped server-side (`components/sign-up.tsx`, `lib/services/onboarding.ts`, `tests/onboarding.test.ts`). Left: her confirmation of the label. |
+| C5 | Keep "What would you prefer we call you" | **Partial** | `components/sign-up.tsx:77` (label reads "What should we call you?"), `lib/services/onboarding.ts:27` (60-char clip), used by `components/member.tsx:29` greeting, shown in `components/admin/people.tsx:13` | The field exists and nothing overrides it. Gaps: the **label wording differs** from her phrase; members cannot edit it later (Account only edits `name`, `components/member.tsx:184-185`); the admin greeting uses `name`, not the preferred name (`lib/services/admin.ts:8` `me`). **30 Nov:** the label is a copy key (`lib/copy.ts`) and still reads "What should we call you?". Left: her confirmation of the wording. The other gaps are unchanged. |
+| V1 | Natural imagery; replace diver and coaching images; remove stress/calm | **Partly done** | `lib/home-media.ts:9-55`, `components/home.tsx:55-60`, `app/globals.css:381-410`, `public/icons/{stress,calm}.png` | Full inventory in Sprint 2.1. Which photo is "the diver" is **Unknown** (alt text says "Sunlight shining down through clear ocean water", Pexels 73759). Confirm by viewing. **30 Nov:** stress/calm removed and slots separated. Left: her photo mapping, her photos and the scenery swap. The Home philosophy chapter still shows a person meditating (`lib/home-media.ts`). |
+| V2 | Brown on light brown palette | **Missing** (gated D1) | Tokens `app/globals.css:26-41`; tier themes `:109-113`; tier types `lib/types.ts:10`; theme colours `app/layout.tsx:29`; contrast script `scripts/contrast.mjs` | Tier 2 = `white` (`globals.css:110`, `lib/mocks/catalog.ts:8`, label at `components/admin/courses.tsx:56`). Contrast calculation in Sprint 2.3. **30 Nov:** unchanged, waiting for D1. |
+| V3 | Logo-derived motif: locate and tone down | **Done** | `components/menu/sovereignty-symbol.tsx:16-26` + `components/menu/menu.css:39,78-133` (`/brand/hamburger-icon.png`, animated auras/ripples/breath); `rts-mark-*` in `components/shell.tsx:99`, `components/sign-in.tsx:21`, `components/states.tsx:21`, `app/error.tsx:4`; logo watermark `components/sign-in.tsx:17` | **Assumption:** the motif she asked about is the menu emblem (two profiles, centre circle). Possible echoes are the "orb" visuals `components/player.tsx:108` (`np-orb`) and `components/member.tsx:40` (`continue-orb`). **30 Nov:** static, smaller and faded (`components/menu/sovereignty-symbol.tsx`, `components/menu/menu.css`). |
+| V4 | Hero film → still/poster for now | **Done** | `components/film.tsx:8-88`; posters `public/media/hero-first-frame.jpg`, `hero-poster.jpg` (1280×720); reduced-motion logic `film.tsx:26-38,59,73-77` | Poster and reduced-motion handling exist. There is no "still only" mode, and the video always autoplays (`film.tsx:64`). Portrait posters were never delivered (`film.tsx:14-16`). **30 Nov:** `FILM_MODE` is `still` (`components/film.tsx`). Whether the poster becomes an image slot is D2. |
 | V5 | "Preview only" badges | **Partial** | Existing labels: `components/catalog.tsx:26` (Review price), `components/sign-up.tsx:59` (review note), `app/guide/page.tsx:38-45` | Most mocked actions carry no visible label. Full list in Sprint 2.2 (conditional). |
-| R1 | Mobile pass | **Partial** | `app/globals.css` breakpoints (11× `max-width:767px`, 6× `1023px`, others), `components/menu/menu.css` | A responsive base exists, with tables shown as cards below 768px (`globals.css:252-258`). Several code-level risks are listed in Sprint 3.1/3.2. A real-device check is still needed. |
-| R2 | Site-wide text size | **Partial** | Pre-paint `app/layout.tsx:14`; hook `components/hooks.ts:41-60`; member UI `components/member.tsx:195-196`; admin `components/admin/text-size.tsx`; CSS `app/globals.css:171,208-220,594-595` | localStorage only. No visitor control and no `rem`. Public pages mostly do not scale. The member label promises "reading pages and transcripts" and only paragraphs scale. |
-| A1 | Admin image management UI | **Missing** | Reusable shell `components/admin/workspace.tsx:22-62`; primitives `components/admin/shared.tsx:17-25`; upload pattern `components/admin/audio.tsx:21-40`; client resize `components/profile.tsx:16-24` | Only a non-functional cover file input exists (`components/admin/audio.tsx:49`). |
-| A2 | Lesson/course admin flow | **Mocked** (and partly broken) | `components/admin/courses.tsx:14-52`, `components/admin/audio.tsx:21-106`, `lib/services/admin.ts:11-31` | Step-by-step trace in Sprint 4.3. Behaviours the real build must not repeat are in Sprints 5.8 and 5.9a. |
+| R1 | Mobile pass | **Code done**, device check owed | `app/globals.css` breakpoints (11× `max-width:767px`, 6× `1023px`, others), `components/menu/menu.css` | A responsive base exists, with tables shown as cards below 768px (`globals.css:252-258`). Several code-level risks are listed in Sprint 3.1/3.2. A real-device check is still needed. **30 Nov:** Sprints 3.1 and 3.2 are in the code. Left: the check on her phone. |
+| R2 | Site-wide text size | **Partial** | Pre-paint `app/layout.tsx:14`; hook `components/hooks.ts:41-60`; member UI `components/member.tsx:195-196`; admin `components/admin/text-size.tsx`; CSS `app/globals.css:171,208-220,594-595` | localStorage only. No visitor control and no `rem`. Public pages mostly do not scale. The member label promises "reading pages and transcripts" and only paragraphs scale. **30 Nov:** unchanged, waits for V2. The fixed mini player and purchase bar heights must scale with the text. |
+| A1 | Admin image management UI | **Done on mocks**, manual check owed | Reusable shell `components/admin/workspace.tsx:22-62`; primitives `components/admin/shared.tsx:17-25`; upload pattern `components/admin/audio.tsx:21-40`; client resize `components/profile.tsx:16-24` | Only a non-functional cover file input exists (`components/admin/audio.tsx:49`). **30 Nov:** `components/admin/images.tsx`, `lib/services/media.ts`, `tests/media.test.ts`. The cover file input is hidden until 5.8. Real storage is B2. |
+| A2 | Lesson/course admin flow | **Documented**, still mocked | `components/admin/courses.tsx:14-52`, `components/admin/audio.tsx:21-106`, `lib/services/admin.ts:11-31` | Step-by-step trace in Sprint 4.3. Behaviours the real build must not repeat are in Sprints 5.8 and 5.9a. **30 Nov:** `docs/admin-flow.md` written. Module status is now respected and has an owner control; transcripts keep draft and approved text apart. Uploads, transcription and playback are still mocked. |
 | B1 | Real auth, email, 2FA | **Mocked** | `lib/services/auth.ts:6-20`, `lib/services/onboarding.ts:19-49`, `app/auth/callback/route.ts`, `app/auth/confirm/route.ts`, `proxy.ts`, `.env.example:14-19` | No Supabase client. SMTP is "configured in the Supabase dashboard" (`.env.example:48`), which is not set up. No email templates in the repo except the preview strings in `lib/services/emails.ts`. |
-| B2 | Image pipeline | **Missing** | `lib/home-media.ts:4-5` TODO; `next.config.mjs:6-8,41` (CSP and remotePatterns for Unsplash/Pexels) | `sharp@0.35.5` is in `node_modules/.pnpm` only as a transitive dependency (Windows binary locally). It is not a direct dependency. |
+| B2 | Image pipeline | **Missing**, contract ready | `lib/home-media.ts:4-5` TODO; `next.config.mjs:6-8,41` (CSP and remotePatterns for Unsplash/Pexels) | `sharp@0.35.5` is in `node_modules/.pnpm` only as a transitive dependency (Windows binary locally). It is not a direct dependency. **30 Nov:** contract and mock in `lib/media-types.ts` and `lib/services/media.ts`. |
 | B3 | Audio + course pipeline | **Mocked** | `lib/upload.ts` (300 MB cap, MP3/M4A), `lib/services/admin.ts:11-31`, `lib/services/audio.ts:13`, `lib/services/member.ts:22-25`, `app/api/progress/route.ts`, `components/player.tsx:32-41,68` | The data types exist (`lib/types.ts:12-41`). No storage, provider or DB. |
 | B4 | Payments + booking | **Mocked** | `lib/services/checkout.ts:5` (timer grants access after 3s), `components/member.tsx:208-223` (success polling), `components/coaching.tsx:11-16` (no embed), `next.config.mjs:4-17` (CSP allows Stripe/Cal) | No Stripe SDK, no webhook route, no Cal.com embed package. |
 | B5 | Tutorial for lessons/course parts | **Missing** | — | Depends on B3 (Sprints 5.8, 5.9a, 5.10) and on `docs/admin-flow.md` (Sprint 4.3). |
@@ -78,8 +125,8 @@ These are tasks for the developer to carry out before anything else.
   - Acceptance: a fresh clone contains `docs/content.md`, `docs/DECISIONS.md` and `docs/PRODUCTION_ROADMAP.md`.
 - **0.2 Production build guard** (moved here from Sprint 5.1).
   - Task: a production build fails with a clear message when `NEXT_PUBLIC_REVIEW=1` or mocks are on (`NEXT_PUBLIC_USE_MOCKS=true`), and any build fails unless `DEPLOY_TARGET` is `local`, `preview` or `production`.
-  - Files: `lib/config.ts`, `next.config.mjs`. The guard must tell a real production target apart from the deliberate review preview build. **Assumption:** this uses an explicit variable such as `APP_ENV=production`, so the hosted demo still builds.
-  - Acceptance: with `APP_ENV=production` and `NEXT_PUBLIC_REVIEW=1`, `pnpm build` fails and names the variable. The review build still succeeds.
+  - Files: `lib/config.ts`, `next.config.mjs`. The guard must tell a real production target apart from the deliberate review preview build. Built with `DEPLOY_TARGET` (see **Environments** after the Phase 4 sprints).
+  - Acceptance: with `DEPLOY_TARGET=production` and `NEXT_PUBLIC_REVIEW=1`, `pnpm build` fails and names the variable. A missing or misspelt `DEPLOY_TARGET` fails too. The `local` and `preview` builds still succeed.
 - **0.3 Send the client her blocking questions.**
   - Send now: open questions **1, 8, 9, 10 and 12** (§6). Her accounts and answers gate Phase 5, so they should be in hand before the backend starts.
   - Send when relevant: all the other questions.
@@ -249,7 +296,7 @@ These are tasks for the developer to carry out before anything else.
   | Google sign-in (always errors) | `lib/services/auth.ts:12` | `components/sign-in.tsx:52` | 5.3 |
   | MFA / QR code (any 6 digits; QR is a static icon) | `lib/services/auth.ts:20` | `components/admin/shared.tsx:36-40` | 5.4 (removed) |
   | Audio upload (fake progress, file discarded) | `components/admin/audio.tsx:31-35` | Upload dialog | 5.8 |
-  | Cover image upload (input ignored) | `components/admin/audio.tsx:49` | Audio editor | 5.6/5.7 |
+  | Cover image upload (input hidden) | `components/admin/audio.tsx` | Audio editor | 5.8, on the 5.6 media service |
   | Lesson audio file (validated, never stored) | `components/admin/courses.tsx:21` | Lesson dialog | 5.8 |
   | Transcription (no text produced; regenerate is a timer) | `lib/services/admin.ts:13,31` | Transcripts | 5.9a (manual), 5.9b (auto) |
   | Publish / unpublish (memory only, lost on restart) | `lib/services/admin.ts:23` | Audio editor, lesson dialog | 5.5 |
@@ -270,6 +317,7 @@ These are tasks for the developer to carry out before anything else.
 - **Acceptance (if done, manual):** in review mode, every row's UI shows the badge. With `NEXT_PUBLIC_REVIEW` unset, no badge appears.
 - **Acceptance (if skipped):** she has a written list of the features that are still mocked.
 - **Risks:** badge clutter on small screens. Use one compact pill style.
+- **Demo note:** every module has a published sample lesson (DQ1, D28). The other "Coming soon" lessons are drafts and stay hidden (F-18).
 
 #### Sprint 2.3 — Palette (V2), gated on D1
 - **Goal:** earthy brown on light brown as the dominant scheme, AA everywhere.
@@ -364,6 +412,7 @@ These are tasks for the developer to carry out before anything else.
 
 #### Sprint 3.3 — Site-wide text size (R2)
 - **Goal:** visitors and members can choose Standard, Large or Larger, and the whole site scales without a flash.
+- **Added 30 Nov:** the bottom stack from Sprints 3.1 and 3.2 uses fixed heights (`--mini-size`, `--buy-size`, and a 20px error line in `app/globals.css`). They must scale with the text size, or the bars clip and overlap. Acceptance: at Larger, the mini player and the purchase bar show all their text and do not overlap, on a tier page at 360px.
 - **Items:** R2.
 - **Current implementation:**
   - Stored in `localStorage['rts-text']`, read in try/catch with an in-memory fallback (`components/hooks.ts:47-59`).
@@ -427,8 +476,10 @@ export interface ImageSlotDef {
 export interface ImageSlotValue { key: string; assetId: string | null; alt: string; focal: FocalPoint; updatedAt: string; updatedBy: string }
 export type SectionKey = 'home' | 'philosophy' | 'listen' | 'courses' | 'tiers' | 'coaching' | 'about' | 'contact' | 'members' | 'auth' | 'admin'
 export interface UploadTicket { assetId: string; uploadUrl: string; headers: Record<string, string>; expiresAt: string; maxBytes: number }
-export type ImageErrorCode = 'type' | 'size' | 'too-small' | 'stopped' | 'processing-failed' | 'in-use' | 'forbidden'
+export type ImageErrorCode = 'type' | 'size' | 'too-small' | 'too-large' | 'stopped' | 'processing-failed' | 'in-use' | 'forbidden'
 ```
+
+The current contract, with the read models and the security notes, is `lib/media-types.ts`.
 
 - **Service (`lib/services/media.ts`, mock first):**
   - Functions:
@@ -480,6 +531,7 @@ export type ImageErrorCode = 'type' | 'size' | 'too-small' | 'stopped' | 'proces
 - **Goal:** document the current admin flow screen by screen, including what is mocked at each step. This is the input for the B5 tutorial. **No mock fixes:** Phase 5 replaces these steps. The dead-ends become "must not repeat" checks in Sprints 5.8 and 5.9a.
 - **Items:** A2.
 - **Current flow, screen by screen, and what is mocked:**
+  *As investigated. `docs/admin-flow.md` is kept up to date and wins where they differ. In step 1, modules now have an owner publish control and the public outline respects their status. In step 4, the box starts with the draft or approved text if there is one.*
   1. **Admin → Courses** (`components/admin/courses.tsx:29`): tier tabs and "Add module". The module saves to memory with `status:'draft'`, but modules have no publish control and the public outline ignores module status (`lib/services/courses.ts:10`). *Mocked, inconsistent.*
   2. **Add lesson** (`courses.tsx:33,35-49`): title, summary, audio file, free-preview checkbox. The file is validated (`:21`) and `requestUpload` returns an empty URL (`lib/services/admin.ts:11`). **The file is never uploaded or kept.** The duration is read locally (`components/admin/audio.tsx:19`). *Mocked.*
   3. **Transcript status after save:** with a file → `processing`, **forever** (nothing moves it on). Without a file → `none`, so the lesson is **hidden from Transcripts** (`components/admin/audio.tsx:102`). *Broken.*
@@ -490,7 +542,40 @@ export type ImageErrorCode = 'type' | 'size' | 'too-small' | 'stopped' | 'proces
 - **Task:** write `docs/admin-flow.md` with this screen list. For each screen, record what the user does, what happens today, and what is mocked or broken. Commit it, since Sprint 0.1 stops ignoring `docs/`.
 - **Acceptance (manual):** `docs/admin-flow.md` exists in the repository. It covers all 7 steps above, and every step names its mocked or broken behaviour and the file it comes from.
 
+#### Sprint 4.4 — Security fixes before the next client demo (F-09, F-12, F-13)
+- **Goal:** the public demo cannot be broken by one request, does not turn typed text into links, and is not open to strangers. Findings are in `SECURITY-REVIEW.md`.
+- **Tasks and acceptance:**
+  1. **F-09 link injection.** Show user-typed values as plain text (`components/sign-in.tsx`, `components/admin/people.tsx`, `components/admin/dashboard.tsx`). In `Copy` and the Markdown link (`components/editorial.tsx`), accept only paths that start with a single `/`. Decide whether Markdown may show remote images.
+     - Acceptance: `/sign-in?sent=1&email=[x](//evil.com)` shows no link. A member named `[x](//evil.com)` shows no link in Members. Tests cover both, and `/\evil.com`.
+     - Placed here and not in 5.5, because it needs no backend and one case is reachable without an account.
+  2. **F-12 sign-up token.** Look tokens up with `Object.hasOwn` or a `Map`, and require the token format (`lib/services/onboarding.ts`).
+     - Acceptance: `confirmSignUp` with `constructor`, `__proto__` or `toString` is refused and changes nothing. A test covers each.
+  3. **F-13 demo privacy.** Password-protect preview deploys in `proxy.ts`, for every path, only when `DEPLOY_TARGET=preview`. The password is a server-only variable, and a preview with no password set refuses requests. Add a "demo, please don't enter real details" line to the sign-up and contact forms in review mode.
+     - Acceptance: on a preview, a request without the password gets 401, including pages, Server Actions and `/api/*`. `local` and `production` are unaffected. Tests cover all three values.
+- **Also for the demo (F-11, demo-only):** the mock image route still buffers uploads before its memory cap. No fix is planned: the route is deleted in 5.6, and task 3 closes it to strangers.
+
+#### Sprint 4.5 — Independent security re-read (gate before Phase 5)
+- **Goal:** someone who did not write the code confirms it. `SECURITY-REVIEW.md` was partly a self-review.
+- **Task:** in a fresh session, with no access to the session that wrote them, re-read `lib/services/admin.ts`, `lib/services/media.ts`, `lib/schemas/admin.ts`, `lib/services/fields.ts`, `lib/services/visibility.ts`, `lib/redirect.ts` and `lib/env-guard.mjs`. Try to break each rule and record the findings.
+- **Acceptance:** the findings are written down with attack paths. **Phase 5 does not start until every High finding is fixed and has a regression test.**
+
+#### Environments
+`DEPLOY_TARGET` is required for every build and every start, with no default (`lib/env-guard.mjs`, `.env.example`).
+
+| `DEPLOY_TARGET` | Where | Mocks | Review mode | Demo password |
+|---|---|---|---|---|
+| `local` | laptop, and CI (`.github/workflows/ci.yml`, without review mode) | `NEXT_PUBLIC_USE_MOCKS=true` | `NEXT_PUBLIC_REVIEW=1` | not used |
+| `preview` | Hostinger demo | `NEXT_PUBLIC_USE_MOCKS=true` | `NEXT_PUBLIC_REVIEW=1` | **required:** `PREVIEW_AUTH_USER` + `PREVIEW_AUTH_PASSWORD` (HTTP Basic Auth on every request, D29) |
+| `production` | the real site | not set | not set; the build is refused if either is on | not used |
+
+- **Every request to a preview site needs HTTP Basic Auth** (`proxy.ts`). Static Next assets are not excluded: the browser sends the credentials for the realm after the first prompt. With either preview variable missing or empty, the build fails (`lib/env-guard.mjs`) and a running preview answers 503 to every request. `local` and `production` are unaffected.
+- **Hostinger must have these set for both build and runtime.** The two `NEXT_PUBLIC_*` values are fixed into the build (`next.config.mjs`), and the preview credentials are read at run time by `proxy.ts`. `DEPLOY_TARGET` is checked again when the app starts and runs (`lib/runtime-target.ts`).
+- A build made as `preview` and run as `production` has no review identities and no mock data, but it still serves its prerendered sample pages. Always rebuild for production.
+- With mocks off and no backend yet, every service refuses. A `production` site only works once Phase 5 exists.
+
 ### Phase 5 — Backend (B1 → B2 → B3 → B4 → B5)
+
+**Gate:** do not start until Sprint 4.5 has passed.
 
 Order by dependency: foundations and DB first (everything needs them), then auth, then R2 and images (smaller, shares R2 setup), then audio, then payments. B5 comes last.
 
@@ -498,12 +583,20 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 - **Goal:** env contract, zod at every action boundary, logging, rate-limit helper and health route. The production build guard is now **Sprint 0.2**; this sprint only adds its variables to `lib/env.ts`.
 - **Files:** `lib/env.ts`, `lib/schemas/*`, `app/actions/*` (zod), `app/api/health/route.ts`, `lib/rate-limit.ts`.
 - **Acceptance:** `/api/health` returns 200. Invalid action input is rejected by zod with a field error. The Sprint 0.2 guard still fails a production build with review mode on.
+- **Security tasks (from `SECURITY-REVIEW.md`):**
+  - **F-16, remaining validation.** Admin actions already have strict schemas (`lib/schemas/admin.ts`). Add them for the rest: `auth`, `onboarding`, `member`, `contact` (send), `checkout`, and the public reads in `audio` and `courses`. Acceptance: for each action, a wrong type, an unknown field and an oversized value are refused with no internal text. A test covers each.
+  - **F-14, limits.** Cap the body of `/api/progress` before parsing it, and check the session first. Check the lesson id in `saveProgress` itself. Rate-limit sign-up, contact and progress. Acceptance: a body over the cap gets 413 or 400 without being read in full, and an unknown lesson id stores nothing. Tests cover both.
+  - **Logging.** `result()` logs the whole error (`lib/services/store.ts`). Once the real database is connected, logged errors must not contain personal data: no emails, names, tokens, message text, query parameters or signed URLs. Acceptance: a test that throws an error carrying an email and a token finds neither in the log, and the reference id is still there.
 
 #### Sprint 5.2 — Database and RLS core (roadmap S1.P1–S1.P4)
 - **Goal:**
   - A Supabase project with migrations for: profiles (with `brought_you`, `preferred_name`, `text_size`), roles (owner/assistant/member), tiers, course_modules, lessons, audio, transcripts, entitlements, progress, messages, activity and pages.
   - RLS helpers `is_staff()` and `is_owner()`.
   - pgTAP tests and generated types.
+- **Security tasks:**
+  - **F-22, identity model.** Separate user id, role and assurance level. Today `identity()` is both id and role (`lib/services/store.ts`, `lib/services/media.ts`). Acceptance: no role check compares a user id, and two members never share a data key. Tests use real-shaped ids.
+  - **F-14, storage.** Pending sign-ups, messages and progress move out of process memory. Acceptance: none of them is kept in a process-wide object, and progress rows require an existing lesson that is a preview or owned.
+  - **F-18 in the database.** RLS applies the rules in `lib/services/visibility.ts`. Acceptance: pgTAP shows draft and archived tiers, modules and lessons are not readable by anon, with the owner-of-archived-tier exception (`docs/DECISIONS.md` D26).
 - **Dependencies:** 👤 a Supabase project (who owns it: client or developer, open question 9, sent in Sprint 0.3).
 - **Split rule:** split into "schema and migrations" and "RLS policies and pgTAP tests".
 
@@ -530,6 +623,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Sign up with a real Gmail and Outlook address and receive the confirmation within a minute (not in spam).
   - Clicking it lands in My library.
   - Request 6 links in a minute and the 6th is refused politely.
+- **Security tasks:**
+  - **F-20, account enumeration.** `startSignUp` says when an email already has an account (`lib/services/onboarding.ts`). Acceptance: known and unknown emails get the same response and status. A test compares them.
+  - **F-15, sessions.** A removed staff member loses access on their next request, because the role is read from the database and not only from the token. Acceptance: remove an assistant who is signed in; their next admin action is refused. The staff-list side is in 5.5.
 
 #### Sprint 5.4 — B1b: staff sign-in. D3 proposed: option 3, awaiting client confirmation
 - **Goal:** owner and assistant sign in securely on one device. No QR code, no second phone.
@@ -561,10 +657,13 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - An alert email arrives for a new device.
   - The staff session expires within the configured lifetime.
   - An assistant cannot reach owner-only actions.
+- **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
 
 #### Sprint 5.5 — CMS persistence (roadmap S3.P1–S3.P4)
 - **Goal:** admin saves (pages, settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only).
 - **Acceptance (manual):** an edit survives a redeploy. As assistant, a publish attempt is refused by the database, not only hidden in the UI.
+- **Tier controls (required before the client manages tiers herself).** Owner-only **Publish tier**, **Unpublish tier** and **Archive tier** in Admin → Courses, next to the module controls (`components/admin/courses.tsx`). Nothing can change a tier's status today. Acceptance: the owner can change it; for an assistant the controls are hidden and the action is refused; public visibility follows the status through the existing `lib/services/visibility.ts`. Tests cover each status and role.
+- **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
 - **Split rule:** split into "content (tiers, modules, lessons, pages)" and "people and settings (members, team, activity, messages, settings)".
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
@@ -577,6 +676,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - `image_slots`: select for anon (public read of key, asset, alt, focal); insert/update for `is_owner()`, plus assistant if D5 allows.
     - `media_assets`: select and insert for staff; status updates only by the service role (finalise); no hard delete for staff.
   - **Presigned PUT route:** `POST /api/images/presign` (Route Handler, Node runtime).
+    - **F-19:** store the ticket with user, slot, size, type and expiry. Finalise refuses another user's ticket and an expired one. Decide whether an asset may fill a slot other than the one it was requested for (today it may). Acceptance: a test for another user, another slot and an expired ticket.
     - Server-side role check from verified claims.
     - zod body `{slotKey,name,type,size}`; rejects SVG and over-cap files.
     - Creates a `pending` asset and returns a short-expiry PUT URL to the private bucket `originals/{assetId}` (the ticket row is single-use; **the URL itself can be replayed until it expires**, so nothing may re-read the object after finalise), with `Content-Type` and `Content-Length` bound into the signature.
@@ -617,6 +717,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - Hostinger's Node.js docs say build folders (`hbuilds/`, `public_html/`) are **overwritten on every deployment**, and each deploy lands in a new versioned folder.
     - **Never store uploads on local disk.** This confirms R2 for originals and variants. Temporary files are acceptable only within a single request.
 - **Dependencies:** 👤 R2 account and bucket (open question 9), Sprint 5.2, Sprint 5.3, A1 contracts (Sprint 4.1), D5.
+- **Security acceptance:**
+  - **Re-encode with sharp, strip EXIF and GPS, never serve originals.** A polyglot upload is served with nothing appended, and a photo with GPS is served without it. No route or public bucket address returns an original.
+  - **F-11 and F-23:** `app/api/mock-images/` and the mock storage in `lib/services/media.ts` are deleted. Until then GET and the public read are closed when mocks are off (F-23 is fixed in code; add a direct test if the route outlives this sprint).
 
 #### Sprint 5.7 — B2b: serving route, loader, slot wiring
 - **Tasks:**
@@ -644,7 +747,10 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   | The file is validated, then discarded (`components/admin/courses.tsx:21`, `lib/services/admin.ts:11`) | The file is stored in R2, and its key, size and duration are saved on the lesson/audio row | Upload a lesson file, reload the admin, and the file plays back (via Sprint 5.10) as the uploaded audio, not the sample |
   | The admin player always plays `/media/sample-audio.mp3` (`lib/services/audio.ts:13`) | The player plays the item's own stored file | A second lesson with different audio plays its own sound |
   | Fake progress, with no real failure path (`components/admin/audio.tsx:31-35`) | Real upload progress, and a stopped upload shows `UPLOAD_ERRORS.stopped` with a Retry button | Turn off the network mid-upload, see the error, retry, and the upload succeeds |
-  | A module saves as `draft` with no publish control, and the public outline ignores module status (`lib/services/courses.ts:10`) | Modules either have no status, or their status is respected publicly. Choose one and enforce it in the schema | The chosen rule is visible in the schema, and a draft module (if kept) does not appear publicly |
+  | A module saves as `draft` with no publish control, and the public outline ignores module status (`lib/services/courses.ts:10`) | **Chosen and done in the mock:** modules have a status, the owner controls it, and the public respects it (`lib/services/visibility.ts`, `tests/public-reads.test.ts`). Enforce it in the schema | The rule is visible in the schema, and a draft module does not appear publicly |
+
+- **F-10, upload keys.** `confirmUpload` and `saveLesson` accept any UUID as the upload key. Match it to a stored ticket (user, size, type, expiry, unused). Acceptance: a key that was never issued, was issued to someone else, has expired or was already used is refused, with a test for each. (`reorder` no longer accepts other collections; that part is done in `lib/schemas/admin.ts`.)
+- **Covers.** Bring back the cover file input (hidden in `components/admin/audio.tsx`) on top of the media service. Acceptance: a cover changes only through `lib/services/media.ts`, and the owner-only image flag applies.
 
 #### Sprint 5.9a — B3b: manual transcripts (launch)
 - **Goal:** staff paste or upload transcript text, review it and approve it. Only approved text is public. No speech-to-text provider is needed.
@@ -653,11 +759,15 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - In the Transcripts editor: paste text, or upload a `.txt`/`.md`/`.docx` file. **Assumption:** `.docx` needs a parser. Leave it out if that adds a dependency she doesn't need.
   - Save draft, then approve.
   - Only `approved` text is exposed (`lib/services/audio.ts:6-11` and `lib/services/courses.ts:14` already filter).
+  - **Draft and approved text are separate** in the mock already (`transcriptDraftMd`, `transcriptMd` in `lib/types.ts`). Keep that in the table.
+  - **Discard draft** (owner-only) on a transcript with a pending draft. Today a pending draft can only be approved, and an unpublished item with one cannot be republished.
+    - Acceptance: after discarding, the public text is unchanged, the draft is gone, and an item that has approved text for its current audio can be republished. An assistant is refused.
+    - An item with no approved text goes back to "No transcript yet" and still cannot be published. Discarding must not mark old text as approved for audio that has been replaced since: the transcript must be approved again.
   - Optionally email staff when a draft is saved (`lib/services/emails.ts`).
 - **Approval rule (open question 6):**
   - Approving a transcript on audio that's already live effectively publishes it.
   - Until she answers, the **default is owner-only transcript approval**. It is configurable later (for example a site setting `assistantsMayApproveTranscripts`, default `false`).
-  - This overrides the current D2 behaviour (`docs/DECISIONS.md` D2, `components/admin/audio.tsx:96`) until she confirms. Update D2 when she answers.
+  - **As built (30 Nov):** owner-only on **published** items (`ASSISTANT_CAN_APPROVE_TRANSCRIPTS`, `lib/permissions.ts`). An assistant can still approve the transcript of an unpublished item, which publishes nothing until the owner publishes it. Whether launch needs the stricter rule is DQ2 (section 6a). Update D2 when she answers.
 - **Publish rules:** the owner alone publishes and unpublishes (DB check plus `guard(true)`).
 - **Behaviours the real implementation must not repeat** (from Sprint 4.3):
 
@@ -671,7 +781,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 
 - **Acceptance (manual):**
   - The owner pastes text, saves a draft, approves it, and the text appears on the public page only after approval.
-  - With the default setting, an assistant can save a draft but not approve it.
+  - With the default setting, an assistant can save a draft but not approve it on a live item. (For unpublished items, see DQ2.)
 
 #### Sprint 5.9b — B3b: automatic speech-to-text drafts (post-launch), blocked by D4
 - **Goal:** automatically draft a transcript after upload. Staff still review and approve under the Sprint 5.9a rules.
@@ -733,6 +843,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - the price looked up server-side (never from the client)
   - `client_reference_id` = member id, and the tier id in metadata
   - success and cancel URLs
+- **F-17, refusals.** `startCheckout` must refuse a tier that isn't `published`, a tier with no published lesson, and a tier the member already owns. The price is always read server-side. Today it ignores tier status and ownership (`lib/services/checkout.ts`), and it counts a lesson as published even when its module is hidden: use `lib/services/visibility.ts`.
+  - Acceptance: calling the checkout action directly for a hidden, archived or already-owned tier, or one with no visible lesson, is refused, with a test for each. A price sent by the client changes nothing.
+  - The archived-tier exception (D26) gives access, never a new purchase.
 
 #### Sprint 5.12 — B4b: webhooks, idempotency, disputes (roadmap S5.P3–S5.P4)
 - **Tasks:**
@@ -756,6 +869,8 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 
 **After Phase 5:** roadmap S7 (hardening) and S8 (staging, DNS, launch) still apply.
 
+**Launch hardening, F-21 (roadmap S7).** Enforce the CSP, with a report endpoint, instead of Report-Only (`next.config.mjs`). Limit `remotePatterns` to the paths in use; 5.7 removes the placeholder hosts. Acceptance: the enforced header is sent on every page, a test violation reaches the report endpoint, and `/_next/image` refuses an address outside the allowed paths.
+
 ---
 
 ## 4. Dependency map
@@ -763,6 +878,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 ```
 Sprint 0.1 (version docs) ──► 4.3 docs/admin-flow.md is committable
 Sprint 0.2 (build guard) ──► every production deploy
+Sprint 4.4 (F-09, F-12, F-13) ──► next client demo
+Sprint 4.5 (independent re-read) ══HARD══► Phase 5
+Sprint 5.5 tier controls ──► the client managing tiers herself
 Sprint 0.3 (send Q1, 8, 9, 10, 12) ──► her originals (C1), images (V1), accounts (5.2, 5.6, 5.11, 5.13), D3 (5.4), D5 (A1, B2)
 
 C1 task 1 (named keys) ══HARD══► C1 task 5 (paste her originals)
@@ -802,7 +920,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 ## 5. Security checklist (Phase 5)
 
 **Auth**
-- [ ] Review mode impossible in production: a build guard fails when `DEPLOY_TARGET` is not `local`, `preview` or `production`, or when `NEXT_PUBLIC_REVIEW=1` or `NEXT_PUBLIC_USE_MOCKS=true` with `production`; a runtime check (`lib/runtime-target.ts`) repeats it (`lib/config.ts`, `next.config.mjs`; **Sprint 0.2**).
+- [x] Review mode impossible in production (`tests/env-guard.test.ts`): a build guard fails when `DEPLOY_TARGET` is not `local`, `preview` or `production`, or when `NEXT_PUBLIC_REVIEW=1` or `NEXT_PUBLIC_USE_MOCKS=true` with `production`; a runtime check (`lib/runtime-target.ts`) repeats it (`lib/config.ts`, `next.config.mjs`; **Sprint 0.2**).
 - [ ] `switchIdentity`, `rts-review` and `rts-mfa` cookies, and the 6-digit mock deleted from non-mock paths (`lib/services/auth.ts:6,20`, `proxy.ts:10-16`).
 - [ ] Identity and role only from verified Supabase claims (`getUser()` or JWT verification), never from cookies set by the client.
 - [ ] Auth cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Session refresh in `proxy.ts`.
@@ -813,8 +931,8 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 **Authorisation / RLS**
 - [ ] RLS on every table, default deny. `is_owner()` / `is_staff()` helpers. pgTAP tests for each role × table × action.
 - [ ] `status` changes only by owner (DB trigger or policy plus `setStatus` guard). Saves never touch `status` (D3 in `docs/DECISIONS.md`).
-- [ ] Transcript approval is **owner-only by default**, because approving a transcript on live audio effectively publishes it (open question 6). Assistant approval only if she enables it, enforced in RLS, not only in the UI.
-- [ ] Transcript bodies visible publicly only when `approved` and the parent is published (and entitlement for lessons).
+- [ ] (Done for live items in the mock, `tests/admin-fields.test.ts`; see DQ2. RLS still to do.) Transcript approval is **owner-only by default**, because approving a transcript on live audio effectively publishes it (open question 6). Assistant approval only if she enables it, enforced in RLS, not only in the UI.
+- [ ] (Done in the mock, `tests/public-reads.test.ts`; RLS still to do.) Transcript bodies visible publicly only when `approved` and the parent is published (and entitlement for lessons).
 - [ ] Image slot writes per D5. Asset hard delete only by the service role.
 - [ ] Service-role key used only in server code (`import 'server-only'`), never in client bundles.
 
@@ -849,7 +967,8 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 
 **Error handling**
 - [ ] Users see plain messages (existing copy). Server logs carry a request id with no secrets.
-- [ ] No stack traces in responses. `app/error.tsx` stays generic.
+- [ ] Logged errors contain no personal data once the real database is live (Sprint 5.1).
+- [ ] No stack traces in responses (`tests/result.test.ts` covers services). `app/error.tsx` stays generic.
 - [ ] Failed uploads and transcriptions leave clear, retryable states (no permanent `processing`, unlike `lib/services/admin.ts:13` today; see Sprints 5.8 and 5.9a).
 - [ ] CSP moves from Report-Only to enforced after the backend lands (`next.config.mjs:1-3,30`).
 
@@ -890,6 +1009,15 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 12. **[Send now] Assistants (D5).** How many assistants will you have, and should they be able to change images on the site?
 13. **[When relevant] Tutorial format.** Would you prefer a short guide you can print or keep, or step-by-step help inside the admin?
 14. **[When relevant] Coaching.** Are coaching sessions paid when booking (through Cal.com), and how long is a session?
+15. **[When relevant] Retired tiers.** If you ever retire a course tier, should people who already purchased it keep access? *(Built to match your lifetime-access decision, so they do, unless you say otherwise. `docs/DECISIONS.md` D26.)*
+16. **[When relevant] Coaching page heading.** You gave us the wording for the coaching card on Home. Should the heading on the Coaching page change to match, or stay as it is?
+
+### 6a. Open questions for the developer (not for the client)
+
+- **DQ1. Demo catalogue.** Should one sample lesson in Module 2 be published in `lib/mocks/catalog.ts`, so the demo doesn't show an empty module? Until decided, it stays as it is.
+  - **Answered 30 Nov 2026:** yes, and broader on purpose: every module of every published tier has at least one published sample lesson; the rest stay drafts. Recorded as D28; enforced by `tests/catalog.test.ts`.
+- **DQ2. Transcript approval on unpublished items.** The plan says owner-only approval; the code makes it owner-only on live items. Keep that, or make approval owner-only everywhere for launch? Related to open question 6.
+  - **Answered 30 Nov 2026:** keep the current behaviour. An assistant may approve a transcript on an unpublished item; on published items approval stays owner-only behind `ASSISTANT_CAN_APPROVE_TRANSCRIPTS = false`. Only the owner publishes. Recorded as D27.
 
 ---
 

@@ -74,12 +74,14 @@ describe('F-18 public reads', ()=>{
   },20000)
   it('counts leave hidden lessons out',async()=>{
     store.lessons.push({...lesson(),id:'d',slug:'d',status:'draft',durationSeconds:9999})
-    expect(ok(await as('visitor',()=>courses.getTier('tier-1')))).toMatchObject({lessonCount:1,totalSeconds:lesson().durationSeconds})
+    const shown=store.lessons.filter(l=>l.status==='published'&&l.tierId==='tier-1')
+    expect(ok(await as('visitor',()=>courses.getTier('tier-1')))).toMatchObject({lessonCount:shown.length,totalSeconds:shown.reduce((n,l)=>n+l.durationSeconds,0)})
   })
   it('a lesson whose module does not exist, or belongs to another tier, is hidden',async()=>{
-    lesson().moduleId='none';expect(ok(await as('visitor',()=>courses.listLessons('tier-1')))).toEqual([])
-    lesson().moduleId='m1';store.modules.find(m=>m.id==='m1')!.tierId='tier-2'
+    for(const l of store.lessons.filter(l=>l.status==='published'))l.moduleId='none'
     expect(ok(await as('visitor',()=>courses.listLessons('tier-1')))).toEqual([])
+    lesson().moduleId='m1';store.modules.find(m=>m.id==='m1')!.tierId='tier-2'
+    expect(ok(await as('visitor',()=>courses.listLessons('tier-1'))).map(l=>l.id)).not.toContain(lesson().id)
   })
   it.each(hidden)('audio %s: hidden from the listen pages, sitemap and playback',async status=>{
     Object.assign(liveAudio(),{status,title:'SECRET-AUDIO'})

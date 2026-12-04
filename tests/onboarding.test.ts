@@ -44,10 +44,29 @@ describe('mock sign-up (onboarding)', ()=>{
   it('clips "what brought you" to 1000 characters on the server and allows it empty', async()=>{
     const long=await as('visitor',()=>onboarding.startSignUp({name:'Lee',email:'lee@example.org',terms:true,answers:{...answers,broughtYou:'x'.repeat(1500)}}))
     if(!long.ok)throw Error(long.error)
-    expect(store.pending[long.data.token!].onboarding?.broughtYou).toHaveLength(1000)
+    expect(store.pending.get(long.data.token!)?.onboarding?.broughtYou).toHaveLength(1000)
     const empty=await as('visitor',()=>onboarding.startSignUp({name:'Kim',email:'kim@example.org',terms:true,answers:{marketing:false}}))
     if(!empty.ok)throw Error(empty.error)
-    expect(store.pending[empty.data.token!].onboarding?.broughtYou).toBeUndefined()
+    expect(store.pending.get(empty.data.token!)?.onboarding?.broughtYou).toBeUndefined()
+  })
+  it('refuses prototype-shaped tokens without corrupting the store, then still signs a normal user up', async()=>{
+    const before=store.people.length
+    for(const token of ['constructor','__proto__','prototype','toString','hasOwnProperty']){
+      const r=await as('visitor',()=>onboarding.confirmSignUp(token))
+      expect(r.ok).toBe(false)
+      if(!r.ok)expect(r.error).toBe('That link has expired or was already used. Please sign up again.')
+    }
+    expect(store.people.length).toBe(before)
+    // The same process still signs a normal visitor up and confirms them.
+    const s=await as('visitor',()=>onboarding.startSignUp({name:'After Tokens',email:'after-tokens@example.org',terms:true,answers:{marketing:false}}))
+    if(!s.ok)throw Error(s.error)
+    const c=await as('visitor',()=>onboarding.confirmSignUp(s.data.token!))
+    expect(c.ok).toBe(true)
+    expect(store.people.some(p=>p.email==='after-tokens@example.org')).toBe(true)
+  })
+  it('keeps every client-keyed store free of a prototype', ()=>{
+    for(const keyed of [store.access,store.progress,store.completed,store.pages,store.media.uploads,store.media.slots,store.media.history,store.purchaseHistory])
+      expect(Object.getPrototypeOf(keyed)).toBeNull()
   })
   it('refuses avatar changes when signed out', async()=>{
     expect((await as('visitor',()=>onboarding.updateAvatar(null))).ok).toBe(false)

@@ -5,7 +5,7 @@ import {useAdmin,values,Field,MoneyField,statuses} from './shared'
 import * as api from '@/app/actions/admin'
 import {validateUpload} from '@/lib/upload'
 import {formatDuration} from '@/lib/format'
-import {Copy} from '../editorial'
+import {Plain} from '../editorial'
 import {Dialog} from '../states'
 import {fileDuration} from './audio'
 import {price} from '@/lib/editorial'
@@ -30,10 +30,10 @@ export function CourseAdmin({id='tier-1'}:{id?:string}){
   }
   return <><div className="filters" role="tablist" aria-label="Tiers">{d.tiers.map(t=><Link role="tab" aria-selected={t.id===id} className="outline" key={t.id} href={'/admin/courses/'+t.id}>{t.label}</Link>)}<button onClick={()=>E('module')}>Add module</button></div>
     {!mods.length&&<p>This tier has no lessons yet. Add a module, then your first lesson.</p>}
-    {mods.map(m=><details open key={m.id} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',m.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>run(()=>api.reorder('modules',e.dataTransfer.getData('text/plain'),m.id))}><summary><Copy s={m.title}/>{m.status!=='published'&&<> <span className="badge">{statuses[m.status]}</span></>}</summary>
+    {mods.map(m=><details open key={m.id} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',m.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>run(()=>api.reorder('modules',e.dataTransfer.getData('text/plain'),m.id))}><summary><Plain s={m.title}/>{m.status!=='published'&&<> <span className="badge">{statuses[m.status]}</span></>}</summary>
       {/* F-18 — lessons in a module that isn't published stay off the site, so the owner needs this control. */}
       {owner&&<button type="button" className="textlink" onClick={()=>{const next=m.status==='published'?'draft' as const:'published' as const,label=next==='published'?'Publish module':'Unpublish module';confirm(label,label,()=>run(()=>api.saveModule({id:m.id,tierId:m.tierId,title:m.title,description:m.description,sortOrder:m.sortOrder,status:next})))}}>{m.status==='published'?'Unpublish module':'Publish module'}</button>}
-      {d.lessons.filter(l=>l.moduleId===m.id).sort((a,b)=>a.sortOrder-b.sortOrder).map(l=><div key={l.id} className="lesson-row" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('text/plain',l.id)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.stopPropagation();void run(()=>api.reorder('lessons',e.dataTransfer.getData('text/plain'),l.id))}}><button className="textlink" onClick={()=>{M(m.id);E(l.id);setErr('')}}><Copy s={l.title}/></button><small>{formatDuration(l.durationSeconds)} · {l.isPreview?'Free preview':'Members only'} · {statuses[l.status]}</small></div>)}
+      {d.lessons.filter(l=>l.moduleId===m.id).sort((a,b)=>a.sortOrder-b.sortOrder).map(l=><div key={l.id} className="lesson-row" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('text/plain',l.id)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.stopPropagation();void run(()=>api.reorder('lessons',e.dataTransfer.getData('text/plain'),l.id))}}><button className="textlink" onClick={()=>{M(m.id);E(l.id);setErr('')}}><Plain s={l.title}/></button><small>{formatDuration(l.durationSeconds)} · {l.isPreview?'Free preview':'Members only'} · {statuses[l.status]}</small></div>)}
       <button className="outline" onClick={()=>{M(m.id);E('lesson');setErr('')}}>Add lesson</button></details>)}
     <p className="fine">Drag to reorder</p>
     {edit&&<Dialog title={edit==='module'?'Add module':lesson?.title||'Add lesson'} close={()=>E('')}>

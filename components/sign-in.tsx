@@ -5,7 +5,7 @@ import {useRouter,useSearchParams} from 'next/navigation'
 import Image from 'next/image'
 import {Button} from './ui/button'
 import {sendMagicLink,signInWithGoogle} from '@/app/actions/auth'
-import {Copy} from './editorial'
+import {Copy,Plain} from './editorial'
 import {copy} from '@/lib/copy'
 import {safeNext} from '@/lib/redirect'
 import {intentTier} from '@/lib/intent'
@@ -43,7 +43,7 @@ export function SignIn(){
   }
   return <AuthLayout>
     <h1>{sent?'Check your email':'Sign in'}</h1>
-    <p>{sent?<>We&apos;ve sent a sign-in link to <strong><Copy s={email||'[email]'}/></strong>. It works once and expires soon.</>:copy('signIn.intro')}</p>
+    <p>{sent?<>We&apos;ve sent a sign-in link to <strong><Plain s={email||'[email]'}/></strong>. It works once and expires soon.</>:copy('signIn.intro')}</p>
     {sent?<>
       <button className="textlink" onClick={()=>{const n=new URLSearchParams(q);n.delete('sent');n.delete('email');router.replace('/sign-in?'+n);setMsg('')}}>Use a different email</button>
       <button disabled={left>0||busy||!email} className="pill" onClick={submit}>{left?`Resend in ${left}s`:'Resend link'}</button>

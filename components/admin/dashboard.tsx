@@ -4,7 +4,7 @@
 import {useState} from 'react'
 import Link from 'next/link'
 import {Plus,MessagesSquare,FileText,CircleCheck,TriangleAlert,ArrowRight} from 'lucide-react'
-import {Copy} from '../editorial'
+import {Plain} from '../editorial'
 import {useAdmin} from './shared'
 import {Sparkline,AreaChart,Bars} from './charts'
 import {SlotImage} from '../slot-image'
@@ -45,7 +45,7 @@ export function Dashboard({stats,greeting}:{stats:Record<string,number>;greeting
     <section className="admin-hello">
       <div className="admin-hello-bg"><SlotImage slot="admin.hero" fill priority sizes="(max-width:1023px) 100vw, 75vw"/></div>
       <small className="eyebrow">{owner?'Owner':'Assistant'} · Dashboard</small>
-      <h1><Copy s={greeting}/></h1>
+      <h1><Plain s={greeting}/></h1>
       <p>{waiting?`${waiting} ${waiting===1?'thing needs':'things need'} you today. Everything else is running smoothly.`:'Nothing needs you right now. Everything is running smoothly.'}</p>
       <nav className="admin-quick" aria-label="Quick actions">
         <Link className="quick pri" href="/admin/audio"><Plus aria-hidden/>Upload audio</Link>
@@ -75,7 +75,7 @@ export function Dashboard({stats,greeting}:{stats:Record<string,number>;greeting
       <section className="timeline" aria-labelledby="recent-h"><h3 id="recent-h">Recent activity</h3>
         {byDay.length?byDay.map(([day,list])=><div key={day}><small className="eyebrow tl-day">{day}</small><ol>{list.map(a=><li className="tl-ev" key={a.id}>
           <span className="tl-av" aria-hidden>{initials(a.actorName)}</span>
-          <p><b><Copy s={a.actorName}/></b> {a.action.toLowerCase()} <b><Copy s={a.target}/></b></p>
+          <p><b><Plain s={a.actorName}/></b> {a.action.toLowerCase()} <b><Plain s={a.target}/></b></p>
           <time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</time>
         </li>)}</ol></div>):<p>Nothing here yet.</p>}
         {owner&&<Link className="textlink" href="/admin/activity">See all activity<ArrowRight size={16}/></Link>}

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {sendContactMessage} from '@/app/actions/contact'
 import {TOPICS,MESSAGE_MAX,validateContact,type ContactField,type ContactInput} from '@/lib/contact'
 import {copy} from '@/lib/copy'
+import {REVIEW} from '@/lib/config'
 import {Copy} from './editorial'
 import {Mail} from 'lucide-react'
 import {SlotImage} from './slot-image'
@@ -46,6 +47,7 @@ export function Contact(){
           <p><Copy s={copy('contact.success.body')}/></p>
           <button type="button" className="outline" onClick={()=>setSent(false)}>{copy('contact.sendAnother')}</button>
         </div>:<form ref={form} noValidate aria-busy={busy} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget)}}>
+          {REVIEW&&<p className="fine">This is a demo. Please don&apos;t enter real personal details.</p>}
           <label>{copy('contact.field.name')}<input name="name" autoComplete="name" required maxLength={120} aria-invalid={!!errors.name} aria-describedby={describe('name')}/>{error('name')}</label>
           <label>{copy('contact.field.email')}<input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254} aria-invalid={!!errors.email} aria-describedby={describe('email')}/>{error('email')}</label>
           <fieldset className="topic-options" aria-invalid={!!errors.topic} aria-describedby={describe('topic')}>

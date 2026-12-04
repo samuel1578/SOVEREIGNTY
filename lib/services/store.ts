@@ -32,8 +32,11 @@ export function setCookie(name:string,value:string,maxAge?:number){const c=ctx()
 // TODO(backend): Supabase — replace the in-memory store with typed queries under RLS.
 // ---------------------------------------------------------------------------
 function createStore(){
+  // F-12 — any object keyed by a value from the client uses no prototype, so `constructor`, `__proto__` or
+  // `prototype` are ordinary missing keys instead of inherited members that corrupt the store.
+  const dict=<T,>():Record<string,T>=>Object.create(null) as Record<string,T>
   return {
-    purchaseHistory:{member:['[TIER 1 NAME] · £[amount] · [date]']} as Record<string,string[]>,
+    purchaseHistory:Object.assign(dict<string[]>(),{member:['[TIER 1 NAME] · £[amount] · [date]']}),
     audio:mocks.audio.map(a=>({...a})),
     categories:mocks.categories.map(c=>({...c})),
     // D4 — review-only sample price; production keeps null.
@@ -41,13 +44,13 @@ function createStore(){
     modules:mocks.modules.map(m=>({...m})),
     lessons:mocks.lessons.map(l=>({...l})),
     people:mocks.people.map(p=>({...p})) as MemberProfile[],
-    /** Mock sign-ups waiting for email confirmation, keyed by single-use token. */
-    pending:{} as Record<string,MemberProfile>,
-    access:{member:['tier-1'],empty:[]} as Record<string,string[]>,
-    progress:{'member:l1':24} as Record<string,number>,
-    completed:{} as Record<string,boolean>,
-    pages:Object.fromEntries(Object.entries(pages).map(([slug,body])=>[slug,{body,title:'',seoTitle:'',seoDescription:''}])) as Record<string,{title:string;body:string;seoTitle:string;seoDescription:string}>,
-    settings:{} as Record<string,string>,
+    /** Mock sign-ups waiting for email confirmation, keyed by single-use token (F-12 — a Map, never a plain object). */
+    pending:new Map<string,MemberProfile>(),
+    access:Object.assign(dict<string[]>(),{member:['tier-1'],empty:[] as string[]}),
+    progress:Object.assign(dict<number>(),{'member:l1':24}),
+    completed:dict<boolean>(),
+    pages:Object.assign(dict<{title:string;body:string;seoTitle:string;seoDescription:string}>(),Object.fromEntries(Object.entries(pages).map(([slug,body])=>[slug,{body,title:'',seoTitle:'',seoDescription:''}]))),
+    settings:dict<string>(),
     /** D14 — SAMPLE contact-page messages (placeholders only). */
     messages:[
       {id:'m1',name:'[Visitor name]',email:'visitor@example.com',topic:'Feedback on the site or content',message:'[Sample message — the text a visitor writes on the contact page appears here.]',status:'new',createdAt:'2026-11-22T09:30:00Z'},
@@ -57,9 +60,9 @@ function createStore(){
     /** PLAN.md Sprint 4.1 — uploaded images, the slots they fill and each slot's earlier images. */
     media:{
       assets:[] as MediaAsset[],
-      uploads:{} as Record<string,{slotKey:string;expiresAt:string;used:boolean;bytes?:ArrayBuffer}>,
-      slots:{} as Record<string,ImageSlotValue>,
-      history:{} as Record<string,Omit<SlotHistoryEntry,'src'|'originalName'>[]>,
+      uploads:dict<{slotKey:string;expiresAt:string;used:boolean;bytes?:ArrayBuffer}>(),
+      slots:dict<ImageSlotValue>(),
+      history:dict<Omit<SlotHistoryEntry,'src'|'originalName'>[]>(),
     },
     coaching:{calLink:'',introMd:copy('coaching.intro'),sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'} as CoachingSettings,
   }

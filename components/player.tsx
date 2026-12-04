@@ -9,7 +9,7 @@ import {clock,isComplete} from '@/lib/format'
 import {focalStyle} from '@/lib/home-media'
 import type {FocalPoint} from '@/lib/media-types'
 import {useImages} from './slot-image'
-import {Copy} from './editorial'
+import {Plain} from './editorial'
 import type {Result} from '@/lib/types'
 
 /** `duration` comes from the item's `durationSeconds`; the element's real duration wins once known (F-006).
@@ -74,7 +74,7 @@ export function PlayerProvider({children}:{children:ReactNode}){
       <div className="row">
         <button className="mini-open" onClick={()=>setOpen(true)} aria-label={`Open the full player for ${track.title}`} tabIndex={-1}>
           <Image className="mini-art" src={track.cover||images('audio.fallback.0').src} alt="" style={focalStyle(track.focal)} width={44} height={44}/>
-          <span className="mini-text"><strong><Copy s={track.title}/></strong><small><Copy s={track.group}/></small></span>
+          <span className="mini-text"><strong><Plain s={track.title}/></strong><small><Plain s={track.group}/></small></span>
         </button>
         <button className="icon" aria-label={playing?'Pause':'Play'} onClick={toggle}>{playing?<Pause/>:<Play/>}</button>
         <input aria-label="Progress" type="range" min={0} max={Math.max(1,Math.round(duration))} step={1} value={Math.floor(pos)} onChange={e=>seek(+e.target.value)}/>
@@ -112,7 +112,7 @@ function NowPlaying({close}:{close:()=>void}){
       <div className="np-bg" aria-hidden><Image src={t.cover||images('audio.fallback.0').src} alt="" style={focalStyle(t.focal)} fill sizes="(max-width:767px) 100vw, 960px"/></div>
       <div className="np-top"><button ref={first} className="icon" aria-label="Close full player" onClick={close}><ChevronDown/></button><b>Now playing</b><span className="icon" aria-hidden/></div>
       <div className="np-orb" aria-hidden><i/></div><p className="np-orb-l" aria-hidden>Breathe with it</p>
-      <div className="np-info"><h2><Copy s={t.title}/></h2><small><Copy s={t.group}/></small></div>
+      <div className="np-info"><h2><Plain s={t.title}/></h2><small><Plain s={t.group}/></small></div>
       <input className="np-range" aria-label="Progress" type="range" min={0} max={Math.max(1,Math.round(p.duration))} step={1} value={Math.floor(p.pos)} onChange={e=>p.seek(+e.target.value)} style={{'--fill':`${p.duration?Math.min(100,p.pos/p.duration*100):0}%`} as CSSProperties}/>
       <div className="np-time"><span>{clock(p.pos)}</span><span>−{clock(Math.max(0,p.duration-p.pos))}</span></div>
       <div className="np-ctrls">

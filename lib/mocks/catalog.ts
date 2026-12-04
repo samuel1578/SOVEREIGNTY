@@ -12,6 +12,7 @@ export const reviewPrices:Record<string,number>={'tier-1':4900}
 export const modules:CourseModule[]=[1,2].map(n=>({id:`m${n}`,tierId:'tier-1',title:`[Module ${n} title]`,sortOrder:n,status:'published'}))
 // SAMPLE — trial lesson matches the 60 s sample file.
 const lessonSeconds=[60,900,1200,780]
-export const lessons:Lesson[]=[0,1,2,3].map(i=>({id:`l${i+1}`,slug:i?`lesson-${i+1}`:'trial-lesson',tierId:'tier-1',moduleId:i<2?'m1':'m2',title:i?'Coming soon':'[Lesson title]',summary:'[Summary]',durationSeconds:lessonSeconds[i],isPreview:!i,status:i?'draft':'published',transcriptStatus:i?'none':'approved',transcriptMd:i?undefined:'[Transcript]',sortOrder:i}))
+// D28 (PLAN.md DQ1) — every module has one published sample lesson (l1 in Module 1, l3 in Module 2); the rest stay drafts.
+export const lessons:Lesson[]=[0,1,2,3].map(i=>({id:`l${i+1}`,slug:i?`lesson-${i+1}`:'trial-lesson',tierId:'tier-1',moduleId:i<2?'m1':'m2',title:i?'Coming soon':'[Lesson title]',summary:'[Summary]',durationSeconds:lessonSeconds[i],isPreview:!i,status:i===0||i===2?'published':'draft',transcriptStatus:i?'none':'approved',transcriptMd:i?undefined:'[Transcript]',sortOrder:i}))
 // SAMPLE — names are placeholders (F-018); no invented personal data.
 export const people:MemberProfile[]=['member','empty','assistant','owner'].map((id,i)=>({id,name:['[Member name]','[Member name]','[Assistant name]','[Owner name]'][i],email:`${id}@example.com`,role:(['member','member','assistant','owner'] as const)[i],joinedAt:'2026-11-19'}))

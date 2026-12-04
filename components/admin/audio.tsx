@@ -13,7 +13,7 @@ import {formatDuration} from '@/lib/format'
 import {Field,Table,ts,statuses,useAdmin,values} from './shared'
 import {Controls} from '../player'
 import {source} from '../catalog'
-import {Copy,Action} from '../editorial'
+import {Plain,Action} from '../editorial'
 import {Missing,Dialog} from '../states'
 import type {AudioItem,Lesson} from '@/lib/types'
 
@@ -77,10 +77,10 @@ export function AudioAdmin({id}:{id?:string}){
       <select aria-label="Category" value={category} onChange={e=>C(e.target.value)}><option value="">All categories</option>{d.categories.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select>
       <input className="list-search" aria-label="Search audio" placeholder="Search audio…" value={q} onChange={e=>Q(e.target.value)}/>
     </div>
-    {panel&&<Dialog close={()=>P('')} title={panel==='upload'?'Upload audio':'Manage categories'}>{panel==='upload'?<Upload done={id=>{P('');router.push('/admin/audio/'+id)}}/>:<>{d.categories.map(c=><p key={c.id}><Copy s={c.title}/>{c.status==='draft'&&<> <span className="badge">{statuses.draft}</span>{owner&&<> <button type="button" className="textlink" onClick={()=>run(()=>api.saveCategory({id:c.id,title:c.title,slug:c.slug,description:c.description,sortOrder:c.sortOrder,status:'published'}))}>Publish</button></>}</>}</p>)}<form className="form-stack" onSubmit={async e=>{e.preventDefault();const f=values(e.currentTarget),id=crypto.randomUUID();if(await run(()=>api.saveCategory({id,title:f.Title,slug:id,description:f.Description,sortOrder:d.categories.length,...(owner&&{status:'published' as const})})))P('')}}><Field label="Title" required/><Field label="Description"/><button className="pill">Save</button></form></>}</Dialog>}
+    {panel&&<Dialog close={()=>P('')} title={panel==='upload'?'Upload audio':'Manage categories'}>{panel==='upload'?<Upload done={id=>{P('');router.push('/admin/audio/'+id)}}/>:<>{d.categories.map(c=><p key={c.id}><Plain s={c.title}/>{c.status==='draft'&&<> <span className="badge">{statuses.draft}</span>{owner&&<> <button type="button" className="textlink" onClick={()=>run(()=>api.saveCategory({id:c.id,title:c.title,slug:c.slug,description:c.description,sortOrder:c.sortOrder,status:'published'}))}>Publish</button></>}</>}</p>)}<form className="form-stack" onSubmit={async e=>{e.preventDefault();const f=values(e.currentTarget),id=crypto.randomUUID();if(await run(()=>api.saveCategory({id,title:f.Title,slug:id,description:f.Description,sortOrder:d.categories.length,...(owner&&{status:'published' as const})})))P('')}}><Field label="Title" required/><Field label="Description"/><button className="pill">Save</button></form></>}</Dialog>}
     {rows.length?<ol className="content-list">{rows.map(a=><li key={a.id} className="content-item" draggable onDragStart={e=>e.dataTransfer.setData('text/plain',a.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>run(()=>api.reorder('audio',e.dataTransfer.getData('text/plain'),a.id))}>
       <span className="content-thumb"><Image src={coverFor(a,images).src} alt="" style={focalStyle(coverFor(a,images).focal)} fill sizes="72px"/>{!a.coverUrl&&<Link href={'/admin/audio/'+a.id} className="content-addcover" title="This audio shows placeholder art until you add a cover">Add cover</Link>}</span>
-      <div className="content-main"><Link href={'/admin/audio/'+a.id}><b><Copy s={a.title}/></b></Link><small><Copy s={d.categories.find(c=>c.id===a.categoryId)?.title||''}/> · {formatDuration(a.durationSeconds)}</small></div>
+      <div className="content-main"><Link href={'/admin/audio/'+a.id}><b><Plain s={a.title}/></b></Link><small><Plain s={d.categories.find(c=>c.id===a.categoryId)?.title||''}/> · {formatDuration(a.durationSeconds)}</small></div>
       <span className={'st '+tone(a.status)}>{statuses[a.status]}</span>
       <span className="content-meta">Transcript<span className={'st '+tone(a.transcriptStatus)}>{ts(a.transcriptStatus)}</span></span>
       <span className="content-grip" title="Drag to reorder"><GripVertical size={18} aria-hidden/></span>
@@ -105,5 +105,5 @@ export function Transcripts({id}:{id?:string}){
   const all=[...d.audio,...d.lessons.filter(l=>l.transcriptStatus!=='none')]
   if(id){const item=all.find(a=>a.id===id);return item?<Review item={item}/>:<Missing/>}
   const rows=all.filter(a=>!filter||a.transcriptStatus===filter)
-  return <><p>Transcripts are created automatically from each audio. Read them alongside the audio, correct anything misheard, then approve. Nothing is shown on the site until you approve it.</p><div className="filters">{['','draft','approved','processing','failed'].map(s=><button key={s} aria-pressed={s===filter} onClick={()=>F(s)}>{s?(s==='failed'?'Failed':ts(s)):'All'}</button>)}</div>{rows.length?<Table cols={['Title','Status']}>{rows.map(a=><tr key={a.id}><td><Link href={'/admin/transcripts/'+a.id}><Copy s={a.title}/></Link></td><td>{ts(a.transcriptStatus)}</td></tr>)}</Table>:<p>All caught up. There are no transcripts to review.</p>}</>
+  return <><p>Transcripts are created automatically from each audio. Read them alongside the audio, correct anything misheard, then approve. Nothing is shown on the site until you approve it.</p><div className="filters">{['','draft','approved','processing','failed'].map(s=><button key={s} aria-pressed={s===filter} onClick={()=>F(s)}>{s?(s==='failed'?'Failed':ts(s)):'All'}</button>)}</div>{rows.length?<Table cols={['Title','Status']}>{rows.map(a=><tr key={a.id}><td><Link href={'/admin/transcripts/'+a.id}><Plain s={a.title}/></Link></td><td>{ts(a.transcriptStatus)}</td></tr>)}</Table>:<p>All caught up. There are no transcripts to review.</p>}</>
 }

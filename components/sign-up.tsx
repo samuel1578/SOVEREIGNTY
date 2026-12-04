@@ -67,6 +67,7 @@ export function SignUp(){
     <p className="eyebrow">Step {step+1} of {STEPS.length}</p>
     <h1 ref={heading} tabIndex={-1}>{step===0?'Sign up':STEPS[step]}</h1>
     <div className="steps" aria-hidden>{STEPS.map((s,i)=><i key={s} className={i<=step?'on':''}/>)}</div>
+    {REVIEW&&<p className="fine">This is a demo. Please don&apos;t enter real personal details.</p>}
     {step===0&&tier&&<p>Create your account to purchase Tier {tier}. It only takes a moment.</p>}
     <form noValidate className="form-stack" onSubmit={e=>{e.preventDefault();next()}}>
       {step===0&&<>

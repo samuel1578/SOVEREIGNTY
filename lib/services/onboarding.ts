@@ -31,19 +31,21 @@ export const startSignUp=(input:SignUpInput)=>result(()=>{
     practice:pick(a.practice,PRACTICE),heardFrom:pick(a.heardFrom,HEARD_FROM),notes:clip(a.notes,500),marketing:!!a.marketing,
   }
   const token=crypto.randomUUID().replace(/-/g,'')
-  store.pending??={}
   // Drop any earlier unconfirmed sign-up for the same email.
-  for(const [k,p] of Object.entries(store.pending))if(p.email===email)delete store.pending[k]
-  store.pending[token]={id:'u-'+token.slice(0,12),name,email,role:'member',joinedAt:new Date().toISOString().slice(0,10),avatarUrl:checkAvatar(input.avatarUrl),onboarding:answers}
+  for(const [k,p] of store.pending)if(p.email===email)store.pending.delete(k)
+  store.pending.set(token,{id:'u-'+token.slice(0,12),name,email,role:'member',joinedAt:new Date().toISOString().slice(0,10),avatarUrl:checkAvatar(input.avatarUrl),onboarding:answers})
   // Mock: no email is sent. In review mode the token is returned so the reviewer can "open the link".
   return {email,token:reviewOn()?token:undefined}
 })
 
 // TODO(backend): Supabase Auth — verifyOtp(token_hash) from /auth/confirm; the session cookie replaces this.
+const TOKEN=/^[0-9a-f]{32}$/
 export const confirmSignUp=(token:string)=>result(()=>{
-  const p:MemberProfile|undefined=store.pending?.[token]
-  if(!reviewOn()||!p)throw new UserError('That link has expired or was already used. Please sign up again.')
-  delete store.pending[token]
+  // F-12 — the token must be the fixed-length value this server issued before the store is consulted.
+  if(!reviewOn()||typeof token!=='string'||!TOKEN.test(token))throw new UserError('That link has expired or was already used. Please sign up again.')
+  const p:MemberProfile|undefined=store.pending.get(token)
+  if(!p)throw new UserError('That link has expired or was already used. Please sign up again.')
+  store.pending.delete(token)
   if(!store.people.some(x=>x.email===p.email))store.people.push(p)
   store.access[p.id]??=[]
   setCookie('rts-review',p.id);setCookie('rts-mfa','',0)

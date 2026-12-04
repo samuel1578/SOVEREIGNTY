@@ -7,7 +7,7 @@ import {getWorkspace,getDashboardStats} from '@/app/actions/admin'
 import {read,clientSecure,clientIdentity} from '@/lib/client'
 import {useRole} from '../shell'
 import {Failure,Dialog,Missing,SkeletonRow} from '../states'
-import {Action,Copy} from '../editorial'
+import {Action,Plain} from '../editorial'
 import {AdminContext,Security,type Run} from './shared'
 import {AudioAdmin,Transcripts} from './audio'
 import {CourseAdmin,TierAdmin} from './courses'
@@ -49,7 +49,7 @@ export function Workspace({parts}:{parts:string[]}){
   const areas=(pick?:()=>void)=><>{groups.map(([g,keys])=>{const ks=keys.filter(k=>owner||assistantAreas.includes(k));return ks.length?<div className="admin-group" key={g}><small className="admin-group-label">{g}</small>
       {ks.map(k=>{const I=icons[k];return <Link aria-current={area===k?'page':undefined} className={area===k?'current':''} href={k?'/admin/'+k:'/admin'} key={k} onClick={pick}><I aria-hidden/>{sections[k]}{k==='messages'&&unread>0&&<span className="nav-count" aria-label={`${unread} new`}>{unread}</span>}</Link>})}</div>:null})}</>
   const shell=(body:ReactNode)=><div className="admin-layout"><aside className="admin-side">
-    {me&&<div className="admin-me"><Avatar name={me} size={40}/><div><b><Copy s={me}/></b><small>{owner?'Owner':'Assistant'}</small></div></div>}
+    {me&&<div className="admin-me"><Avatar name={me} size={40}/><div><b><Plain s={me}/></b><small>{owner?'Owner':'Assistant'}</small></div></div>}
     {/* Phones only (CSS): the sidebar list is hidden and this button opens the sheet. */}
     <button ref={navButton} type="button" className="outline admin-nav-button" aria-haspopup="dialog" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><Menu aria-hidden size={18}/>Menu · {sections[area]}</button>
     <nav aria-label="Admin">{areas()}<TextSizeButton open={()=>setAskSize(true)}/></nav>

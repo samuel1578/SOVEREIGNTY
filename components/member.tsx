@@ -12,7 +12,7 @@ import {listTiers,getLesson,listLessons,getTier,listModules} from '@/app/actions
 import {price} from '@/lib/editorial'
 import {clock,formatDuration,isComplete} from '@/lib/format'
 import {useRole} from './shell'
-import {Copy,Action,Intro,Section} from './editorial'
+import {Copy,Plain,Action,Intro,Section} from './editorial'
 import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,SkeletonText} from './states'
 import {TierCard,Transcript,HeroPlayer,LessonDot,useTierProgress,lessonTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
 import {Check,Play} from 'lucide-react'
@@ -40,8 +40,8 @@ function ContinueCard({resume,theme}:{resume:ContinueListening;theme:string}){
     <div className="continue-art"><SlotImage slot={tierSlot(resume.tierKey)} alt="" fill sizes="(max-width:767px) 100vw, 55vw"/><span className="continue-orb" aria-hidden><i/></span></div>
     <div className="continue-text">
       <small className="eyebrow">Continue your practice</small>
-      <h2 id="continue-h"><Copy s={resume.lessonTitle}/></h2>
-      <p className="continue-meta"><Copy s={resume.tierName}/></p>
+      <h2 id="continue-h"><Plain s={resume.lessonTitle}/></h2>
+      <p className="continue-meta"><Plain s={resume.tierName}/></p>
       <span className="tier-bar" role="progressbar" aria-label="Lesson progress" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{width:pct+'%'}}/></span>
       <p className="continue-meta">{clock(left)} left</p>
       <div className="actions">
@@ -66,7 +66,7 @@ export function Library(){
       <div className="photo-hero-bg"><SlotImage slot="library.hero" fill priority sizes="100vw"/></div>
       <div className="wrap photo-hero-in dash-hero-in">
         <Avatar src={s?.avatarUrl} name={s?.name} size={88} label={s?.avatarUrl?'Your profile photo':undefined}/>
-        <div><small className="eyebrow">My library</small><h1><Copy s={`Good ${partOfDay()}, ${greet(s)}.`}/></h1>
+        <div><small className="eyebrow">My library</small><h1><Plain s={`Good ${partOfDay()}, ${greet(s)}.`}/></h1>
           <p>{owned.length?'Welcome back. Your next lesson is waiting whenever you are.':'Welcome. This is your quiet corner, and it fills up as you listen.'}</p>
           {!s?.avatarUrl&&<Link className="hero-link" href="/account#profile">Add a profile photo</Link>}</div>
       </div>
@@ -125,8 +125,8 @@ export function Learn({id,slug}:{id:string;slug:string}){
   const doneCount=published.filter(isDone).length
   return <>
     <div className="learn-head" data-tier={t.theme}><div className="wrap">
-      <nav className="crumb" aria-label="Breadcrumb"><Link href={'/courses/'+id}><Copy s={t.name}/></Link> › <Copy s={l.moduleTitle||'[Module title]'}/></nav>
-      <h1><Copy s={l.title}/></h1>
+      <nav className="crumb" aria-label="Breadcrumb"><Link href={'/courses/'+id}><Plain s={t.name}/></Link> › <Plain s={l.moduleTitle||'[Module title]'}/></nav>
+      <h1><Plain s={l.title}/></h1>
       <p className="learn-meta"><span>Lesson {n+1} of {lessons.length}</span><span>{formatDuration(l.durationSeconds)}</span></p>
       {owned&&<div className="learn-bar"><span>Tier progress</span><span className="tier-bar" role="progressbar" aria-label="Tier progress" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={published.length}><i style={{width:`${published.length?doneCount/published.length*100:0}%`}}/></span><span>{doneCount} / {published.length}</span></div>}
     </div></div>
@@ -141,7 +141,7 @@ export function Learn({id,slug}:{id:string;slug:string}){
         {done&&<div className="lesson-done" role="status">
           <span className="lesson-done-check" aria-hidden><Check size={28}/></span>
           <div><h2>Lesson complete.</h2><p>Take a breath before the next one.</p></div>
-          {next&&<div className="up-next"><span className="up-next-art"><SlotImage slot={art} alt="" fill sizes="88px"/></span><div><small>Next · {formatDuration(next.durationSeconds)}</small><Link href={`/courses/${id}/learn/${next.slug}`}><b><Copy s={next.title}/></b></Link></div><Link className="pill" href={`/courses/${id}/learn/${next.slug}`}>Next lesson</Link></div>}
+          {next&&<div className="up-next"><span className="up-next-art"><SlotImage slot={art} alt="" fill sizes="88px"/></span><div><small>Next · {formatDuration(next.durationSeconds)}</small><Link href={`/courses/${id}/learn/${next.slug}`}><b><Plain s={next.title}/></b></Link></div><Link className="pill" href={`/courses/${id}/learn/${next.slug}`}>Next lesson</Link></div>}
         </div>}
         <Transcript lesson md={l.transcriptMd}/>
       </>}
@@ -149,10 +149,10 @@ export function Learn({id,slug}:{id:string;slug:string}){
     <Sheet title="In this tier">
       {owned&&<p className="fine sheet-count">{doneCount} of {published.length} complete</p>}
       {(mods.length?mods:[{id:'',title:''}]).map((m,i)=>{const ls=m.id?lessons.filter(x=>x.moduleId===m.id):lessons;return ls.length?<div key={m.id||i}>
-        {m.title&&<small className="eyebrow sheet-mod"><Copy s={m.title}/></small>}
+        {m.title&&<small className="eyebrow sheet-mod"><Plain s={m.title}/></small>}
         {ls.map(x=><Link key={x.id} className="lesson-row lrow" aria-current={x.id===l.id?'page':undefined} href={`/courses/${id}/learn/${x.slug}`}>
           <LessonDot p={x.id===l.id?{positionSeconds:pos,completedAt:done?'done':null}:all?.[lessons.findIndex(y=>y.id===x.id)]} current={x.id===l.id}/>
-          <Copy s={x.title}/><small>{formatDuration(x.durationSeconds)}</small></Link>)}
+          <Plain s={x.title}/><small>{formatDuration(x.durationSeconds)}</small></Link>)}
       </div>:null})}
     </Sheet>
     </div></>
@@ -188,7 +188,7 @@ export function Account(){
           </form></section>
         <section className="account-panel" id="purchases" aria-labelledby="purchases-h"><h2 id="purchases-h">Purchases</h2><p className="fine">Each tier is a one-time purchase with lifetime access.</p>
           {bills.length?<ul className="purchases">{bills.map(x=>{const t=tierFor(x);return <li key={x}>
-            <span className="purchase-art">{t&&<SlotImage slot={tierSlot(t.key)} alt="" fill sizes="64px"/>}</span><Copy s={x}/></li>})}</ul>:<p>No purchases yet.</p>}</section>
+            <span className="purchase-art">{t&&<SlotImage slot={tierSlot(t.key)} alt="" fill sizes="64px"/>}</span><Plain s={x}/></li>})}</ul>:<p>No purchases yet.</p>}</section>
         <section className="account-panel" id="preferences" aria-labelledby="preferences-h"><h2 id="preferences-h">Preferences</h2><p className="fine">Saved on this device.</p>
           <div className="pref-row"><div><b>Theme</b><small>Light, dark or match your device.</small></div>
             <div className="seg" role="group" aria-label="Theme">{(['Light','Dark','System'] as Theme[]).map(v=><button key={v} aria-pressed={theme===v} onClick={()=>chooseTheme(v)}>{v}</button>)}</div></div>

@@ -235,6 +235,59 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 
 ---
 
+## D22 — Environments (30 November 2026)
+
+**Decision.** `DEPLOY_TARGET` is `local`, `preview` or `production`, required for every build and start, with no default. Mocks are off unless `NEXT_PUBLIC_USE_MOCKS=true`. Review mode and mocks work only with `local` or `preview`, and the running server checks this again.
+**Reason.** The old guard was opt-in: a forgotten or misspelt variable shipped review mode.
+**Where:** `lib/env-guard.mjs`, `lib/config.ts`, `lib/runtime-target.ts`, `next.config.mjs`, `tests/env-guard.test.ts`. The table of values is in `PLAN.md`, Environments.
+**Closes:** SECURITY-REVIEW.md F-04. **Amends:** D4.
+
+## D23 — Owner-only defaults, pending the client's answers (30 November 2026)
+
+**Decision.** `ASSISTANT_CAN_EDIT_IMAGES = false` and `ASSISTANT_CAN_APPROVE_TRANSCRIPTS = false` (`lib/config.ts`). The second one covers **published** audio and lessons: approving, unapproving, replacing or regenerating a live transcript. An assistant can still work on, and approve, the transcript of an unpublished item.
+**Reason.** Both change the public site. She has not answered yet (PLAN.md open questions 6 and 12). Whether approval should be owner-only everywhere is PLAN.md DQ2.
+**Where:** `lib/image-upload.ts`, `lib/permissions.ts`, `lib/services/fields.ts`, `tests/admin-fields.test.ts`, `tests/media.test.ts`.
+**Closes:** SECURITY-REVIEW.md F-02, F-03. **Amends:** D2.
+
+## D24 — Transcripts keep draft and approved text apart (30 November 2026)
+
+**Decision.** `transcriptMd` is the approved text and the only text a public read may use. `transcriptDraftMd` is staff-only. Editing changes the draft; approving makes the reviewed text live and clears the draft. `transcriptStatus` describes the draft. Replacing a live lesson's audio keeps the old approved text until a new one is approved, so the two may not match in between.
+**Reason.** Editing used to take a live transcript off the site.
+**Where:** `lib/types.ts`, `lib/services/admin.ts`, `lib/services/visibility.ts`, `tests/public-reads.test.ts`. Discarding a draft is planned (PLAN.md Sprint 5.9a).
+
+## D25 — Draft content is never public (30 November 2026)
+
+**Decision.** A lesson is public only when it, its module and its tier are all published. Draft and archived tiers, modules, lessons and audio do not appear in any public read, the sitemap or metadata, for anyone, staff included. Staff see them in the admin. The owner publishes modules from Admin → Courses; tier controls are planned (PLAN.md Sprint 5.5).
+**Reason.** An assistant's new draft showed on the public site straight away.
+**Where:** `lib/services/visibility.ts`, `components/admin/courses.tsx`, `tests/public-reads.test.ts`.
+**Closes:** SECURITY-REVIEW.md F-18.
+
+## D26 — Archived tiers stay with their owners (30 November 2026)
+
+**Decision.** A member who already owns a tier keeps it, and its published lessons, after the tier is archived. The public cannot see it. Draft tiers are hidden from everyone, owners included. Owning an archived tier never allows a new purchase of it.
+**Reason.** Tiers are sold with lifetime access. It stands unless the client says otherwise (PLAN.md open question 15).
+**Where:** `tierVisible` in `lib/services/visibility.ts`, `tests/public-reads.test.ts`. The purchase rule is not built yet (PLAN.md Sprint 5.11, F-17).
+
+## D27 — Assistant transcript approval on unpublished items (30 November 2026)
+
+**Decision.** Keep the current rule, as built under D23: an assistant may approve, unapprove or replace the transcript of an **unpublished** audio item or lesson, because nothing becomes public until the owner publishes it. On **published** items, approval stays owner-only behind `ASSISTANT_CAN_APPROVE_TRANSCRIPTS = false`. Only the owner publishes. If the client asks for the stricter rule (PLAN.md open question 6), change the flag and the rule together.
+**Reason.** This answers PLAN.md DQ2 without changing behaviour or the client-facing promise: the owner alone controls what is live.
+**Where:** `lib/permissions.ts`, `lib/services/admin.ts`, `tests/admin-fields.test.ts`. **Amends:** D2, D23. **Closes:** PLAN.md DQ2.
+
+## D28 — The demo catalogue has no empty module (30 November 2026)
+
+**Decision.** Every module of every published tier has at least one **published** sample lesson in `lib/mocks/catalog.ts`, so no module looks empty on the demo. Other sample lessons stay drafts. This is broader than PLAN.md DQ1's "Module 2" wording on purpose.
+**Reason.** The public demo is the client's review surface. Drafts are correctly hidden (D25), so an empty module reads as a fault rather than a sample.
+**Where:** `lib/mocks/catalog.ts`, `tests/catalog.test.ts`. **Closes:** PLAN.md DQ1. **Related:** D25 (drafts stay hidden).
+
+## D29 — The preview demo is behind HTTP Basic Auth (30 November 2026)
+
+**Decision.** Every request to a `DEPLOY_TARGET=preview` site needs HTTP Basic Auth, enforced in `proxy.ts` for pages, Server Actions, Route Handlers, the mock image route and static assets alike. Static Next assets are **not** excluded: after the first prompt the browser sends the credentials for the same realm, so the site loads normally. Credentials are `PREVIEW_AUTH_USER` and `PREVIEW_AUTH_PASSWORD`, server-only, never `NEXT_PUBLIC_*`, compared in constant time. A wrong or missing header gets 401 with `WWW-Authenticate: Basic realm="Preview"`; credentials are never logged. It fails closed: with either variable missing or empty, a preview **build** fails (`lib/env-guard.mjs`) and a preview **runtime** answers 503 to every request. `local` and `production` are unchanged.
+**Reason.** Identity is still a review cookie, so without a password any stranger can become the owner and read what the client and her staff typed (SECURITY-REVIEW.md F-13).
+**Where:** `proxy.ts`, `lib/env-guard.mjs`, `.env.example`, `tests/preview-auth.test.ts`, `tests/env-guard.test.ts`. **Closes:** SECURITY-REVIEW.md F-13.
+
+---
+
 ## Conflicts also resolved
 
 | ID | Decision |

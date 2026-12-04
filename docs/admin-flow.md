@@ -2,7 +2,7 @@
 
 **Written:** 30 November 2026 (PLAN.md Sprint 4.3). It describes the code as it is today and is the input for the B5 tutorial (Sprint 5.14).
 
-Nothing here is fixed on purpose. Phase 5 replaces these steps, and the dead-ends below are "must not repeat" checks in Sprints 5.8 and 5.9a.
+The mocked steps are not fixed on purpose, apart from the security fixes of 30 November (module status, live transcripts, who may change what). Phase 5 replaces these steps, and the dead-ends below are "must not repeat" checks in Sprints 5.8 and 5.9a.
 
 **Labels.** *Works*: behaves as it will at launch, apart from where it is stored. *Mocked*: looks real, but something behind it is missing. *Broken*: the person cannot finish the task.
 
@@ -30,7 +30,7 @@ Nothing here is fixed on purpose. Phase 5 replaces these steps, and the dead-end
   2. `requestUpload` (`lib/services/admin.ts`) answers with an empty upload address.
   3. The browser reads the length from the local file (`fileDuration` in `components/admin/audio.tsx`). *Works.*
   4. `saveLesson` stores the text, the length and the transcript status. Saving never changes the publish status. *Works.*
-- **Mocked or broken:** *Mocked.* **The audio file is never uploaded or kept**, and the key from `requestUpload` is thrown away. There is no progress bar here. Free audio shows one (`Upload` in `components/admin/audio.tsx`), but its percentages are a timer. A lesson can be saved with no audio at all.
+- **Mocked or broken:** *Mocked.* **The audio file is never uploaded or kept**, and the key from `requestUpload` only marks that a file was chosen: it is not matched to an upload (Sprint 5.8). There is no progress bar here. Free audio shows one (`Upload` in `components/admin/audio.tsx`), but its percentages are a timer. A lesson can be saved with no audio at all.
 
 ### 3. Transcript status after saving
 
@@ -51,7 +51,7 @@ Nothing here is fixed on purpose. Phase 5 replaces these steps, and the dead-end
   - The box starts empty, because no draft text is ever generated. The page says transcripts are created automatically.
   - "Regenerate" sets `processing`, then `draft` after 1.2 seconds, still with no text (`regenerateTranscript`). The screen does not refresh itself when that happens.
   - Approving an empty box fails with the message "Ready to review".
-  - Editing or regenerating keeps the approved text on the site until a new one is approved. There is no way to discard a draft.
+  - Editing or regenerating keeps the approved text on the site until a new one is approved. There is no way to discard a draft yet (planned, Sprint 5.9a).
 
 ### 5. Publish
 
@@ -75,6 +75,17 @@ Nothing here is fixed on purpose. Phase 5 replaces these steps, and the dead-end
 
 - **What happens:** every change is written to the in-memory store (`createStore` in `lib/services/store.ts`), shared by everyone using that server process. Public pages refresh through cache tags after a save (`app/actions/admin.ts`).
 - **Mocked or broken:** *Mocked.* A restart or a deploy empties it. If Hostinger runs more than one process, each has its own copy. Whether it does is **unknown**: check the app's process settings in hPanel.
+
+## Course publishing controls
+
+| Control | Screen | Who | State |
+|---|---|---|---|
+| Publish module / Unpublish module | `/admin/courses/[tier]`, under each module's title (`components/admin/courses.tsx`) | Owner | **Built.** Asks for confirmation, then `saveModule` changes the status. While a module isn't published, it and its lessons are off the site. There is no "Archive module" button. |
+| Publish / Unpublish / Archive lesson | Lesson dialog (Status list and "Publish") | Owner | **Built.** See step 5. |
+| Publish tier / Unpublish tier / Archive tier | Admin → Courses | Owner | **Planned, Sprint 5.5.** Nothing in the admin changes a tier's status today. |
+| Discard draft | Transcript screen | Owner | **Planned, Sprint 5.9a.** Today a pending draft can only be approved. |
+
+A lesson shows on the public site only when the lesson, its module and its tier are all published (`lib/services/visibility.ts`). On the demo, every module has one published sample lesson (DQ1, D28); the other "Coming soon" samples are drafts and stay hidden.
 
 ## Images
 
