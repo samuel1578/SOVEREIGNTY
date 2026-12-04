@@ -6,7 +6,7 @@ import {reviewOn} from '../runtime-target'
 import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '../onboarding'
 import {valid} from './fields'
 import {publicArgs as args} from '../schemas/public'
-import {limit} from '../rate-limit'
+import {limitCaller} from '../rate-limit'
 
 export type SignUpInput={name:string;email:string;terms:boolean;answers:OnboardingAnswers;avatarUrl?:string}
 const clip=(v:unknown,n:number)=>typeof v==='string'?v.trim().slice(0,n)||undefined:undefined
@@ -20,14 +20,14 @@ export function checkAvatar(v?:string|null){
 
 // TODO(backend): Supabase Auth — signUp/signInWithOtp with the answers in user metadata; a trigger
 // writes the profile row. Payment (Stripe Checkout) can follow verification via `?intent=buy:tier-n`.
-export const startSignUp=(input:SignUpInput)=>result(()=>{
+export const startSignUp=(input:SignUpInput)=>result(async()=>{
   valid(args.startSignUp,[input])
   const name=clip(input.name,120),email=clip(input.email,254)?.toLowerCase()
   if(!name)throw new UserError('Please enter your name.')
   if(!email||!/^\S+@\S+\.\S+$/.test(email))throw new UserError('Please enter a valid email address.')
   if(!input.terms)throw new UserError('Please agree to the Terms and Privacy Policy to continue.')
   // F-14 — counted once the details are valid, so a typo doesn't use up an attempt.
-  limit('signUp',[clientIp()])
+  await limitCaller('signUp',email,clientIp())
   if(store.people.some(p=>p.email.toLowerCase()===email))throw new UserError('An account with this email already exists. Sign in instead.')
   const a=input.answers||{} as OnboardingAnswers
   const answers:OnboardingAnswers={

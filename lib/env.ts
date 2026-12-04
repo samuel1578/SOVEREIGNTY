@@ -14,9 +14,9 @@ import {mocksOn} from './runtime-target'
 export const SPRINTS=['5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8','5.9a','5.9b','5.10','5.11','5.12','5.13','5.14'] as const
 export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
-export const BACKEND_SPRINT:Sprint='5.1'
+export const BACKEND_SPRINT:Sprint='5.3'
 
-type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'
+type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'
 type Requirement=Sprint|'guard'|'optional'
 type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
 const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
@@ -43,6 +43,7 @@ export const ENV=[
   v('STRIPE_WEBHOOK_SECRET','server',true,'5.12','token'),
   v('NEXT_PUBLIC_CAL_LINK','public',false,'5.13','text'),
   v('RATE_LIMIT_SALT','server',true,'5.1','token'),
+  v('TRUSTED_PROXY_HOPS','server',false,'optional','hops'),
   v('ALERT_EMAIL_TO','server',false,'5.12','email'),
   v('ALERT_EMAIL_API_KEY','server',true,'5.12','token'),
   v('NEXT_PUBLIC_ANALYTICS_ID','public',false,'optional','text'),
@@ -75,6 +76,7 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
     case 'token':return TOKEN.test(value)
     case 'email':return z.email().max(254).safeParse(value).success
     case 'text':return value.length<=500&&!/\s/.test(value)
+    case 'hops':return /^[0-5]$/.test(value)
   }
 }
 const valueOf=(env:Readonly<Record<string,string|undefined>>,name:string)=>env[name]?.trim()||undefined

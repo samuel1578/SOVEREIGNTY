@@ -4,7 +4,7 @@
 -- Proves:
 --   a member reads only their own purchases, progress and profile; can't change their role or call set_role;
 --   can't write content, grant access or insert purchases; progress only for lessons they may play (F-14).
--- Run   : in the SQL Editor of the DEV project, after migrations 0000–0004 (the seed is optional). Self-contained;
+-- Run   : in the SQL Editor of the DEV project, after migrations 0000–0005 (the seed is optional). Self-contained;
 --         everything it creates is rolled back. "All pass" = the run ends with no error. A failure raises
 --         "N test(s) failed" (finish(true)); see supabase/tests/README.md.
 -- ============================================================================================================

@@ -30,7 +30,7 @@ function beacon(chunks:string[],length?:number){
   return {request:new Request('http://localhost/api/progress',{method:'POST',body,headers,duplex:'half'} as RequestInit),read}
 }
 const json=(v:unknown)=>JSON.stringify(v)
-const as=<T,>(id:Identity,fn:()=>Promise<T>,ip='203.0.113.7')=>runWith({cookies:{'rts-review':id},mockError:false,writes:[],ip},fn)
+const as=<T,>(id:Identity,fn:()=>Promise<T>,ip:string|null='203.0.113.7')=>runWith({cookies:{'rts-review':id},mockError:false,writes:[],ip:ip??undefined},fn)
 const TOO_MANY=copy('error.tooMany')
 
 describe('F-14 — POST /api/progress',()=>{
@@ -115,6 +115,26 @@ describe('F-14 — rate limits',()=>{
     expect(await as('member',()=>member.saveProgress('l1',999,false))).toEqual({ok:false,error:TOO_MANY})
     expect(store.progress['member:l1']).toBe(LIMITS.progress.max-1)
   })
+  it('sign-up with no client address: different emails do not share a count',async()=>{
+    for(let n=0;n<LIMITS.signUp.max*2;n++)
+      expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:`noaddr${n}@example.org`,terms:true,answers:{marketing:false}}),null)).ok).toBe(true)
+  })
+  it(`sign-up: the same email is limited to ${LIMITS.signUpEmail.max} even when the address changes`,async()=>{
+    const go=(n:number)=>as('visitor',()=>onboarding.startSignUp({name:'Sam',email:n%2?'Same@Example.org':'same@example.org',terms:true,answers:{marketing:false}}),`198.51.100.${n}`)
+    for(let n=0;n<LIMITS.signUpEmail.max;n++)expect((await go(n)).ok).toBe(true)
+    expect(await go(50)).toEqual({ok:false,error:TOO_MANY})
+    expect((await as('visitor',()=>onboarding.startSignUp({name:'Sam',email:'other@example.org',terms:true,answers:{marketing:false}}),'198.51.100.51')).ok).toBe(true)
+  })
+  it('contact with no client address: different emails do not share a count',async()=>{
+    for(let n=0;n<LIMITS.contact.max*2;n++)
+      expect((await as('visitor',()=>contact.sendContactMessage({name:'Sam',email:`noaddr${n}@example.org`,topic:TOPICS[0],message:'Hello, a question about the course.'}),null)).ok).toBe(true)
+  })
+  it(`contact: the same email is limited to ${LIMITS.contactEmail.max} even when the address changes`,async()=>{
+    const send=(n:number)=>as('visitor',()=>contact.sendContactMessage({name:'Sam',email:'sam@example.org',topic:TOPICS[0],message:'Hello, a question about the course.'}),`198.51.100.${n}`)
+    for(let n=0;n<LIMITS.contactEmail.max;n++)expect((await send(n)).ok).toBe(true)
+    expect(await send(50)).toEqual({ok:false,error:TOO_MANY})
+  })
+  it('the message is the site copy',()=>{expect(TOO_MANY).toBe('Too many attempts. Please try again later.')})
   it('a window ends',()=>{
     const t=0
     for(let n=0;n<LIMITS.contact.max;n++)expect(hit('contact',['a'],t).ok).toBe(true)
@@ -139,5 +159,14 @@ describe('clientAddress',()=>{
     expect(clientAddress(new Headers({'x-forwarded-for':'1.1.1.1, 203.0.113.7'}))).toBe('203.0.113.7')
     expect(clientAddress(new Headers({'x-real-ip':'203.0.113.8'}))).toBe('203.0.113.8')
     expect(clientAddress(new Headers())).toBeUndefined()
+  })
+  it('TRUSTED_PROXY_HOPS: the client is that many entries from the end',()=>{
+    const h=new Headers({'x-forwarded-for':'6.6.6.6, 203.0.113.7, 10.0.0.2'})
+    expect(clientAddress(h,1)).toBe('10.0.0.2')
+    expect(clientAddress(h,2)).toBe('203.0.113.7')
+    expect(clientAddress(new Headers({'x-forwarded-for':'203.0.113.7'}),2)).toBeUndefined()
+  })
+  it('0 hops trusts no forwarding header',()=>{
+    expect(clientAddress(new Headers({'x-forwarded-for':'203.0.113.7','x-real-ip':'203.0.113.8'}),0)).toBeUndefined()
   })
 })

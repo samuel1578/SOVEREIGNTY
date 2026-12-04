@@ -5,7 +5,7 @@
 --   anon sees published content only (F-18); anon and members without entitlement can't read r2_key or paid
 --   transcripts; entitled members can; archived tiers stay with their owners (D26); only staff read draft
 --   transcripts.
--- Run   : in the SQL Editor of the DEV project, after migrations 0000–0004 (the seed is optional). Self-contained;
+-- Run   : in the SQL Editor of the DEV project, after migrations 0000–0005 (the seed is optional). Self-contained;
 --         everything it creates is rolled back. "All pass" = the run ends with no error. A failure raises
 --         "N test(s) failed" (finish(true)); see supabase/tests/README.md.
 -- ============================================================================================================

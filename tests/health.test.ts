@@ -17,6 +17,7 @@ describe('GET /api/health',()=>{
   it('returns 200 with mocks off when the required variables are set',async()=>{
     flags.mocks=false
     vi.stubEnv('DEPLOY_TARGET','production');vi.stubEnv('NEXT_PUBLIC_SITE_URL','https://example.org');vi.stubEnv('RATE_LIMIT_SALT','made-up-salt-0123456789')
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL','https://made-up.supabase.co');vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','sb_publishable_made-up-1234');vi.stubEnv('SUPABASE_SECRET_KEY','sb_secret_made-up-5678')
     expect((await GET()).status).toBe(200)
   })
   it('returns 503 with mocks off and a required variable missing, and names nothing in the response',async()=>{

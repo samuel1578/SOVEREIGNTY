@@ -55,9 +55,11 @@ describe('env checks (made-up values)',()=>{
   })
   it(`with mocks off at ${BACKEND_SPRINT}, only the variables of reached sprints are required`,()=>{
     const required=ENV.filter(v=>isRequired(v,prod)).map(v=>v.name).sort()
-    expect(required).toEqual(['NEXT_PUBLIC_SITE_URL','RATE_LIMIT_SALT'])
-    expect(names(checkEnv({DEPLOY_TARGET:'production'},prod)).sort()).toEqual(['NEXT_PUBLIC_SITE_URL missing','RATE_LIMIT_SALT missing'])
-    expect(checkEnv({DEPLOY_TARGET:'production',NEXT_PUBLIC_SITE_URL:'https://example.org',RATE_LIMIT_SALT:'0123456789abcdef'},prod)).toEqual([])
+    const reached=['NEXT_PUBLIC_SITE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_SUPABASE_URL','RATE_LIMIT_SALT','SUPABASE_SECRET_KEY']
+    expect(required).toEqual(reached)
+    expect(names(checkEnv({DEPLOY_TARGET:'production'},prod)).sort()).toEqual(reached.map(n=>`${n} missing`))
+    expect(checkEnv({DEPLOY_TARGET:'production',NEXT_PUBLIC_SITE_URL:'https://example.org',RATE_LIMIT_SALT:'0123456789abcdef',
+      NEXT_PUBLIC_SUPABASE_URL:'https://made-up.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_made-up-1234',SUPABASE_SECRET_KEY:'sb_secret_made-up-5678'},prod)).toEqual([])
   })
   it('later sprints add their variables',()=>{
     const at=(sprint:typeof SPRINTS[number])=>ENV.filter(v=>isRequired(v,{...prod,sprint})).map(v=>v.name)
@@ -77,6 +79,8 @@ describe('env checks (made-up values)',()=>{
     ['RATE_LIMIT_SALT','short'],
     ['ALERT_EMAIL_TO','owner'],
     ['DEPLOY_TARGET','Production'],
+    ['TRUSTED_PROXY_HOPS','two'],
+    ['TRUSTED_PROXY_HOPS','9'],
   ] as [EnvName,string][])('a malformed %s is reported even when not yet required',(name,value)=>{
     expect(names(checkEnv({DEPLOY_TARGET:'local',[name]:value},{mocks:true,target:'local'}))).toContain(`${name} invalid`)
   })

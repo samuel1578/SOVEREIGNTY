@@ -26,7 +26,8 @@ const ctx=()=>als.getStore()
 /** `?mockUpload=stopped|processing-failed` on the calling page: simulates an image upload failure. */
 export const mockUpload=()=>mocksOn()?ctx()?.mockUpload:undefined
 /** The caller's address for rate limits. Callers without one share the `unknown` count. */
-export const clientIp=()=>ctx()?.ip||'unknown'
+/** The caller's address, if the request had one. No shared fallback value: callers decide what to do without one. */
+export const clientIp=():string|undefined=>ctx()?.ip||undefined
 /** Queue a cookie write; `withRequest` applies it to the response. Later reads in this request see it. */
 export function setCookie(name:string,value:string,maxAge?:number){const c=ctx();if(!c)return;c.writes.push({name,value,maxAge});if(maxAge===0)delete c.cookies[name];else c.cookies[name]=value}
 

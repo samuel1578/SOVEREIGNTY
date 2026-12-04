@@ -67,7 +67,7 @@
 | Follow-up: cover input hidden until 5.8 | Done | `components/admin/audio.tsx` |
 | Sprint 4.5 independent re-read | Done (4 Dec 2026), merged to `main` | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02, R-04 to R-07 open and scheduled |
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
-| Sprint 5.2 database and RLS | **Done in code** on `feat/sprint-5.2` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0004 and rollbacks, `seed.sql`, pgTAP tests 0001–0004 (92 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D35. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` (needs `npx supabase login`) |
+| Sprint 5.2 database and RLS | **Done in code** on `feat/sprint-5.2` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
 
 **Still pending, with what blocks it**
 

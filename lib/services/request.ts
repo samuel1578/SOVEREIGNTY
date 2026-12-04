@@ -2,16 +2,21 @@ import 'server-only'
 import {cookies,headers} from 'next/headers'
 import {runWith,type RequestContext} from './store'
 import {SITE_URL} from '../config'
+import {env} from '../env'
 // D6 — wraps every server action / route handler call: snapshots cookies, reads `?mockError=1` and `?mockUpload=…`
 // from the calling page (Referer), runs the service, then applies queued cookie writes.
 // TODO(backend): server-only — replace the cookie snapshot with the Supabase server client.
-/** Sprint 5.1 — the address the host's proxy saw: the LAST `X-Forwarded-For` entry (the one the proxy added; earlier
- *  entries are whatever the client sent), else `X-Real-IP`. Only used, hashed, as a rate-limit key.
- *  Unknown: Hostinger's proxy chain (PLAN.md §7). With more than one trusted proxy this must take an earlier entry. */
-export function clientAddress(h:Headers):string|undefined{
-  const last=h.get('x-forwarded-for')?.split(',').map(s=>s.trim()).filter(Boolean).at(-1)
-  return (last||h.get('x-real-ip')?.trim()||undefined)?.slice(0,64)
+/** The client's address as the host's proxies saw it, only ever used hashed as a rate-limit key (F-14).
+ *  TRUSTED_PROXY_HOPS (default 1) proxies each append one `X-Forwarded-For` entry, so the client is that many entries
+ *  from the end; anything earlier is whatever the client sent. `X-Real-IP` is used only without `X-Forwarded-For`.
+ *  0 hops trusts neither header. Unknown: Hostinger's proxy chain (PLAN.md §7). */
+export function clientAddress(h:Headers,hops=trustedHops()):string|undefined{
+  if(hops<1)return undefined
+  const list=h.get('x-forwarded-for')?.split(',').map(s=>s.trim()).filter(Boolean)??[]
+  const found=list.length?list.at(-hops):h.get('x-real-ip')?.trim()
+  return found?found.slice(0,64):undefined
 }
+const trustedHops=()=>Number(env('TRUSTED_PROXY_HOPS')??1)
 export async function withRequest<T>(fn:()=>Promise<T>):Promise<T>{
   const jar=await cookies(),h=await headers()
   let mockError=false,mockUpload:string|undefined

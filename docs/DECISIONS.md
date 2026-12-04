@@ -306,7 +306,7 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 
 ## D33 — D3 settled: staff sign in without a second factor; the role lives in the database (4 December 2026)
 
-**Decision.** D3 option 3 is settled. Owner and assistants sign in with a magic link or Google only. There is no MFA and no `aal2` check anywhere: the RLS helpers are `private.is_staff()`, `private.is_owner()`, `private."current_role"()` and `private.has_entitlement(tier)`, with no `*_mfa` variants. The role is always read from `public.profiles.role`, never from JWT claims the client can influence. Roles change only through `private.set_role` (owner only; the last owner can't be removed). User id, role and assurance are separate (F-22). The TOTP screen, the 6-digit mock and the aal2 gate in `secure()` are removed in Sprint 5.4.
+**Decision.** D3 option 3 is settled. Owner and assistants sign in with a magic link or Google only. There is no MFA and no `aal2` check anywhere: the RLS helpers are `private.is_staff()`, `private.is_owner()`, `private."current_role"()` (renamed `private.user_role()` by D36) and `private.has_entitlement(tier)`, with no `*_mfa` variants. The role is always read from `public.profiles.role`, never from JWT claims the client can influence. Roles change only through `private.set_role` (owner only; the last owner can't be removed). User id, role and assurance are separate (F-22). The TOTP screen, the 6-digit mock and the aal2 gate in `secure()` are removed in Sprint 5.4.
 **Also:** tiers are written by the owner only. SRS §8 let assistants edit tier copy, but the app (`setTierPrice`) is owner-only, and the database matches the app (D23).
 **Reason.** The client doesn't want a second phone or QR code (PLAN.md open question 10). Mitigations: short staff sessions, new-device alerts and owner-only sensitive actions (PLAN.md Sprint 5.4), and staff turning on 2-Step Verification for their email or Google account.
 **Where:** `supabase/migrations/0004_rls.sql`, PLAN.md Sprint 5.4 and §5, roadmap S1.P3–S1.P4. **Amends:** D3 decision table in PLAN.md.
@@ -324,6 +324,18 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Where:** `supabase/migrations/0004_rls.sql`.
 
 ---
+
+## D36 — Migration 0005: shared rate limits, per-email limits, audio follows its category (4 December 2026)
+
+**Decision.** (1) `private."current_role"()` is renamed `private.user_role()`; `is_staff`, `is_owner` and `can` are recreated on it and the old function is dropped (applied migrations are never edited). (2) A free-audio track is public only when the track and its category are both published. (3) Rate limits are counted in the database by `private.rate_limit_hit(key, max, window_seconds)`: one statement deletes expired rows and upserts the count, each row carries its own `expires_at` (windows differ per limit), and only `service_role` may call it (through `public.rate_limit_hit`). With mocks on (D6), or if the call fails, the count stays in process memory and the failure is logged. (4) Sign-up and contact are always limited per normalised email (sign-up 3 an hour, contact 5 an hour) and per client address when there is one; with no address there is no shared "unknown" count. The address is `TRUSTED_PROXY_HOPS` entries from the end of `X-Forwarded-For` (default 1; 0 trusts no forwarding header). The refusal reads "Too many attempts. Please try again later."
+**Reason.** A quoted keyword is easy to call wrongly. A published track in a draft category should not be reachable. Memory counts reset on restart and aren't shared between processes. A shared "unknown" bucket let one caller lock everyone without an address out, and per-address limits alone don't protect one inbox from repeated sign-up links.
+**Where:** `supabase/migrations/0005_followups.sql`, `supabase/tests/0005_followups.test.sql`, `lib/rate-limit.ts`, `lib/supabase/service.ts`, `lib/services/request.ts`, `tests/limits.test.ts`, `tests/rate-limit-db.test.ts`. **Amends:** D32, D33 (helper name).
+
+## D37 — The service-role client is never used for admin writes (4 December 2026)
+
+**Decision.** `SUPABASE_SECRET_KEY` and `lib/supabase/service.ts` are for server work no signed-in person does: shared rate limits, the Stripe webhook, staff invites and scheduled jobs. Admin writes (Sprint 5.5) and every member action use the signed-in user's own Supabase client, so RLS, column grants and the guard triggers (owner-only status, live transcripts, the last owner) apply to them.
+**Reason.** The service role bypasses RLS and the guard triggers treat it as trusted (0004). An admin write through it would skip every rule the pgTAP tests prove.
+**Where:** `lib/supabase/service.ts`, PLAN.md Sprint 5.5.
 
 ## Conflicts also resolved
 

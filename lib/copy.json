@@ -236,7 +236,7 @@
   "331": "- **Links:** `Use a different email` · `Resend link` (disabled for 60 seconds: `Resend in [s]s`)",
   "333": "**Errors**",
   "334": "- Invalid email: `Please enter a valid email address.`",
-  "335": "- Too many attempts: `Too many attempts. Please wait a minute and try again.`",
+  "335": "- Too many attempts: `Too many attempts. Please try again later.`",
   "336": "- Expired / used link: `That link has expired or was already used. Request a new one below.`",
   "337": "- Google failed: `Google sign-in didn't complete. Please try again.`",
   "339": "---",

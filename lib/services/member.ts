@@ -27,12 +27,12 @@ export const getEntitlement=(id:string)=>result(()=>{const [tierId]=valid(args.g
 export const getProgress=(id:string)=>result(()=>{const [lessonId]=valid(args.getProgress,[id]);return progressFor(lessonId)})
 // TODO(backend): Supabase — upsert member-scoped progress (also reached via `navigator.sendBeacon` on pagehide).
 // F-14 — session first, then shape, then the lesson: it must exist, be visible, and be a preview or owned. Else nothing is stored.
-export const saveProgress=(id:string,pos:number,complete:boolean)=>result(()=>{
+export const saveProgress=(id:string,pos:number,complete:boolean)=>result(async()=>{
   if(!session())return
   const [lessonId,position,done]=valid(args.saveProgress,[id,pos,complete])
   const l=store.lessons.find(x=>x.id===lessonId)
   if(!l||!lessonVisible(l)||!(l.isPreview||owned(l.tierId)))throw new UserError('Nothing here yet.')
-  limit('progress',[identity()])
+  await limit('progress',[identity()])
   const k=`${identity()}:${l.id}`;store.progress[k]=position;if(done)store.completed[k]=true
 })
 // TODO(backend): Supabase — read immutable purchase history.

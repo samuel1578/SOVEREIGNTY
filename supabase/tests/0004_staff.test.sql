@@ -5,7 +5,7 @@
 --   staff write content; an assistant can't change status, prices, tiers, entitlements, settings (except
 --   coaching) or team, can't touch live transcripts, and can't delete; the owner can do all of it; the last
 --   owner can't be removed; audit rows are written with the actor and never copy transcript text.
--- Run   : in the SQL Editor of the DEV project, after migrations 0000–0004 (the seed is optional). Self-contained;
+-- Run   : in the SQL Editor of the DEV project, after migrations 0000–0005 (the seed is optional). Self-contained;
 --         everything it creates is rolled back. "All pass" = the run ends with no error. A failure raises
 --         "N test(s) failed" (finish(true)); see supabase/tests/README.md.
 -- ============================================================================================================

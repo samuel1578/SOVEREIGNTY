@@ -6,7 +6,7 @@
 --   search_path ''; no MFA helper or aal check (D33); migrations recorded; currency, amount, mime, topic checks;
 --   unique (tier_id, slug) (R-01); lesson tier follows its module; published_at set once; new users are members
 --   with their sign-up answers (AUTH-02); status changes are audited.
--- Run   : in the SQL Editor of the DEV project, after migrations 0000–0004 (the seed is optional). Self-contained;
+-- Run   : in the SQL Editor of the DEV project, after migrations 0000–0005 (the seed is optional). Self-contained;
 --         everything it creates is rolled back. "All pass" = the run ends with no error. A failure raises
 --         "N test(s) failed" (finish(true)); see supabase/tests/README.md.
 -- ============================================================================================================
@@ -61,7 +61,7 @@ insert into public.site_settings (key, value) values ('contact', '{"email":"test
 select is((select count(*)::int from pg_tables where schemaname = 'public' and tablename = any(array['profiles','audio_categories','audio_tracks','tiers','tier_prices','course_modules','lessons','purchases','entitlements','lesson_progress','pages','site_settings','contact_messages'])), 13, 'every SRS §7 table and contact_messages exist');
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 0, 'RLS is on for every public table');
 select ok(not has_table_privilege('anon', 'private.audit_log', 'select') and not has_table_privilege('authenticated', 'private.audit_log', 'select') and not has_table_privilege('authenticated', 'private.stripe_events', 'select') and not has_table_privilege('authenticated', 'private.rate_limits', 'insert') and not has_table_privilege('anon', 'private.schema_migrations', 'select'), 'private tables are closed to the Data API roles');
-select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('current_role','is_staff','is_owner','has_entitlement','can') and p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']), 5, 'helpers are security definer, stable, search_path empty');
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('user_role','is_staff','is_owner','has_entitlement','can') and p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']), 5, 'helpers are security definer, stable, search_path empty');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('private','public') and p.proname ilike '%mfa%'), 0, 'no MFA helpers (D33)');
 select is((select count(*)::int from pg_proc p where p.prosrc ilike '%aal%' and p.pronamespace in (select oid from pg_namespace where nspname in ('private','public'))), 0, 'no function checks aal (D33)');
 select results_eq('select version from private.schema_migrations where version <= ''0004'' order by version', array['0000','0001','0002','0003','0004'], 'migrations 0000-0004 are recorded');

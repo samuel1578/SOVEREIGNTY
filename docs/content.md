@@ -332,7 +332,7 @@ One template, three colour themes: **Tier 1 = brown · Tier 2 = white · Tier 3 
 
 **Errors**
 - Invalid email: `Please enter a valid email address.`
-- Too many attempts: `Too many attempts. Please wait a minute and try again.`
+- Too many attempts: `Too many attempts. Please try again later.`
 - Expired / used link: `That link has expired or was already used. Request a new one below.`
 - Google failed: `Google sign-in didn't complete. Please try again.`
 

@@ -26,9 +26,14 @@ jobs:
           DEPLOY_TARGET: local
           NEXT_PUBLIC_USE_MOCKS: 'true'
       # SECURITY-REVIEW.md R-03 — the production build: mocks and review mode unset, so code that only breaks with
-      # mocks off fails here and not on the host. No service keys are needed to build.
+      # mocks off fails here and not on the host. The Supabase values and salt are well-formed PLACEHOLDERS (not
+      # secrets): required from Sprint 5.3 (lib/env.ts) so the build runs with a complete-looking environment.
       - name: Build (production, mocks off)
         run: pnpm build
         env:
           NEXT_PUBLIC_SITE_URL: https://example.invalid
           DEPLOY_TARGET: production
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable
+          SUPABASE_SECRET_KEY: ci-placeholder-not-a-key
+          RATE_LIMIT_SALT: ci-placeholder-salt-not-secret
