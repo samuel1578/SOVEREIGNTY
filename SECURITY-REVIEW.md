@@ -2,7 +2,7 @@
 
 **Date:** 30 November 2026. **Reviewed:** working tree on `main` @ `219c220`, including the uncommitted Phase 3 and Phase 4 changes.
 
-**Update, 30 November 2026.** F-01 to F-09, F-12, F-13 and F-18 are fixed; see the Status column in section 2. Verdicts (a) and (b) below describe the code before the fixes. An independent re-read (PLAN.md Sprint 4.5) is still owed before Phase 5.
+**Update, 30 November 2026.** F-01 to F-09, F-12, F-13 and F-18 are fixed; see the Status column in section 2. Verdicts (a) and (b) below describe the code before the fixes. The independent re-read (PLAN.md Sprint 4.5) was done on 4 December 2026; see section 7. Its one High finding (R-01) is fixed and tested.
 
 **Independence.** The reviewer wrote the Sprint 4.1–4.3 code (media service, upload contract, mock image route, Images screens) in the same session. That part is a self-review, and three findings below (F-05, F-06, F-11) are the reviewer's own mistakes. Have someone else re-read `lib/services/media.ts` before Phase 5.
 
@@ -581,3 +581,58 @@ Before any Supabase, R2 or Stripe code is written:
 - [ ] F-17, F-18: tier status defined; RLS hides drafts; checkout and webhook re-check status and ownership.
 - [ ] A permission test for each role against each action, including hostile arguments (extra fields, wrong types, `__proto__`, another user's id). Today's tests cover expected input only.
 - [ ] The demo is behind a password, or uploads, sign-up and the contact form are closed on it.
+
+## 7. Independent re-read (PLAN.md Sprint 4.5), 4 December 2026
+
+**Reviewer and scope.** A fresh session that did not write the code, working from commit `619f8a3` (branch `security/sprint-4.5`). Files re-read in full: `lib/services/admin.ts`, `lib/services/media.ts`, `lib/schemas/admin.ts`, `lib/services/fields.ts`, `lib/services/visibility.ts`, `lib/redirect.ts`, `lib/env-guard.mjs`. Followed as needed: `lib/services/store.ts`, `lib/config.ts`, `lib/runtime-target.ts`, `lib/permissions.ts`, `lib/identity.ts`, `proxy.ts`, `next.config.mjs`, `lib/services/courses.ts`, `lib/services/audio.ts`, `.github/workflows/ci.yml`.
+
+**Method.** *Executed* means sent to the real Server Actions in a throwaway vitest file (deleted afterwards), as an assistant or owner, with hand-made arguments. *Read* means confirmed from the code only.
+
+### 7.1 Findings
+
+| ID | Severity | File | Issue | Status |
+|---|---|---|---|---|
+| R-01 | **High** | `lib/services/admin.ts` (`saveLesson`), `lib/services/courses.ts` (`getLesson`) | An assistant can take a live lesson page offline | **Fixed.** `tests/admin-fields.test.ts` ("R-01") |
+| R-02 | Medium | `proxy.ts`, `lib/env-guard.mjs`, `lib/runtime-target.ts` | `DEPLOY_TARGET=local` has no password and is accepted on any host | Open: before any hosted deploy (S8.P1) |
+| R-03 | Low | `.github/workflows/ci.yml` | CI builds only `local`; the §6 F-04 item says CI builds production | Open: 5.1 |
+| R-04 | Low | `lib/services/admin.ts` (`saveSiteSettings`) | A save with some keys erases the others | Open: 5.5 |
+| R-05 | Info | `lib/services/admin.ts` (`approveTranscript`) | Approval stores the text sent by the client, not the stored draft | Open: 5.5 / 5.9a |
+| R-06 | Info | `lib/services/admin.ts` (`grantAccess`) | Accepts any id, including the review identity `visitor` | Covered by F-22 (5.2) |
+| R-07 | Info | `lib/services/admin.ts` (`saveModule`, `saveCategory`) | The owner sets `status` through a save, against the D3 rule "never set publish state in a save" | Decide in 5.5 |
+
+**R-01. An assistant can take a live lesson page offline (High). Executed.**
+- *Cause.* A new lesson's slug is its id (`saveLesson`), lesson slugs were not unique within a tier, and `getLesson` returned the first lesson with that tier and slug, visible or not.
+- *Attack path.* As an assistant: `saveLesson({id:'trial-lesson',tierId:'tier-1',moduleId:'m1',title:'x',summary:''})` creates a draft whose slug equals the live lesson `l1`. Then `reorder('lessons','trial-lesson','l1')` puts it first. A visitor's `getLesson('tier-1','trial-lesson')` then returned `null`, so the live (and paid-for) lesson page answered "not found" for everyone, owners included. This is unpublishing without `setStatus`, the same class as F-01.
+- *Fix.* `saveLesson` refuses a slug already used by another lesson in the target tier, for new lessons and for moves between tiers, for every role. `getLesson` looks up only a visible lesson, so a clash that reaches the data by another route still can't hide a live one.
+- *Regression tests.* Three tests in `tests/admin-fields.test.ts` ("R-01 lesson slugs are unique within a tier"). All three failed before the fix, on their own assertions, and pass after it. The executed attack was re-run after the fix and the live lesson stayed visible.
+- *For 5.2.* Add `unique (tier_id, slug)` on `lessons` so the database enforces it too.
+
+**R-02. `local` is unrestricted wherever it runs (Medium). Read.**
+- `proxy.ts` asks for the preview password only when the running `DEPLOY_TARGET` is `preview`. `mocksOn()` and `reviewOn()` accept `local` or `preview` at both build time and run time. The start-time guard (`next.config.mjs`) accepts `local` with no other condition.
+- *Attack path.* A host started with `DEPLOY_TARGET=local` serves review mode publicly with no password. That covers a `preview` build run with `local`, or a `local` build. Anyone picks "Owner", types any 6 digits, and reads every sign-up answer and contact message (F-13 again). The developer's own `.env.local` holds exactly `DEPLOY_TARGET=local`, `NEXT_PUBLIC_REVIEW=1` and `NEXT_PUBLIC_USE_MOCKS=true`, so pasting it into a host's environment panel is the realistic way in.
+- *Not High,* because it needs a wrong but valid value set on a host, where F-04 failed open on a missing one.
+- *Fix options.* Allow `local` only under `next dev`. Or ask for the preview password on both demo targets whenever it is set, and make the hosted build refuse `local`. The Host header can't be used to tell "local" apart, because the client controls it.
+
+**R-03. CI never builds production (Low). Read.** `ci.yml` builds with `DEPLOY_TARGET=local` and mocks on. A production build (mocks and review unset) is never compiled or tested in CI, so code that only breaks with mocks off is first seen on the host. Add a second build step with `DEPLOY_TARGET=production` in 5.1.
+
+**R-04. `saveSiteSettings` replaces the whole object (Low). Executed.** Saving `{'Contact email':…}` after `{'Contact email':…,'Social links':…}` left only the email. This is owner-only data loss, not an escalation. Merge, or require every key, when settings are persisted (5.5).
+
+**R-05. Approval takes the client's text (Info). Executed.** `approveTranscript(id, md)` stores `md`, not the draft saved by `saveTranscript`. On unpublished items an assistant can already save any draft and approve it (DQ2), so this adds no power today. The real implementation should approve a stored draft by version, as its TODO says, so the text the owner reviewed is the text that goes live.
+
+**R-06. `grantAccess` accepts the review identity `visitor` (Info). Read.** `store.access` is keyed by identity, so the owner granting to `visitor` opens the tier to every anonymous visitor. This is mock-only and owner-only, and it ends with real user ids and a foreign key (F-22, 5.2).
+
+**R-07. Status inside saves (Info). Read.** `saveModule` and `saveCategory` let the owner, and only the owner, set `status` in a save. That is safe today but contradicts the D3 rule. Either move it to an owner-only status action or record the exception in `docs/DECISIONS.md`.
+
+### 7.2 Rules that held
+
+- **Field lists (F-01, F-03).** `checkFields` runs before `valid` on every save, the schemas are strict, and only named fields are written. Unknown, owner-only and live-placement fields were refused for assistants.
+- **Transcripts (F-02).** Live transcripts are owner-only (`guardTranscript`, flag off). Draft and approved text are separate, and `publicTranscript` strips the draft.
+- **Visibility (F-18).** Lessons need lesson, module and tier to be published, with the archived-tier owner exception.
+- **Redirects (F-07).** `safeNext` was fuzzed with 21 payloads, including `/a/..//evil.com`, `%2e%2e`, encoded and Unicode slashes, `/.//`, backslashes and control characters. None left the site's origin.
+- **Build guard (F-04).** It fails closed on a missing, misspelt or case-changed target. Production refuses review mode and mocks. `RTS_BUILD_TARGET`, `REVIEW` and `USE_MOCKS` are fixed at build time, and the running target is checked again.
+- **Preview password (F-13).** It is checked on every path, compared in constant time on hashes, and returns 503 when a credential is missing.
+- **Images.** Every action checks role and secure session before parsing. Keyed stores have no prototype, slot keys are looked up in a `Map`, the ticket is spent before the body is read (F-05), and only finalised, hash-matched bytes are served.
+
+### 7.3 Gate result
+
+PLAN.md Sprint 4.5 acceptance: findings are written down with attack paths, and **every High finding (R-01) is fixed and has a regression test.** The gate is **passed** for starting Phase 5. Most of the items still open in section 6 are scheduled inside Phase 5 itself (5.1, 5.2, 5.4, 5.5, 5.6, 5.11), and each phase must close its own before it is marked done.

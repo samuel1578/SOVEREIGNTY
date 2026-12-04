@@ -65,6 +65,7 @@
 | Follow-up: transcript draft and approved text kept apart | Done | `lib/types.ts`, `lib/services/admin.ts`, `lib/services/visibility.ts`, `tests/public-reads.test.ts` |
 | Follow-up: module publish control | Done | `components/admin/courses.tsx` |
 | Follow-up: cover input hidden until 5.8 | Done | `components/admin/audio.tsx` |
+| Sprint 4.5 independent re-read | Done (4 Dec 2026) | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02 to R-07 open and scheduled |
 
 **Still pending, with what blocks it**
 
@@ -78,7 +79,7 @@
 | V2 palette (Sprint 2.3) | D1 |
 | R2 text size (Sprint 3.3) | V2 first. The mini player and purchase bar heights are fixed (`--mini-size`, `--buy-size` in `app/globals.css`) and must scale with the text |
 | Sprint 2.2 "Preview only" labels | Conditional: only if she sees another mock demo |
-| Phase 5 | Sprint 4.5 (independent re-read), then her accounts |
+| Phase 5 | Sprint 4.5 passed (4 Dec 2026). Supabase and R2 keys are in `.env.local`; Stripe, Cal.com, Brevo and transcription keys are still owed |
 
 **Demo note.** Every module of every published tier has at least one published sample lesson (DQ1, D28): Module 1 shows one and Module 2 shows one. The remaining "Coming soon" sample lessons are drafts and stay hidden from the public (F-18).
 
@@ -558,6 +559,7 @@ The current contract, with the read models and the security notes, is `lib/media
 - **Goal:** someone who did not write the code confirms it. `SECURITY-REVIEW.md` was partly a self-review.
 - **Task:** in a fresh session, with no access to the session that wrote them, re-read `lib/services/admin.ts`, `lib/services/media.ts`, `lib/schemas/admin.ts`, `lib/services/fields.ts`, `lib/services/visibility.ts`, `lib/redirect.ts` and `lib/env-guard.mjs`. Try to break each rule and record the findings.
 - **Acceptance:** the findings are written down with attack paths. **Phase 5 does not start until every High finding is fixed and has a regression test.**
+- **Status (4 Dec 2026): passed.** See `SECURITY-REVIEW.md` section 7. Before any hosted deploy, also close R-02 (`DEPLOY_TARGET=local` has no password on a host).
 
 #### Environments
 `DEPLOY_TARGET` is required for every build and every start, with no default (`lib/env-guard.mjs`, `.env.example`).

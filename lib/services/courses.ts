@@ -12,4 +12,4 @@ export const listModules=(id:string)=>result(()=>store.modules.filter(m=>m.tierI
 // TODO(backend): Supabase — expose outline metadata, never unreleased transcript bodies.
 export const listLessons=(id:string)=>result(()=>store.lessons.filter(l=>l.tierId===id&&lessonVisible(l)).sort((a,b)=>a.sortOrder-b.sortOrder).map(l=>publicTranscript(l,false)))
 // TODO(backend): Supabase RLS — fetch lesson details after entitlement check.
-export const getLesson=(key:string,slug:string)=>result(()=>{const l=store.lessons.find(l=>l.tierId===key&&l.slug===slug);return lessonVisible(l)?{...publicTranscript(l,l.isPreview||!!store.access[identity()]?.includes(key)),moduleTitle:store.modules.find(m=>m.id===l.moduleId)?.title||''}:null})
+export const getLesson=(key:string,slug:string)=>result(()=>{const l=store.lessons.find(l=>l.tierId===key&&l.slug===slug&&lessonVisible(l));return lessonVisible(l)?{...publicTranscript(l,l.isPreview||!!store.access[identity()]?.includes(key)),moduleTitle:store.modules.find(m=>m.id===l.moduleId)?.title||''}:null})

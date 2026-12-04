@@ -64,6 +64,9 @@ export const saveLesson=(input:LessonInput)=>result(()=>{
   const [{id,tierId,moduleId,title,summary,sortOrder,isPreview,uploadKey,durationSeconds}]=valid(args.saveLesson,[input])
   const l=store.lessons.find(x=>x.id===id)
   if(!store.modules.some(m=>m.id===moduleId&&m.tierId===tierId)||!l&&item(id))throw new UserError(MISSING)
+  // Sprint 4.5 R-01 — the public address is tier + slug, so a slug is unique within its tier. A new lesson's slug is its id.
+  const slug=l?.slug??id
+  if(store.lessons.some(x=>x.id!==id&&x.tierId===tierId&&x.slug===slug))throw new UserError('Another lesson in this tier already uses this address.')
   if(l){
     checkLive(l.status==='published',l,{tierId,moduleId,uploadKey,durationSeconds},['tierId','moduleId','uploadKey','durationSeconds'])
     Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptStatus:'processing'})})

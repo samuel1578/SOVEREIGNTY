@@ -178,3 +178,32 @@ describe('F-02 transcripts of live content', ()=>{
     expect((await as('member',admin.approveTranscript,audio().id,'x')).ok).toBe(false)
   })
 })
+
+// Sprint 4.5 re-read R-01 — a new lesson's slug is its id, so a draft could reuse a live lesson's slug in the same
+// tier. After `reorder` put it first, `getLesson` found the draft and the live page answered "not found".
+describe('R-01 lesson slugs are unique within a tier',()=>{
+  const live=()=>store.lessons.find(l=>l.status==='published')!
+  it('a new lesson cannot take the slug of a lesson in the same tier, for anyone',async()=>{
+    for(const who of ['assistant','owner'] as const){
+      const l=live(),n=store.lessons.length
+      const r=await as(who,admin.saveLesson,{id:l.slug,tierId:l.tierId,moduleId:l.moduleId,title:'x',summary:''})
+      expect(r.ok).toBe(false)
+      expect(store.lessons.length).toBe(n)
+    }
+  })
+  it('a lesson cannot move into a tier where its slug is taken',async()=>{
+    const l=live(),other=store.lessons.find(x=>x.id!==l.id&&x.status==='draft')!
+    other.slug=l.slug;other.tierId='tier-2'
+    const m=store.modules.find(x=>x.tierId===l.tierId)!
+    const r=await as('owner',admin.saveLesson,{id:other.id,tierId:l.tierId,moduleId:m.id,title:'x',summary:''})
+    expect(r.ok).toBe(false)
+    expect(other.tierId).toBe('tier-2')
+  })
+  it('a visitor still gets the live lesson when a draft with the same slug sorts first',async()=>{
+    const l=live()
+    store.lessons.unshift({...l,id:'shadow',status:'draft',title:'shadow'})
+    req.cookies=[]
+    const r=await getLesson(l.tierId,l.slug)
+    expect(r.ok&&r.data?.id).toBe(l.id)
+  })
+})
