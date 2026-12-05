@@ -14,6 +14,14 @@
 - Owner-only transcript approval is the default until she answers open question 6.
 - Cross-references updated.
 
+**Revision (5 Dec 2026): everything editable, edited in place (D39)**
+- **5.5:** now includes the `site_copy` schema, `publish_page`, revisions, the per-page cached read path and the async `copy()` refactor. `public.pages` and Admin → Pages are retired.
+- **5.6/5.7:** `image_slots` gets draft and published columns, `image_slot_revisions` and `slots:<page>` tags. There is no slot seed.
+- **New Sprint 5.7a: Visual site editor.**
+- **5.14:** covers editing, publishing, history and restore.
+- **§4, §5 and §7:** updated for 5.7a.
+- **§6:** open question 2 is answered.
+
 **How this was checked.** I read the source files, not only the graphify index. Every status below cites a file, and line numbers are given where they help. "Assumption" marks anything I inferred rather than read. "Unknown" says what would settle it.
 
 **Relationship to `docs/PRODUCTION_ROADMAP.md`.** That roadmap (34 phases, all `todo`) is still the backend build order. This plan puts the client's feedback in front of it, so UI fidelity comes first. Phase 5 below maps each B-item to the roadmap phases it absorbs. Note that `docs/` is git-ignored (`.gitignore` last lines), so `docs/content.md`, `docs/DECISIONS.md` and the roadmap exist only on this machine. Sprint 0.1 fixes that.
@@ -680,20 +688,68 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 - **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles: a verified staff session whose role is read from `profiles.role`. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
 
 #### Sprint 5.5 — CMS persistence (roadmap S3.P1–S3.P4)
-- **Goal:** admin saves (pages, settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only).
+- **Goal:** admin saves (site copy as draft and publish (D39), settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only).
 - **Acceptance (manual):** an edit survives a redeploy. As assistant, a publish attempt is refused by the database, not only hidden in the UI.
 - **Tier controls (required before the client manages tiers herself).** Owner-only **Publish tier**, **Unpublish tier** and **Archive tier** in Admin → Courses, next to the module controls (`components/admin/courses.tsx`). Nothing can change a tier's status today. Acceptance: the owner can change it; for an assistant the controls are hidden and the action is refused; public visibility follows the status through the existing `lib/services/visibility.ts`. Tests cover each status and role.
 - **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
-- **Split rule:** split into "content (tiers, modules, lessons, pages)" and "people and settings (members, team, activity, messages, settings)".
+- **Site copy: everything editable, stored as overrides (D39).** No editor UI in this sprint; that is 5.7a.
+  - **Registry.**
+    - Each `lib/copy.ts` entry gains `label`, `page`, `section`, `kind` (`text` | `longtext` | `markdown` | `seo`) and `maxLength`. Some also get `required`, or `editable: false` (error and system messages, admin UI text).
+    - The registry also takes in the text that is still hard-coded: `nav` and `legalNames` in `lib/editorial.ts`, and literals in components such as "Book a session", "Last updated: [DATE]" and "Questions? Email [CONTACT EMAIL]".
+    - Compound values become separate keys:
+      - `courses.step.*` and `courses.faq.*` are split on `**` by the component; they become a label key and a body key.
+      - `contact.topics` and `admin.messages.tabs`/`columns` are delimited lists; they become one key per item.
+    - Nav entries keep a fixed slug: the href comes from the slug, never from the editable label (today it is `'/'+label.toLowerCase()`).
+  - **Schema** (next migration, with its rollback and pgTAP file):
+    - `site_copy(key text pk, page text not null, draft_value text, published_value text, updated_by → profiles, updated_at, published_at)`.
+      - `null` means "use the code default". `draft_value` differing from `published_value` means "unpublished change".
+      - The key format is checked, and so is a hard length cap (the per-key limits live in the registry).
+    - `site_copy_revisions(id, key, page, value, published_by, published_at)`, append-only.
+    - No seed.
+  - **RLS:**
+    - anon and members may select `key, page, published_value` only, through a column grant (as in D35).
+    - Staff may select all columns.
+    - Staff may insert or update `draft_value`. On legal keys only the owner may (the `page` in `privacy`/`terms`/`disclaimer`/`refunds`).
+    - Nobody writes `published_value` directly.
+  - **`public.publish_page(page text)`**, owner only, security definer, `private.is_owner()` checked first:
+    - In one transaction, it copies `draft_value` to `published_value` for the page's changed rows (and its `image_slots`, from 5.6).
+    - It writes one revision per changed key and stamps `published_at`.
+    - It returns the keys it published.
+    - `discard_page(page)` resets the drafts to the published values.
+    - `restore_revision(id)` writes the revision's value as a new **draft**; it does not publish.
+  - **Read path:**
+    - `getPageCopy(page)` is `'use cache'` with `cacheTag('copy:'+page)`. It uses the anon client (cookie-less) and makes one query per page. It returns `Record<key,string>`: the code defaults with the published overrides on top.
+    - `copy:global` covers the header, footer and nav.
+    - Server components `await getPageCopy(page)`. Client components get their strings by props or a `CopyProvider` context. No per-key queries.
+    - Non-editable keys keep a synchronous `defaultCopy(key)` (rate-limit, auth and contact error messages in `lib/rate-limit.ts`, `lib/services/auth.ts`, `lib/contact.ts`).
+    - `lib/editorial.ts` `titles` and `pages`, which are computed at module load today, become per-page reads.
+  - **Writes:**
+    - `saveCopyDraft(key, value, expectedUpdatedAt)` validates against the registry (D39 §6) and refuses a stale `expectedUpdatedAt` with a `conflict` result. It touches no public tag.
+    - `publishPage(page)` calls the RPC, then `updateTag('copy:'+page)` (and `slots:`+page, and `copy:global` when the page is `global`).
+    - Every write uses the signed-in user's client (D37).
+  - **Retire `public.pages`** (body, title, SEO) and the Admin → Pages "Save and publish" screen (`components/admin/settings.tsx` `Pages`, `savePage`). Their text is in `site_copy` now. Drop the table in the same migration, which is safe because it holds no data yet. `site_settings` stays for structured settings (contact email, social links, coaching link).
+  - **Acceptance:**
+    - With an empty `site_copy`, every page renders exactly as today and `tests/verbatim.test.ts` passes.
+    - An assistant's draft never appears on the public page, and their `publish_page` call is refused by the database.
+    - The owner's publish shows on the public page within seconds and expires only that page's tag.
+    - pgTAP proves:
+      - anon reads published values only
+      - members can't write
+      - an assistant can't publish
+      - the owner can
+      - every publish writes revisions
+      - a restore creates a draft and doesn't go live
+- **Split rule:** split into "content (tiers, modules, lessons, site copy)" and "people and settings (members, team, activity, messages, settings)". If it is still too big, give site copy a sprint of its own: 5.5c.
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
 - **Goal:** the A1 mock is swapped for the real backend.
 - **Evaluation of the proposed architecture against this codebase:**
   - **Schema:**
     - `media_assets(id uuid pk, status, original_name, mime check in (jpeg,png,webp,avif), bytes, width, height, variants jsonb, r2_prefix, created_by → profiles, created_at, deleted_at)`
-    - `image_slots(key text pk, section, asset_id → media_assets on delete restrict, alt text not null check (decorative or length>0), focal_x, focal_y numeric check 0..1, updated_by, updated_at)`
+    - `image_slots(key text pk, page, draft_asset_id and published_asset_id → media_assets on delete restrict, draft_alt and published_alt (published: not null, check decorative or length>0), draft_focal_x/y and published_focal_x/y numeric check 0..1, updated_by, updated_at, published_at)`. **D39:** a row holds only edits (no row means the slot's default), drafts go live only through `public.publish_page(page)`, and `page` is the editor page the slot is published with. Shared slots belong to one page: tier photos to `courses`, audio fallback art to `listen`. `library.*` and `admin.hero` are edited in Admin → Images, because the preview can't show a member's library.
+    - `image_slot_revisions(id, key, asset_id → media_assets on delete restrict, alt, focal_x, focal_y, published_by, published_at)`, written by `publish_page`. This replaces the mock's `SlotHistoryEntry` list, and a restore writes a draft. The cleanup job never removes an asset a revision references.
   - **RLS:**
-    - `image_slots`: select for anon (public read of key, asset, alt, focal); insert/update for `is_owner()`, plus assistant if D5 allows.
+    - `image_slots`: select for anon of the `published_*` columns only (column grant); staff select all. Insert/update of the `draft_*` columns for `is_owner()`, plus assistant if D5 allows (D23 default: owner only). Nobody writes `published_*` directly.
     - `media_assets`: select and insert for staff; status updates only by the service role (finalise); no hard delete for staff.
   - **Presigned PUT route:** `POST /api/images/presign` (Route Handler, Node runtime).
     - **F-19:** store the ticket with user, slot, size, type and expiry. Finalise refuses another user's ticket and an expired one. Decide whether an asset may fill a slot other than the one it was requested for (today it may). Acceptance: a test for another user, another slot and an expired ticket.
@@ -722,12 +778,12 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - Remove Unsplash/Pexels from `remotePatterns` and CSP (`next.config.mjs:7,41`).
   - **Revalidation:**
     - Next 16 `revalidateTag(tag, profile)` now requires a profile; calling it without a second argument is deprecated.
-    - In Server Actions, use `updateTag('slot:'+key)`, as the code already does (`app/actions/admin.ts:10`).
-    - Public slot reads use `'use cache'` + `cacheTag('slot:'+key,'images')`, like `lib/services/public.ts`.
+    - **D39:** a draft change touches no public tag. Publishing calls `updateTag('slots:'+page)`, which replaces today's `updateTag('slot:'+key)` in `app/actions/media.ts`.
+    - Public slot reads are per page: `'use cache'` with `cacheTag('slots:'+page)`, using the anon client and published columns only. Today `getPublicImages` in `lib/services/public.ts` reads every slot under the `images` tag. A page that renders a shared slot group (for example tier photos on Home) also tags that group's page.
   - **Soft delete:**
     - Set `deleted_at` and hide the asset from the picker. A later cleanup job removes the R2 objects.
     - Deletion is blocked while any `image_slots.asset_id` references it (FK `restrict`, plus a friendly `in-use` error naming the slots).
-  - **Seed:** a migration inserts one `image_slots` row per Sprint 2.1 inventory row (except logos, avatars and videos) with `asset_id null`. The UI falls back to `ImageSlotDef.defaultSrc`.
+  - **No seed (D39).** A missing `image_slots` row means the slot's default (`ImageSlotDef.defaultSrc`), the same rule as copy. `slotDefs` in `lib/home-media.ts` stays the registry.
   - **sharp on Hostinger: Unknown.**
     - sharp ships prebuilt Linux binaries (x64 glibc/musl), and Next's own image optimiser depends on it. If `next/image` works on the current Hostinger deploy, sharp very likely loads.
     - **Memory: Unknown** from the repo or docs. Rough figures: a 24-megapixel JPEG decodes to about 70–100 MB of pixel data, with peaks of a few hundred MB while resizing.
@@ -744,14 +800,79 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 #### Sprint 5.7 — B2b: serving route, loader, slot wiring
 - **Tasks:**
   - The `/img` route and the custom loader.
-  - `getImage(key)` reading from the DB, with `updateTag` per slot.
-  - The soft-delete guard and the seed migration.
+  - `getImage(key)` reads **published** values from the per-page cached read (`slots:<page>`). Drafts are read only in 5.7a preview.
+  - Admin → Images saves a draft. Publishing is `publish_page(page)` (owner), and it expires `slots:<page>`.
+  - The soft-delete guard. An asset used by a slot's draft or published value is in use, and deleting it is refused. An asset referenced only by a revision may be soft-deleted, but the cleanup job keeps its R2 objects so the revision can still be restored.
   - Remove the placeholder hosts.
 - **Acceptance (manual):**
-  - Replace the Philosophy hero in admin and the public page shows it within seconds.
+  - Replace the Philosophy hero in admin: the public page is unchanged until the owner publishes the Philosophy page, then shows it within seconds.
   - The response header shows `immutable`.
   - Deleting an in-use image is refused, naming the slot.
   - A photo with GPS EXIF downloaded from `/img/...` has no GPS data.
+
+#### Sprint 5.7a — Visual site editor (D39)
+- **Goal:** the owner and assistants edit every editable text and image on the real page, in the site's own look, and the owner publishes page by page.
+- **Depends on:** 5.4 (verified staff sign-in), 5.5 (`site_copy`, `publish_page`, per-page reads) and 5.7 (image slots with draft and publish).
+- **Preview route and draft mode:**
+  - `POST /api/preview` (Route Handler) verifies the staff session (role read from `profiles.role`, D33) before calling `draftMode().enable()`. Exit is a Server Action that calls `disable()`. Neither runs inside a cache scope.
+  - The iframe loads `/preview/<path>`. `proxy.ts` re-checks the staff role on **every** request and rewrites to the public page with an internal "preview" request header.
+  - Drafts render only when draft mode is on, the request came through `/preview` **and** the staff check passed. The draft cookie on its own, or a public URL, renders published content.
+  - Drafts are read outside `'use cache'`, using the staff member's own client. The bundled Next docs don't allow `cookies()` inside a cache scope.
+  - **Headers on `/preview/*` only:**
+    - `Content-Security-Policy` with `frame-ancestors 'self'`
+    - `X-Frame-Options: SAMEORIGIN`
+    - `X-Robots-Tag: noindex, nofollow`
+    - `Cache-Control: private, no-store`
+
+    Every other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. In `next.config.mjs`, the global rule excludes `/preview/` and a second rule covers it.
+  - Links inside the frame are intercepted by the bridge script and sent to the shell, which loads `/preview/<new path>`. A plain public URL can't be framed.
+- **Markers:**
+  - `EditableText` and `EditableImage` wrap each editable field.
+  - Outside preview they render their children unchanged: no extra element, no attributes, no client code. A test renders a public page and finds no editor markup.
+  - In preview they add `data-edit-key`/`data-edit-slot` and section ids.
+  - The bridge script loads only in the preview layout, so it never ships in public bundles.
+- **Shell (admin route, e.g. `/admin/site`):**
+  - **Navigation:**
+    - Breadcrumbs: Site → Page → Section → Field.
+    - A page list (Site level).
+    - A "Sections on this page" list that scrolls the frame to the section and highlights it.
+    - A "Fields in this section" list. Every field can be reached from here without pointing into the frame, which is the keyboard and screen-reader path.
+  - **Editing:**
+    - Short text (`text`, `seo`) is edited inline.
+    - Long text and Markdown (`longtext`, `markdown`) open in a side panel with a live preview. On a phone it is a bottom sheet.
+    - The image panel has upload (5.6 flow), focal point and alt text.
+    - A desktop/mobile width toggle sets the frame width.
+  - **Saving:**
+    - Debounced autosave to the draft (`saveCopyDraft` with `expectedUpdatedAt`). The frame updates at once and then refreshes.
+    - An unpublished-changes bar shows the count of changed fields on this page, with **Publish page** (owner only; hidden and refused for assistants), **Discard** and **History** (list revisions per field; Restore makes a draft).
+  - **States, all required:**
+    - loading (frame and panel)
+    - empty (a field still on its default shows "Default text" and can be reset to it)
+    - error (save failed, with retry; the draft text is kept in the panel)
+    - **conflict** ("Someone else changed this field": see theirs, keep mine, or take theirs)
+    - validation (too long, required and empty, a link that isn't `/` or `https:`, HTML refused), shown at the field before saving
+- **`postMessage` contract:**
+  - The shell accepts messages only when `event.origin === location.origin` **and** `event.source === iframe.contentWindow`. The bridge accepts only from `window.parent` with the same origin.
+  - Messages are typed. Unknown types are ignored.
+  - No message carries a session token or HTML. Values are text, and the frame renders them through the same sanitising components.
+- **Scope (D39):**
+  - Inline: page content, SEO and legal pages. Legal fields are read-only for assistants.
+  - The "Site labels" list view: nav labels, buttons and form labels.
+  - Not editable: error and system messages, auth emails, admin UI text and logos.
+  - `library.*` and `admin.hero` images stay in Admin → Images.
+- **Accessibility and mobile:**
+  - Every control is reachable by keyboard, with visible focus.
+  - The panels are labelled regions, and save and publish results are announced in a live region.
+  - The frame has a title.
+  - On a phone the frame is full width, the breadcrumbs collapse to Back + current level, and editors open as bottom sheets.
+- **Acceptance:**
+  - The owner edits the Home welcome inline and the public Home is unchanged. She publishes and Home shows it. History lists the old value, and Restore makes it a draft again.
+  - An assistant edits a draft, sees no Publish button, and a direct `publish_page` call is refused.
+  - A signed-out browser holding a copied draft cookie is sent to sign-in from `/preview/...` and sees only published content on public URLs.
+  - A page on another origin can't frame `/preview/...` or any public page, and a `postMessage` from another origin or window changes nothing.
+  - Two staff edit the same field and the second save shows the conflict state.
+  - Works by keyboard alone and with a screen reader through the Section → Field lists. Checked on her phone (👤).
+  - Public pages are still served from cache after an edit (a draft touches no tag) and after a publish (only that page's tag).
 
 #### Sprint 5.8 — B3a: audio upload to R2 and lesson/course data model (roadmap S4.P1–S4.P2)
 - **Existing vs missing:**
@@ -883,9 +1004,10 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 
 #### Sprint 5.14 — B5: tutorial for lessons and course parts
 - **Goal:** she can add a course part, add lessons, upload, add and approve the transcript, publish and check playback without help.
+- **Also covers editing the site (5.7a, D39):** open a page in the site editor, move Page → Section → Field, edit text and images, see what is unpublished, publish a page (owner), discard, and open History and restore a revision (it comes back as a draft to publish). Say plainly what assistants can and can't do.
 - **Format (to decide):** a short illustrated doc (`docs/admin-tutorial.md` exported to PDF) **or** an in-app "How this works" panel on Admin → Courses. Built from `docs/admin-flow.md` (Sprint 4.3) once Sprints 5.8, 5.9a and 5.10 work on staging.
-- **Dependencies:** Sprints 4.3, 5.8, 5.9a, 5.10. Not blocked by D4; when 5.9b ships later, add a section on automatic drafts.
-- **Acceptance (manual):** she follows it alone on staging and publishes a test lesson.
+- **Dependencies:** Sprints 4.3, 5.7a, 5.8, 5.9a, 5.10. Not blocked by D4; when 5.9b ships later, add a section on automatic drafts.
+- **Acceptance (manual):** she follows it alone on staging and publishes a test lesson. She also changes a sentence and a photo on one page, publishes it, then restores the previous version from History and publishes that.
 
 **After Phase 5:** roadmap S7 (hardening) and S8 (staging, DNS, launch) still apply.
 
@@ -925,6 +1047,8 @@ A1 contracts ──► B2 ; A2 doc (4.3) ──► B5
                                      ├─► 5.6/5.7 B2 (needs R2 account, D5)
                                      └─► 5.11/5.12 B4 Stripe (needs her account, VAT answer) ; 5.13 Cal.com (her account)
 Q6 (assistant approves transcripts) ──► 5.9a approval setting (default owner-only until answered)
+5.4 B1b + 5.5 site_copy/publish_page + 5.7 image drafts ──► 5.7a Visual site editor (D39) ──► 5.14 B5 (editing section)
+Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache handler for updateTag
 ```
 
 | Decision | Status | Blocks |
@@ -954,6 +1078,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 - [ ] (Done for live items in the mock, `tests/admin-fields.test.ts`; see DQ2. RLS still to do.) Transcript approval is **owner-only by default**, because approving a transcript on live audio effectively publishes it (open question 6). Assistant approval only if she enables it, enforced in RLS, not only in the UI.
 - [ ] (Done in the mock, `tests/public-reads.test.ts`; RLS still to do.) Transcript bodies visible publicly only when `approved` and the parent is published (and entitlement for lessons).
 - [ ] Image slot writes per D5. Asset hard delete only by the service role.
+- [ ] **Site copy and image drafts (D39).** anon reads `published_value`/`published_*` only (column grant). Staff write drafts, and only the owner writes legal keys. Nobody writes published columns directly. `publish_page` is owner-only, runs in one transaction and writes revisions. A restore writes a draft. pgTAP covers each.
 - [ ] Service-role key used only in server code (`import 'server-only'`), never in client bundles.
 
 **Input validation**
@@ -961,6 +1086,14 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 - [ ] Uploads: magic-byte sniff, MIME allow-list, size caps (300 MB audio, image cap), no SVG, pixel limit, minimum width per slot, EXIF/GPS stripped.
 - [ ] Transcript uploads: text types only, size cap, stored as Markdown and rendered sanitised.
 - [ ] Markdown stays sanitised (`rehype-sanitize`, `components/editorial.tsx:19`).
+- [ ] Site copy (D39): per-key max length from the registry. Links only to `/` paths or `https:`. No HTML. Required keys can't be published empty. Enforced in the server action, and the database enforces a hard cap and the key format.
+
+**Visual editor (Sprint 5.7a)**
+- [ ] Draft mode is enabled only by a Route Handler or Server Action after a verified staff check. The staff role is re-checked on every `/preview` request. Drafts render only for `/preview` plus a verified staff session, never from the draft cookie alone.
+- [ ] Draft responses: `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. They are never written to the public cache. Draft reads use the staff member's own client outside `'use cache'`.
+- [ ] Framing: `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` only on `/preview/*`. Every other path keeps `frame-ancestors 'none'` and `DENY` (`next.config.mjs`).
+- [ ] `postMessage`: both sides check `event.origin` and the source window. Messages are typed, and no tokens or HTML are sent.
+- [ ] Editor markup and the bridge script are absent from public pages and bundles.
 - [ ] Free-text onboarding and contact fields length-limited and escaped.
 
 **Secrets**
@@ -1002,6 +1135,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 
 1. **[Send now] Your original texts.** Could you send your original wording for the welcome text, the philosophy (full piece), the philosophy introduction, the coaching card, About, the course tiers and anything else you wrote? We'll put them in exactly as written. We found places where your words were shortened, for example the line "It is meant to be read—until you notice, beneath the words, the quiet you came from" was cut short at the top of the Philosophy page.
 2. **[When relevant] Editing your own texts later.** Once your texts are in, should the admin let you edit them yourself, or should they be locked so they can't change by accident?
+   - **Answered (5 Dec 2026):** yes. She can edit every text and image except the logos, on the page itself. Changes stay as drafts until she publishes the page, and each published change can be restored. D39; Sprints 5.5 and 5.7a.
 3. **[When relevant] "Purchase" in the legal pages.** The privacy and refund drafts say "what you've bought" and "before you buy". Is it OK to change these to "purchased" and "purchase" too?
 4. **[When relevant] The name question.** Should the sign-up question read exactly "What would you prefer we call you?" It currently says "What should we call you?"
 5. **[When relevant] The "what brought you here" question.** Is "What brought you to Reset to Sovereignty?" the exact wording you want above the free-text box?
@@ -1053,6 +1187,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 | sharp memory use at 4 GB RAM | Depends on image size and concurrency | Finalise her largest photo on staging with `concurrency(1)`; watch memory in hPanel |
 | Hostinger CDN honours `Cache-Control` from the Node app | Not documented in sources found | `curl -I` the `/img/...` URL twice on staging and inspect cache headers |
 | Hostinger runs one or several Node processes; restart frequency | Affects the in-memory mock store now and in-memory rate limits later | hPanel Node.js app settings, or log `process.pid` per request on the demo |
+| Multiple Hostinger Node processes and cache invalidation | `updateTag` expires a tag only in the process that ran the action. Other processes keep serving the old page until their own cache expires (bundled Next docs, `self-hosting.md`, multi-instance cache coordination). Several processes would also need a shared `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Same check as the row above. If Hostinger runs more than one process, 5.7a (and every publish) needs a shared cache handler (`cacheHandlers` with `refreshTags`, backed by shared storage such as a Postgres table) before launch |
 | Next behaviour when `app/media/[key]` and `public/media/*` coexist | Bundled docs cover only the exact-name conflict | Avoid it (use `/img`), or test in a branch |
 | Supabase passkey session assurance level (`aal`) and GA date | Feature is beta/experimental (changelog 28 May 2026) | Supabase passkey docs and changelog at implementation time; test `getAuthenticatorAssuranceLevel()` after a passkey sign-in |
 | Whether Supabase offers an email OTP MFA factor | Docs reviewed mention TOTP and phone only | Check the current Supabase MFA docs before any later second-factor work |

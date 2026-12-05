@@ -344,6 +344,66 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Not yet:** staff navigation and `/admin` with mocks off (5.4), deliverability from her domain (Brevo SMTP and the Wix DNS records, 👤).
 **Where:** `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`, `tests/auth-live.test.ts`, `tests/proxy-session.test.ts`.
 
+## D39 — Everything editable, edited in place: code registry, database overrides, draft and publish (5 December 2026)
+
+**Decision.** The client can edit every text and image on the site except logos (client decision, 26–28 Nov), in a visual editor that shows the real public page.
+1. **Code registry, database overrides.** `lib/copy.ts` and `lib/home-media.ts` stay the registry. Each copy entry gains `label`, `page`, `section`, `kind` (`text` | `longtext` | `markdown` | `seo`), `maxLength`, and optionally `required` and `editable: false`. The database stores only edits: a missing row means the code default. Copy is never seeded.
+2. **Draft and publish.**
+   - `site_copy(key pk, page, draft_value, published_value, updated_by, updated_at, published_at)`.
+   - `site_copy_revisions`: every published change, restorable.
+   - `image_slots` (Sprint 5.6) gets the same draft and published columns, and `image_slot_revisions` keeps its published history.
+   - `public.publish_page(page)`, owner only, publishes a page's copy and images in one transaction and writes the revisions.
+   - Assistants edit drafts only (D3). Restoring a revision writes it as a new draft; it never goes live directly.
+3. **Read path.**
+   - One cached query per page: `'use cache'` with `cacheTag('copy:<page>')`, plus `copy:global` (header, footer, nav) and `slots:<page>` (images).
+   - The cached read uses the anon (publishable-key) client, and RLS lets anon read `published_value` only.
+   - There are no per-key queries: components receive one object per page.
+   - Publishing calls `updateTag` for that page only.
+   - Drafts are read **outside** the cache, with the staff member's own session, because `cookies()` can't be read inside `'use cache'` (bundled Next docs, `use-cache.md`, Draft Mode).
+4. **Visual editor (PLAN.md Sprint 5.7a).**
+   - An admin route shows the real public page in an iframe, in Next.js draft mode.
+   - Draft mode is enabled only for a verified staff session. The staff role is re-checked on every draft request, and the draft cookie alone renders published content.
+   - Draft responses are uncached and `noindex`. Only the preview route sends `frame-ancestors 'self'` (and `X-Frame-Options: SAMEORIGIN`); every other route keeps `DENY`.
+   - `EditableText` and `EditableImage` do nothing outside draft mode.
+   - The shell and the frame talk by `postMessage`, and both sides check the origin and the source window.
+5. **Scope.**
+   - Editable inline: page content, SEO, and the legal pages (legal is owner-only).
+   - Editable in a "Site labels" list: repeated UI labels (nav, buttons, form labels).
+   - Not editable at launch: error and system messages, auth emails, admin UI text and logos.
+6. **Validation.**
+   - Each key's maximum length comes from the registry.
+   - Markdown is sanitised as now (D9).
+   - Links may point only to `/` paths or `https:`. No HTML is allowed.
+   - A `required` key can't be published empty.
+   - The server action enforces the per-key rules. The database enforces a hard length cap and the key format.
+7. **Tests.**
+   - `tests/verbatim.test.ts` checks code defaults only. A database override is the client's own later edit.
+   - pgTAP proves:
+     - anon reads published values only
+     - members can't write
+     - an assistant can't publish
+     - the owner can
+     - every publish writes revisions
+     - a restore creates a draft and doesn't go live
+
+**Reason.** The client wants to edit everything herself (PLAN.md open question 2, answered). The owner wants editing to look and feel like the real website.
+- Keeping defaults in code keeps the verbatim tests, types and the "never invent client copy" rule.
+- Storing only overrides avoids a seed that drifts from the code.
+- Per-page tags keep public pages static, and a publish invalidates one page.
+- Draft and publish let assistants contribute without changing the public site (D3).
+
+**Amends:**
+- D7: editorial overlays now also appear in draft mode for verified staff, not only in review mode.
+- D10: the preview route may be framed by the same origin.
+- D23: a draft doesn't change the public site. Whether assistants may edit image *drafts* still follows D5, owner-only until she answers.
+
+**Supersedes:**
+- The `public.pages` body, title and SEO fields (0002) and the Admin → Pages "Save and publish" screen. Their content moves to `site_copy`, and 5.5 retires them.
+- The `pages`, `images` and `slot:<key>` cache tags.
+- The `image_slots` seed in PLAN.md Sprint 5.6: a missing row now means the default.
+
+**Where:** PLAN.md Sprints 5.5, 5.6, 5.7, 5.7a and 5.14, and §4–§7.
+
 ## Conflicts also resolved
 
 | ID | Decision |
