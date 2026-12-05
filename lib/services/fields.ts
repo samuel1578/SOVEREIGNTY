@@ -12,7 +12,6 @@ export const WRITABLE:Record<SaveName,{assistant:readonly string[];owner:readonl
   saveModule:{assistant:['id','tierId','title','description','sortOrder'],owner:['id','tierId','title','description','sortOrder']},
   saveCategory:{assistant:['id','title','slug','description','sortOrder'],owner:['id','title','slug','description','sortOrder']},
   setTierPrice:{...ownerOnlySave,owner:['name','tagline','descriptionMd']},
-  savePage:{...ownerOnlySave,owner:['title','body','seoTitle','seoDescription']},
   saveSiteSettings:{...ownerOnlySave,owner:['Contact email','Social links','Default SEO title','Default SEO description']},
   saveCoachingSettings:{assistant:['calLink','introMd','sessionLength','location','cancellationPolicy'],owner:['calLink','introMd','sessionLength','pricePence','location','cancellationPolicy']},
 }

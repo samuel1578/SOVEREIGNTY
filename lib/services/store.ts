@@ -2,7 +2,6 @@ import 'server-only'
 import {UserError} from './errors'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import * as mocks from '../mocks/catalog'
-import {pages} from '../editorial'
 import {copy} from '../copy'
 import type {ActivityEntry,ContactMessage,Result,LessonProgress,CoachingSettings,Identity,MemberProfile} from '../types'
 import {REVIEW} from '../config'
@@ -14,6 +13,7 @@ import type {Actor} from './live-auth'
 import type {Role} from '../types'
 import {isStaffRole,SESSION_ENDED,TEAM_ONLY} from '../staff-session'
 export type {Identity}
+export type MockCopyRow={page:string;draft:string|null;published:string|null;version:string;publishedAt?:string}
 
 // ---------------------------------------------------------------------------
 // Request context (D6). Server actions and route handlers run their service calls inside
@@ -59,7 +59,9 @@ function createStore(){
     access:Object.assign(dict<string[]>(),{member:['tier-1'],empty:[] as string[]}),
     progress:Object.assign(dict<number>(),{'member:l1':24}),
     completed:dict<boolean>(),
-    pages:Object.assign(dict<{title:string;body:string;seoTitle:string;seoDescription:string}>(),Object.fromEntries(Object.entries(pages).map(([slug,body])=>[slug,{body,title:'',seoTitle:'',seoDescription:''}]))),
+    /** PLAN.md Sprint 5.5b (D39) — site copy edits, as public.site_copy holds them (mocks on). Empty = the code defaults. */
+    copy:dict<MockCopyRow>(),
+    copyRevisions:[] as {id:number;key:string;page:string;value:string|null;publishedBy:string;publishedAt:string}[],
     settings:dict<string>(),
     /** D14 — SAMPLE contact-page messages (placeholders only). */
     messages:[
@@ -115,7 +117,7 @@ export async function result<T>(fn:()=>T|Promise<T>,o:{live?:boolean}={}):Promis
     if(mocks?ctx()?.mockError:!o.live)throw new UserError("We couldn't load this right now. Check your connection and try again.")
     return {ok:true,data:await fn()}
   }catch(e){
-    if(e instanceof UserError)return {ok:false,error:e.message,...(e.fields&&{fieldErrors:e.fields})}
+    if(e instanceof UserError)return {ok:false,error:e.message,...(e.fields&&{fieldErrors:e.fields}),...(e.code&&{code:e.code})}
     const ref=crypto.randomUUID().slice(0,8)
     // Sprint 5.1 — no personal data in the log: class, code, scrubbed message and frames only (lib/log.ts).
     logError(ref,e)

@@ -235,3 +235,40 @@ export const isCopyKey=(k:string):k is CopyKey=>Object.hasOwn(COPY,k)
 export const editableKeys=(page?:CopyPage)=>copyKeys.filter(k=>entry(k).editable!==false&&(!page||entry(k).page===page))
 /** The key format the database also checks (0006): lower-camel segments joined by dots. */
 export const COPY_KEY_PATTERN=/^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/
+/** Pages whose copy can be edited and published (migration 0006 checks the same list). */
+export const EDITABLE_PAGES=COPY_PAGES.filter(p=>p!=='admin') as Exclude<CopyPage,'admin'>[]
+export type EditablePage=Exclude<CopyPage,'admin'>
+export const isEditablePage=(p:string):p is EditablePage=>(EDITABLE_PAGES as string[]).includes(p)
+
+// ---------- Reading copy (D39 §3) --------------------------------------------------------------------------------
+/** A page's copy: its keys with the published edits on top of the code defaults. Plain data, so it can be passed to
+ *  client components and cached. */
+export type CopyMap=Partial<Record<CopyKey,string>>
+/** The reader components use: a key from the map, or its code default when the map doesn't hold it. */
+export type CopyText=(k:CopyKey)=>string
+export const textOf=(m:CopyMap):CopyText=>k=>m[k]??COPY[k].value
+/** The code defaults of one page (what every page shows while site_copy is empty). */
+export const defaultPageCopy=(page:CopyPage):CopyMap=>Object.fromEntries(copyKeys.filter(k=>COPY[k].page===page).map(k=>[k,COPY[k].value]))
+
+// ---------- Checking an edit (D39 §6) ----------------------------------------------------------------------------
+// The server action runs these before saving; the database also checks the hard cap and the key format (0006).
+const HTML=/<\/?[a-zA-Z!?]/
+const LINK=/\]\(\s*<?([^)\s>]*)/g
+/** Why a draft value can't be saved, or null. A null value (back to the code default) is always allowed. */
+export function copyValueError(k:CopyKey,v:string|null):string|null{
+  const e=COPY[k] as CopyEntry
+  if(e.editable===false)return 'This text can’t be edited here.'
+  if(v===null)return null
+  if(v.length>e.maxLength)return `Keep this to ${e.maxLength.toLocaleString('en-GB')} characters or fewer.`
+  if((e.kind==='text'||e.kind==='seo')&&/[\r\n]/.test(v))return 'Keep this on one line.'
+  if(HTML.test(v))return 'HTML isn’t allowed here. Use plain text or Markdown.'
+  for(const m of v.matchAll(LINK)){
+    const u=m[1]
+    if(!((u.startsWith('/')&&!u.startsWith('//'))||u.startsWith('https://')))return 'Links must start with / (a page on this site) or https://.'
+  }
+  return null
+}
+/** Why a draft can't be published, or null: a required key can't go live empty. */
+export function copyPublishError(k:CopyKey,draft:string|null):string|null{
+  return (COPY[k] as CopyEntry).required&&draft!==null&&!draft.trim()?'This can’t be empty.':null
+}

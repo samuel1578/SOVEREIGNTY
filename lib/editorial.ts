@@ -1,4 +1,4 @@
-import {copy,type CopyKey} from './copy'
+import type {CopyKey,CopyPage} from './copy'
 // Line-number readers — shims kept for compatibility (PLAN.md Sprint 1.1). New code uses `copy(key)` from ./copy.
 export {line,text,article} from './copy-source'
 // D14 — Contact joins the main navigation (header, menu and footer Explore).
@@ -12,12 +12,19 @@ export const legalLinks:NavLink[]=[link('privacy','legal.link.privacy'),link('te
 export const LEGAL_SLUGS=['privacy','terms','disclaimer','refunds'] as const
 export type LegalSlug=typeof LEGAL_SLUGS[number]
 export const isLegalSlug=(s:string):s is LegalSlug=>(LEGAL_SLUGS as readonly string[]).includes(s)
-export const legalTitle=(s:LegalSlug)=>copy(`legal.${s}.title`)
+/** A legal page's title key (its text comes from the page's copy). */
+export const legalTitleKey=(s:LegalSlug)=>`legal.${s}.title` as const
 export const brand='Reset to Sovereignty'
 export const price=(v:number|null)=>v===null?'£[PRICE]':new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(v/100)
 export const time=(v:number)=>`${Math.floor(v/60).toString().padStart(2,'0')}:${Math.floor(v%60).toString().padStart(2,'0')}`
-export const titles:Record<string,[string,string]>={philosophy:[copy('philosophy.seo.title'),copy('philosophy.seo.description')],about:[copy('about.seo.title'),copy('about.seo.description')],listen:[copy('listen.seo.title'),copy('listen.seo.description')],coaching:[copy('coaching.seo.title'),copy('coaching.seo.description')],courses:[copy('courses.seo.title'),copy('courses.seo.description')],contact:[copy('contact.seo.title'),copy('contact.seo.description')]}
-export const pages:Record<string,string>={home:copy('home.welcome'),philosophy:copy('philosophy.body'),about:copy('about.body'),privacy:copy('legal.privacy'),terms:copy('legal.terms'),disclaimer:copy('legal.disclaimer'),refunds:copy('legal.refunds')}
+/** Pages whose search title and description are copy keys (`<page>.seo.title`, `<page>.seo.description`). */
+export const SEO_PAGES=['philosophy','about','listen','coaching','courses','contact'] as const
+export type SeoPage=typeof SEO_PAGES[number]
+export const isSeoPage=(s:string):s is SeoPage=>(SEO_PAGES as readonly string[]).includes(s)
+/** PLAN.md Sprint 5.5b (D39 §3) — the copy page each public route reads, beside `global`. Sign-up shares sign-in's. */
+const ROUTE_COPY:Record<string,CopyPage>={philosophy:'philosophy',about:'about',listen:'listen',courses:'courses',coaching:'coaching',
+  contact:'contact','sign-in':'sign-in','sign-up':'sign-in',privacy:'privacy',terms:'terms',disclaimer:'disclaimer',refunds:'refunds'}
+export const routeCopyPage=(area:string):CopyPage|undefined=>Object.hasOwn(ROUTE_COPY,area)?ROUTE_COPY[area]:undefined
 
 /** Stable anchor id for a section heading (Philosophy contents ↔ Article headings). */
 export const headingId=(title:string)=>'section-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')

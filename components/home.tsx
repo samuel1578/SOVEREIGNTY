@@ -2,7 +2,7 @@ import {Fragment} from 'react'
 import {Film} from './film'
 import {Action,Copy} from './editorial'
 import {ScrollStory,Words,AudioRail,TierChips} from './story'
-import {copy} from '@/lib/copy'
+import {textOf,type CopyMap} from '@/lib/copy'
 import type {SlotKey} from '@/lib/home-media'
 import {SlotImage} from './slot-image'
 
@@ -16,9 +16,11 @@ function Chapter({id,img,n,children}:{id:string;img:SlotKey;n:number;children:Re
   </section>
 }
 
-export function Home({welcome=copy('home.welcome')}:{welcome?:string}){
+/** `copy`: the home page's copy (getPageCopy('home')). Missing keys show their code default. */
+export function Home({copy:m={}}:{copy?:CopyMap}){
+  const t=textOf(m),welcome=t('home.welcome')
   // Teaser body slot (PLAN.md Sprint 1.1 task 4): renders nothing until her text fills the key.
-  const teaser=copy('home.philosophy.teaser')
+  const teaser=t('home.philosophy.teaser')
   return <ScrollStory chapters={chapters}>
     <div id="top" data-dark><Film/></div>
 
@@ -28,35 +30,35 @@ export function Home({welcome=copy('home.welcome')}:{welcome?:string}){
     </section>
 
     <section id="listen-now" className="story-listen" aria-labelledby="listen-now-h">
-      <div className="wrap story-listen-top"><div><small className="eyebrow">Listen now · free</small><h2 id="listen-now-h">{copy('home.listen.heading')}</h2><p className="lead">{copy('home.listen.body')}</p></div></div>
+      <div className="wrap story-listen-top"><div><small className="eyebrow">Listen now · free</small><h2 id="listen-now-h">{t('home.listen.heading')}</h2><p className="lead">{t('home.listen.body')}</p></div></div>
       <AudioRail/>
       <div className="wrap"><Action quiet href="/listen">See all free audio</Action></div>
     </section>
 
     <div className="chapters">
       <Chapter id="philosophy" img="home.chapter.philosophy" n={1}>
-        <small className="eyebrow">The philosophy</small><h2 id="philosophy-h">{copy('home.philosophy.heading')}</h2>
+        <small className="eyebrow">The philosophy</small><h2 id="philosophy-h">{t('home.philosophy.heading')}</h2>
         {teaser&&<p><Copy s={teaser}/></p>}
-        <blockquote>{copy('home.philosophy.quote')}</blockquote>
+        <blockquote>{t('home.philosophy.quote')}</blockquote>
         <Action href="/philosophy">Read the full philosophy</Action>
       </Chapter>
       <Chapter id="courses" img="home.chapter.courses" n={2}>
-        <small className="eyebrow">Courses</small><h2 id="courses-h">{copy('home.courses.heading')}</h2>
-        <p><Copy s={copy('home.courses.body')}/></p><TierChips/>
+        <small className="eyebrow">Courses</small><h2 id="courses-h">{t('home.courses.heading')}</h2>
+        <p><Copy s={t('home.courses.body')}/></p><TierChips/>
         <Action href="/courses">View the tiers</Action>
         <p className="chap-fine">Prices in GBP. Tax is calculated at checkout.</p>
       </Chapter>
       <Chapter id="coaching" img="home.chapter.coaching" n={3}>
         {/* C3 — her exact wording (verbatim keys), rendered as plain text. */}
-        <small className="eyebrow">1:1 coaching</small><h2 id="coaching-h">{copy('coaching.card.heading')}</h2>
-        <p>{copy('coaching.card.body')}</p>
-        <Action href="/coaching">{copy('home.coaching.cta')}</Action>
+        <small className="eyebrow">1:1 coaching</small><h2 id="coaching-h">{t('coaching.card.heading')}</h2>
+        <p>{t('coaching.card.body')}</p>
+        <Action href="/coaching">{t('home.coaching.cta')}</Action>
       </Chapter>
     </div>
 
     <section id="return" className="story-close reveal">
       <h2>{['Unplug.','Remember.','Return.'].map((w,i)=><Fragment key={w}>{i>0&&' '}<span>{w}</span></Fragment>)}</h2>
-      <p className="lead">{copy('home.closing')}</p>
+      <p className="lead">{t('home.closing')}</p>
       <Action href="/listen">Start listening — free</Action>
     </section>
   </ScrollStory>

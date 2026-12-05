@@ -3,8 +3,8 @@
 import {describe,it,expect} from 'vitest'
 import {readFileSync,readdirSync,statSync} from 'node:fs'
 import {join} from 'node:path'
-import {COPY,COPY_PAGES,COPY_KEY_PATTERN,copyKeys,copyEntry,editableKeys} from '@/lib/copy'
-import {navLinks,memberLinks,legalLinks,LEGAL_SLUGS,legalTitle} from '@/lib/editorial'
+import {COPY,COPY_PAGES,COPY_KEY_PATTERN,copyKeys,copyEntry,editableKeys,copyValueError,copyPublishError,isCopyKey,textOf,defaultPageCopy,type CopyKey} from '@/lib/copy'
+import {navLinks,memberLinks,legalLinks,LEGAL_SLUGS,legalTitleKey,routeCopyPage} from '@/lib/editorial'
 import {TOPICS} from '@/lib/contact'
 
 describe('copy registry',()=>{
@@ -71,7 +71,7 @@ describe('links',()=>{
     expect(navLinks.map(l=>l.href)).toEqual(['/philosophy','/listen','/courses','/coaching','/about','/contact'])
     expect(legalLinks.map(l=>l.href)).toEqual(LEGAL_SLUGS.map(s=>'/'+s))
     expect(memberLinks.map(l=>l.href)).toEqual(['/sign-in','/account/library','/account'])
-    expect(legalTitle('privacy')).toBe('Privacy Policy')
+    expect(copyEntry(legalTitleKey('privacy')).value).toBe('Privacy Policy')
   })
   it('no component builds an href from a label (toLowerCase on link text)',()=>{
     const files:string[]=[]
@@ -95,5 +95,51 @@ describe('migration 0006 agrees with the registry',()=>{
     expect(sql).toContain(`key ~ '${COPY_KEY_PATTERN.source}'`)
     for(const k of copyKeys)expect(k.length,k).toBeLessThanOrEqual(100)
     for(const k of copyKeys)expect(copyEntry(k).maxLength,k).toBeLessThanOrEqual(50_000)
+  })
+})
+
+describe('reading copy through pages (5.5b step 3)',()=>{
+  const src=(f:string)=>readFileSync(f,'utf8')
+  const files:string[]=[]
+  const walk=(d:string)=>{for(const f of readdirSync(d)){const p=join(d,f);if(statSync(p).isDirectory())walk(p);else if(/\.tsx?$/.test(f))files.push(p)}}
+  walk('components');walk('app')
+  it('every editable default passes the checks an edit must pass',()=>{
+    for(const k of editableKeys())expect(copyValueError(k,copyEntry(k).value),k).toBeNull()
+  })
+  it('no component or route reads an editable key synchronously (it would ignore published edits)',()=>{
+    const bad:string[]=[]
+    for(const f of files)for(const m of src(f).matchAll(/(?<![\w.])(?:copy|defaultCopy)\(\s*['`]([\w.]+)['`]/g)){
+      const k=m[1] as CopyKey
+      if(!isCopyKey(k)||copyEntry(k).editable!==false)bad.push(`${f}: ${k}`)
+    }
+    expect(bad).toEqual([])
+  })
+  it('each client component reads only keys of the pages its routes provide',()=>{
+    const provided:Record<string,string[]>={
+      'components/shell.tsx':['global'],'components/menu/hamburger-menu.tsx':['global'],'components/catalog.tsx':['global','listen','courses'],
+      'components/coaching.tsx':['global','coaching'],'components/contact.tsx':['global','contact'],
+      'components/sign-in.tsx':['global','sign-in'],'components/sign-up.tsx':['global','sign-in'],
+    }
+    const users=files.filter(f=>src(f).includes('t=useCopy()')).map(f=>f.split(String.fromCharCode(92)).join('/')).filter(f=>f!=='components/copy-context.tsx').sort()
+    expect(users).toEqual(Object.keys(provided).sort())
+    for(const [f,pages] of Object.entries(provided))for(const m of src(f).matchAll(/(?<![\w.])t\(\s*['`]([\w.${}]+)['`]/g)){
+      const k=m[1].replace(/\$\{\w+\}/,'1')
+      expect(isCopyKey(k),`${f}: ${k}`).toBe(true)
+      if(isCopyKey(k))expect(pages,`${f}: ${k}`).toContain(copyEntry(k).page)
+    }
+  })
+  it('routes map to their copy page; sign-up shares sign-in; the admin has none',()=>{
+    expect(routeCopyPage('sign-up')).toBe('sign-in')
+    expect(routeCopyPage('privacy')).toBe('privacy')
+    expect(routeCopyPage('listen')).toBe('listen')
+    expect(routeCopyPage('admin')).toBeUndefined()
+    expect(routeCopyPage('__proto__')).toBeUndefined()
+  })
+  it('a missing key reads as its code default',()=>{
+    expect(textOf({})('home.welcome')).toBe(copyEntry('home.welcome').value)
+    expect(textOf({'home.welcome':'Edited'})('home.welcome')).toBe('Edited')
+    expect(defaultPageCopy('global')['nav.about']).toBe('About')
+    expect(copyPublishError('philosophy.body','  ')).not.toBeNull()
+    expect(copyPublishError('philosophy.body',null)).toBeNull()
   })
 })

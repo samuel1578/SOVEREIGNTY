@@ -1,7 +1,7 @@
 import {Home} from '@/components/home'
-import {getPublicPage} from '@/lib/services/public'
-import {copy} from '@/lib/copy'
+import {getPageCopy} from '@/lib/services/public'
+import {textOf} from '@/lib/copy'
 import {seo} from '@/lib/seo'
 import {MockErrorGate} from '@/components/retry'
-export async function generateMetadata(){const r=await getPublicPage('home');return seo({title:r.ok&&r.data.seoTitle||copy('home.seo.title'),description:r.ok&&r.data.seoDescription||copy('home.seo.description'),path:'/'})}
-export default async function Page(){const r=await getPublicPage('home');return <MockErrorGate><Home welcome={r.ok?r.data.body:undefined}/></MockErrorGate>}
+export async function generateMetadata(){const t=textOf(await getPageCopy('home'));return seo({title:t('home.seo.title'),description:t('home.seo.description'),path:'/'})}
+export default async function Page(){return <MockErrorGate><Home copy={await getPageCopy('home')}/></MockErrorGate>}

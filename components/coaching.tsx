@@ -1,11 +1,11 @@
 'use client'
+import {useCopy} from '@/components/copy-context'
 import useSWR from 'swr'
 import {CalendarDays,Clock,PoundSterling,MapPin,RotateCcw} from 'lucide-react'
 import {read} from '@/lib/client'
 import {getCoachingSettings} from '@/app/actions/coaching'
 import {Plain,Wellbeing} from './editorial'
 import {price} from '@/lib/editorial'
-import {copy} from '@/lib/copy'
 import {SlotImage} from './slot-image'
 import {Failure,SkeletonPage} from './states'
 // TODO(backend): Cal.com embed (@calcom/embed-react) with its live booking link.
@@ -17,6 +17,7 @@ function CoachingEmbed({calLink}:{calLink:string}){const href=isCal(calLink)?cal
 
 /** Coaching (D21): warm split hero with her portrait, session details as cards, three steps, then booking. */
 export function Coaching(){
+  const t=useCopy()
   const {data,error,mutate}=useSWR('coaching',()=>read(getCoachingSettings()))
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage/>
@@ -24,14 +25,14 @@ export function Coaching(){
   return <>
     <section className="coach-hero" data-tier="brown">
       <div className="wrap coach-hero-in">
-        <div className="coach-hero-text"><small className="eyebrow">1:1 coaching</small><h1>{copy('coaching.hero.heading')}</h1><p><Plain s={data.introMd}/></p><a className="pill" href="#book">Choose a time</a></div>
+        <div className="coach-hero-text"><small className="eyebrow">1:1 coaching</small><h1>{t('coaching.hero.heading')}</h1><p><Plain s={data.introMd}/></p><a className="pill" href="#book">Choose a time</a></div>
         <div className="coach-portrait"><SlotImage slot="page.coaching" fill priority sizes="(max-width:1023px) 100vw, 45vw"/></div>
       </div>
     </section>
     <div className="wrap coach-details">{details.map(([I,k,v])=><div key={k}><I aria-hidden/><small>{k}</small><b><Plain s={v}/></b></div>)}</div>
     <section className="wrap section how-steps" aria-label="How booking works">{[['Choose a time','Times show in your own time zone.'],['Pay securely','In GBP, when you book.'],['Meet','Confirmation and reminders by email.']].map(([h,b],i)=><div className="step" key={h}><span className="step-n" aria-hidden>{i+1}</span><h3>{h}</h3><p>{b}</p></div>)}</section>
     <div className="surface"><section className="wrap section coach-book" id="book">
-      <div><small className="eyebrow">Booking</small><h2>Choose a time</h2><p>{copy('coaching.booking.body')}</p><Wellbeing/></div>
+      <div><small className="eyebrow">Booking</small><h2>Choose a time</h2><p>{t('coaching.booking.body')}</p><Wellbeing/></div>
       <CoachingEmbed calLink={data.calLink}/>
     </section></div>
   </>

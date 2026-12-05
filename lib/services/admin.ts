@@ -4,7 +4,6 @@ import {UserError,forbidden} from './errors'
 import {checkFields,checkLive,valid} from './fields'
 import {adminArgs as args,type AudioInput,type CategoryInput,type LessonInput,type ModuleInput,type TierInput} from '../schemas/admin'
 import {canChangeLiveTranscript} from '../permissions'
-import {pages} from '../editorial'
 import {validateUpload,type UploadFile} from '../upload'
 import {mocksOn} from '../runtime-target'
 import * as content from '../backend/content'
@@ -12,11 +11,10 @@ import * as people from '../backend/people'
 import * as settings from '../backend/settings'
 import * as inbox from '../backend/messages'
 import type {ActivityEntry,AudioCategory,AudioItem,CoachingSettings,ContactMessage,ContentStatus,CourseModule,Lesson,MemberProfile,Tier} from '../types'
-import type {PageCopy} from './pages'
 // Order in every action: role (guard) → owner-only fields (checkFields) → shape (valid) → write named fields only.
 // PLAN.md Sprint 5.5a (D6, D37, D42) — with mocks off every action here is `live`: the same checks run, then the write
 // goes to lib/backend/* through the signed-in user's client, where RLS and the guard triggers check it again. With mocks
-// on (tests, review) the in-memory store below is unchanged. Site copy (savePage) stays on the mock until 5.5b.
+// on (tests, review) the in-memory store below is unchanged. Site copy is lib/services/copy.ts (5.5b).
 const MISSING='Nothing here yet.'
 const LIVE={live:true}
 const live=()=>!mocksOn()
@@ -26,10 +24,9 @@ function guardTranscript(id:string){const a=item(id);if(a?.status==='published'&
 
 export type Workspace={
   audio:AudioItem[];categories:AudioCategory[];tiers:Tier[];modules:CourseModule[];lessons:Lesson[];people:MemberProfile[]
-  access:Record<string,string[]>;progress:Record<string,number>;pages:typeof store.pages;settings:Record<string,string>
+  access:Record<string,string[]>;progress:Record<string,number>;settings:Record<string,string>
   coaching:CoachingSettings;messages:ContactMessage[];activity:ActivityEntry[];me:string
 }
-const NO_PAGES={} as typeof store.pages
 /** Content ids → titles and people ids → names, to put the activity log into words. */
 const labels=(c:{audio:{id:string;title:string}[];categories:{id:string;title:string}[];tiers:{id:string;label:string}[];modules:{id:string;title:string}[];lessons:{id:string;title:string}[]},ps:MemberProfile[])=>({
   titles:new Map<string,string>([...c.audio,...c.categories,...c.modules,...c.lessons].map(x=>[x.id,x.title] as [string,string]).concat(c.tiers.map(t=>[t.id,t.label]))),
@@ -41,13 +38,13 @@ async function liveWorkspace():Promise<Workspace>{
     owner?people.loadProgress():{},owner?settings.loadSiteSettings():{},settings.loadCoaching(coachingDefaults()),inbox.loadMessages()])
   const {titles,names}=labels(c,ps)
   const activity=owner?await people.loadActivity(titles,names):[]
-  return {...c,people:ps.filter(p=>owner||p.role==='member'),access,progress,pages:owner?store.pages:NO_PAGES,settings:siteSettings,coaching,messages,activity,me:actor()?.member.name||''}
+  return {...c,people:ps.filter(p=>owner||p.role==='member'),access,progress,settings:siteSettings,coaching,messages,activity,me:actor()?.member.name||''}
 }
 export const getWorkspace=()=>result(async():Promise<Workspace>=>{
   guard()
   if(live())return liveWorkspace()
   const owner=isOwner()
-  return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,pages:owner?store.pages:NO_PAGES,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
+  return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
 },LIVE)
 // TODO(backend): R2 — issue scoped single-use upload URLs after file validation (`POST /api/uploads/presign`), Sprint 5.8.
 // D6 — receives the file's name/type/size only; bytes go straight to R2, never through this action.
@@ -188,7 +185,6 @@ export const getDashboardStats=()=>result(async()=>{
   return {Members:store.people.filter(p=>p.role==='member').length,'New messages':store.messages.filter(m=>m.status==='new').length,...(isOwner()?{'Tier purchases (30 days)':1}:{}),'Free audio plays (30 days)':0,'Transcripts to review':store.audio.filter(a=>a.transcriptStatus==='draft').length}
 },LIVE)
 // TODO(backend): Sprint 5.5b — site copy (D39). Stays on the mock until then: with mocks off it refuses (not live).
-export const savePage=(slug:string,input:PageCopy)=>result(()=>{guard(true);const [page,v]=valid(args.savePage,[slug,input]);if(!Object.hasOwn(pages,page))throw new UserError(MISSING);store.pages[page]={title:v.title,body:v.body,seoTitle:v.seoTitle,seoDescription:v.seoDescription};log('Save and publish',page)})
 /** R-04 — merges: the fields sent replace those fields only, never the others. */
 export const saveSiteSettings=(input:Record<string,string>)=>result(async()=>{guard(true);const [v]=valid(args.saveSiteSettings,[input]);if(live())return settings.saveSiteSettings(v);store.settings={...store.settings,...Object.fromEntries(Object.entries(v).filter(([,x])=>x!==undefined))};log('Saved','Site settings')},LIVE)
 /** One transaction mocks off (public.reorder_content): modules within a tier, lessons within a module, audio as one list. */

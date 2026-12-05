@@ -1,6 +1,6 @@
 import {Intro,Article,Action,Copy,Plain,Wellbeing} from './editorial'
-import {pages,headingId,isLegalSlug,legalTitle} from '@/lib/editorial'
-import {copy} from '@/lib/copy'
+import {headingId,isLegalSlug} from '@/lib/editorial'
+import {textOf,type CopyMap} from '@/lib/copy'
 import type {SlotKey} from '@/lib/home-media'
 import {SlotImage} from './slot-image'
 import {Contents,ReadingProgress} from './contents'
@@ -14,13 +14,15 @@ function PhotoHero({eyebrow,title,body,img}:{eyebrow:string;title:string;body?:s
   </section>
 }
 
-export function Reading({slug,value,heading}:{slug:string;value?:string;heading?:string}){
-  const body=value??pages[slug]
+/** `copy`: the page's copy and the global copy (getPageCopy). Missing keys show their code default. */
+export function Reading({slug,copy:m={}}:{slug:string;copy?:CopyMap}){
+  const t=textOf(m)
+  const body=slug==='about'?t('about.body'):slug==='philosophy'?t('philosophy.body'):isLegalSlug(slug)?t(`legal.${slug}`):''
   // About (D21): portrait-led split, her story beside it.
   if(slug==='about')return <section className="about-split">
     <div className="about-portrait"><SlotImage slot="page.about" fill priority sizes="(max-width:1023px) 100vw, 46vw"/></div>
     <div className="about-text">
-      <small className="eyebrow">About</small><h1><Plain s={heading||'About'}/></h1><p className="lead"><Copy s={copy('about.hero.sub')}/></p>
+      <small className="eyebrow">About</small><h1><Plain s="About"/></h1><p className="lead"><Copy s={t('about.hero.sub')}/></p>
       <Article value={body}/>
       <div className="actions"><Action href="/coaching">Book a 1:1 session</Action><Action quiet href="/listen">Start listening — free</Action></div>
     </div>
@@ -30,7 +32,7 @@ export function Reading({slug,value,heading}:{slug:string;value?:string;heading?
     const items=body.split(/\n+/).flatMap(s=>s.startsWith('#### ')?[{id:headingId(s.slice(5)),title:s.slice(5)}]:[])
     const minutes=Math.max(1,Math.round(body.split(/\s+/).length/220))
     return <div className="philosophy">
-      <PhotoHero eyebrow="The philosophy" title={heading||copy('philosophy.hero.heading')} body={copy('philosophy.hero.sub')} img="page.philosophy"/>
+      <PhotoHero eyebrow="The philosophy" title={t('philosophy.hero.heading')} body={t('philosophy.hero.sub')} img="page.philosophy"/>
       <ReadingProgress/>
       <div className="wrap read-layout">
         <aside><small className="eyebrow">In this piece</small><Contents items={items}/><p className="fine read-time">About {minutes} minutes to read</p></aside>
@@ -40,11 +42,11 @@ export function Reading({slug,value,heading}:{slug:string;value?:string;heading?
           <Article value={body}/>
           <section className="end-cta">
             <div className="end-cta-img"><SlotImage slot="page.philosophyEnd" fill sizes="(max-width:767px) 100vw, 30vw"/></div>
-            <div className="end-cta-text"><h2>{copy('philosophy.closing.heading')}</h2><div className="actions"><Action href="/listen">Start listening — free</Action><Action quiet href="/courses">View the course tiers</Action></div><Wellbeing/></div>
+            <div className="end-cta-text"><h2>{t('philosophy.closing.heading')}</h2><div className="actions"><Action href="/listen">Start listening — free</Action><Action quiet href="/courses">View the course tiers</Action></div><Wellbeing/></div>
           </section>
         </div>
       </div>
     </div>
   }
-  return <><Intro label={REVIEW?'Draft for review':undefined} title={heading||(isLegalSlug(slug)?legalTitle(slug):'')} body={copy('legal.updated')}/><section className="section narrow"><Article value={body}/><p><Copy s={copy('legal.questions')}/></p></section></>
+  return <><Intro label={REVIEW?'Draft for review':undefined} title={isLegalSlug(slug)?t(`legal.${slug}.title`):''} body={t('legal.updated')}/><section className="section narrow"><Article value={body}/><p><Copy s={t('legal.questions')}/></p></section></>
 }

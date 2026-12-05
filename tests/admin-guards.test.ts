@@ -10,6 +10,7 @@ import * as admin from '@/app/actions/admin'
 import * as media from '@/app/actions/media'
 import * as coaching from '@/app/actions/coaching'
 import * as contact from '@/app/actions/contact'
+import * as copy from '@/app/actions/copy'
 import {TEAM_ONLY} from '@/lib/staff-session'
 import type {Identity,Result} from '@/lib/types'
 
@@ -24,15 +25,16 @@ const LEVELS:Record<string,Record<string,Level>>={
     saveLesson:'staff',saveTranscript:'staff',approveTranscript:'staff',regenerateTranscript:'staff',listMembers:'staff',
     getDashboardStats:'staff',reorder:'staff',
     setStatus:'owner',setTierStatus:'owner',removeAudio:'owner',setTierPrice:'owner',grantAccess:'owner',removeAccess:'owner',inviteAssistant:'owner',
-    removeStaff:'owner',listActivity:'owner',savePage:'owner',saveSiteSettings:'owner',
+    removeStaff:'owner',listActivity:'owner',saveSiteSettings:'owner',
   },
   media:{listImageSections:'owner',getSlot:'owner',requestImageUpload:'owner',finaliseImageUpload:'owner',assignSlot:'owner',resetSlot:'owner',deleteAsset:'owner',listSlotHistory:'owner'},
   coaching:{saveCoachingSettings:'staff',getCoachingSettings:'public'},
   contact:{setMessageStatus:'staff',sendContactMessage:'public'},
+  copy:{getDraftCopy:'staff',saveCopyDraft:'staff',discardPage:'staff',publishPage:'owner'},
 }
-const MODULES:Record<string,Record<string,unknown>>={admin,media,coaching,contact}
+const MODULES:Record<string,Record<string,unknown>>={admin,media,coaching,contact,copy}
 /** The refusal each module gives: the team-only message, or the image service's `forbidden` code. */
-const REFUSAL:Record<string,string>={admin:TEAM_ONLY,media:'forbidden',coaching:TEAM_ONLY,contact:TEAM_ONLY}
+const REFUSAL:Record<string,string>={admin:TEAM_ONLY,media:'forbidden',coaching:TEAM_ONLY,contact:TEAM_ONLY,copy:TEAM_ONLY}
 
 type Fn=(...a:unknown[])=>Promise<Result<unknown>>
 async function call(id:Identity,fn:Fn){req.cookies=id==='visitor'?[]:[{name:'rts-review',value:id}];return fn()}

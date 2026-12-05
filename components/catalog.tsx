@@ -1,4 +1,5 @@
 'use client'
+import {useCopy} from '@/components/copy-context'
 import useSWR from 'swr'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -14,7 +15,6 @@ import type {AudioItem,AudioCategory,TierSummary,OwnedTier,TierKey} from '@/lib/
 import {coverFor,focalStyle,tierSlot,type GetImage} from '@/lib/home-media'
 import {SlotImage,useImages} from './slot-image'
 import {price} from '@/lib/editorial'
-import {copy} from '@/lib/copy'
 import {purchaseIntent} from '@/lib/intent'
 import {formatDuration,formatHours,clock} from '@/lib/format'
 import {Intro,Section,Copy,Plain,Action,Refund,Wellbeing,Article} from './editorial'
@@ -122,6 +122,7 @@ function AudioPage({a,cat,next}:{a:AudioItem;cat:AudioCategory;next?:AudioItem})
 }
 
 export function AudioLibrary({parts=[]}:{parts?:string[]}){
+  const t=useCopy()
   const q=useSearchParams(),router=useRouter(),filter=parts[0]||q.get('category')||'',p=usePlayer(),images=useImages()
   const {data,error,mutate}=useSWR(['audio',filter],()=>Promise.all([read(listAudio({categorySlug:filter||undefined})),read(listCategories())]))
   if(error)return <Failure retry={mutate}/>
@@ -149,10 +150,10 @@ export function AudioLibrary({parts=[]}:{parts?:string[]}){
         <small className="eyebrow">Featured · free</small><h1><Plain s={f.title}/></h1><p><Plain s={f.description}/></p>
         <div className="actions"><button className="pill" onClick={()=>p.play(audioTrack(f,fc,images))}>{p.track?.id===f.id&&p.playing?<Pause size={16}/>:<Play size={16}/>} {p.track?.id===f.id&&p.playing?'Pause':'Play'} · {formatDuration(f.durationSeconds)}</button>{fc&&<Link className="hero-link" href={audioHref(f,fc)}>Details and transcript</Link>}</div>
       </div>
-    </section>:<Intro title="Free audio" body={copy('listen.intro')}/>}
+    </section>:<Intro title="Free audio" body={t('listen.intro')}/>}
     <div className="lib-chips-pad">{chips}</div>
     <ContinueRow/>
-    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Plain s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{copy('listen.empty')}</p>}
+    {items.length?cats.map(c=>{const list=items.filter(a=>a.categoryId===c.id);return list.length?<Rail key={c.id} title={<Plain s={c.title}/>} href={'/listen/'+c.slug}>{list.map(a=><ArtCard key={a.id} a={a} cat={c}/>)}</Rail>:null}):<p className="wrap panel">{t('listen.empty')}</p>}
     <p className="wrap fine lib-note">{DOWNLOAD_NOTE}</p>
     <PhotoUpsell/></>
 }
@@ -185,14 +186,16 @@ export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:b
   return <div className={'grid3 door-grid'+(exclude?' two':'')}>{all.filter(t=>t.id!==exclude&&(!ownedOnly||library.some(l=>l.id===t.id))).map(t=>{const own=library.find(l=>l.id===t.id);return <TierCard key={t.id} tier={own||t} owned={!!own}/>})}</div>
 }
 
-export function Courses(){return <>
+export function Courses(){
+  const t=useCopy()
+  return <>
   <section className="photo-hero">
     <div className="photo-hero-bg"><SlotImage slot="courses.hero" fill priority sizes="100vw"/></div>
-    <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{copy('courses.hero.heading')}</h1><p><Copy s={copy('courses.hero.body')}/></p></div>
+    <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{t('courses.hero.heading')}</h1><p><Copy s={t('courses.hero.body')}/></p></div>
   </section>
-  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{([1,2,3] as const).map(n=><div className="step" key={n}><span className="step-n" aria-hidden>{n}</span><h3>{copy(`courses.step.${n}.label`)}</h3><p>{copy(`courses.step.${n}.body`)}</p></div>)}</section></div>
+  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{([1,2,3] as const).map(n=><div className="step" key={n}><span className="step-n" aria-hidden>{n}</span><h3>{t(`courses.step.${n}.label`)}</h3><p>{t(`courses.step.${n}.body`)}</p></div>)}</section></div>
   <Section><TierGrid/><Refund/></Section>
-  <div className="surface"><Section title="FAQ">{([1,2,3,4,5,6] as const).map(n=><details key={n}><summary>{copy(`courses.faq.${n}.question`)}</summary><p><Copy s={copy(`courses.faq.${n}.answer`)}/></p></details>)}</Section></div>
+  <div className="surface"><Section title="FAQ">{([1,2,3,4,5,6] as const).map(n=><details key={n}><summary>{t(`courses.faq.${n}.question`)}</summary><p><Copy s={t(`courses.faq.${n}.answer`)}/></p></details>)}</Section></div>
 </>}
 
 type Progress={positionSeconds:number;completedAt?:string|null}|null|undefined

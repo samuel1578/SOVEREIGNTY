@@ -39,7 +39,7 @@ export function dbError(e:DbError,m:Meaning={}):Error{
     case '23505':return new UserError(m.duplicate??'This is already in use. Choose another.')
     case '23503':return new UserError(m.inUse??m.missing??MISSING)
     case 'P0002':case 'PGRST116':return new UserError(m.missing??MISSING)
-    case 'RT409':return new UserError(m.stale??STALE)
+    case 'RT409':return new UserError(m.stale??STALE,undefined,'conflict')
     case '22023':return new UserError(OWN.has(msg)?msg:NOT_VALID)
     case '23514':case '23502':case '22001':case '22P02':case '22007':case '22008':case '23P01':return new UserError(NOT_VALID)
     default:

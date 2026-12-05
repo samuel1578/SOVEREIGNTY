@@ -30,6 +30,5 @@ export async function inviteAssistant(...args:Parameters<typeof svc.inviteAssist
 export async function removeStaff(...args:Parameters<typeof svc.removeStaff>){return withRequest(()=>svc.removeStaff(...args))}
 export async function listActivity(...args:Parameters<typeof svc.listActivity>){return withRequest(()=>svc.listActivity(...args))}
 export async function getDashboardStats(...args:Parameters<typeof svc.getDashboardStats>){return withRequest(()=>svc.getDashboardStats(...args))}
-export async function savePage(...args:Parameters<typeof svc.savePage>){return expire(withRequest(()=>svc.savePage(...args)),["pages"])}
 export async function saveSiteSettings(...args:Parameters<typeof svc.saveSiteSettings>){return expire(withRequest(()=>svc.saveSiteSettings(...args)),["settings"])}
 export async function reorder(...args:Parameters<typeof svc.reorder>){return expire(withRequest(()=>svc.reorder(...args)),["audio","tiers"])}

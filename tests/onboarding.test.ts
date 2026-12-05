@@ -79,7 +79,7 @@ describe('mock sign-up (onboarding)', ()=>{
     expect(store.people.some(p=>p.email==='after-tokens@example.org')).toBe(true)
   })
   it('keeps every client-keyed store free of a prototype', ()=>{
-    for(const keyed of [store.access,store.progress,store.completed,store.pages,store.media.uploads,store.media.slots,store.media.history,store.purchaseHistory])
+    for(const keyed of [store.access,store.progress,store.completed,store.copy,store.media.uploads,store.media.slots,store.media.history,store.purchaseHistory])
       expect(Object.getPrototypeOf(keyed)).toBeNull()
   })
   it('refuses avatar changes when signed out', async()=>{

@@ -469,6 +469,21 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** The 5.5a review (open questions 2, 3 and 5 of its report). Each item is placed where its dependency is: versions already travel as strings since 5.5a, the image upload path arrives in 5.6, deletion needs real purchases (5.12), and invites need working email.
 **Where:** PLAN.md Sprints 5.3 (part B), 5.5a (as built), 5.5b, 5.6, 5.12a, §1a, §4 dependencies. **Amends:** D37 (two more allowed service-role uses, when built), D42 (invites and the approval flow).
 
+## D44 — Site copy as built in 5.5b; the public catalogue reads become Sprint 5.5c (5 December 2026)
+
+**Decision.** Sprint 5.5b builds D39's storage, write and read paths, with these choices where D39 or PLAN.md left room:
+1. **Writes go through functions, not table grants.** Members and staff are both `authenticated`, and column grants are per role (D35), so the Data API roles get `select (key, page, published_value)` on `site_copy` and no write grant at all. Staff write through security-definer functions that check the role first: `save_copy_draft`, `publish_page` (owner), `discard_page`, `restore_revision`, and they read drafts through `admin_site_copy(page)`. They are still called with the signed-in user's client (D37), like `approve_transcript` (D41).
+2. **The draft's version is `updated_at`, changed only when the draft changes.** A save names the version the editor loaded (none when the key had no row) and is refused with `RT409` when the row changed since. Publishing doesn't move the version, so an open editor isn't made stale by a publish. The database stamps `updated_by`.
+3. **`public.pages` is removed from 0002–0004, not only dropped by 0006.** Otherwise re-running 0002–0004 would bring it back. 0006 refuses to drop it if it ever held a row. The 0006 rollback recreates it exactly as before.
+4. **History is append-only for everyone**, the database owner included (a trigger). The only update allowed is the profile foreign key clearing `published_by`. `site_copy` has no audit trigger: publishes are recorded as revisions, drafts by `updated_by`.
+5. **Not editable at launch, beyond D39 §5:** the four contact topics, because each message stores its topic text and the database checks it word for word (0002). They become editable when messages store a topic id. The legal pages' "Last updated" and "Questions?" lines are published with `global`, since all four legal pages share them.
+6. **A failed public read shows the code defaults and retries within a minute** (`cacheLife('minutes')` in that branch only). A successful read keeps `cacheLife('max')` and the `copy:<page>` tag. This keeps the CI production build, which has a placeholder project, and a database outage from failing every page or freezing the defaults until the next publish.
+7. **A stale save is a `conflict`.** A refusal for "changed since you opened it" (copy drafts, and transcript saves and approvals since D43) carries `code: 'conflict'`, so the 5.7a editor can offer a reload instead of a retry.
+8. **Split: the public catalogue reads (D43 item 2) are Sprint 5.5c.** The copy refactor touched every public page, so the catalogue work moves to its own sprint, as PLAN.md's split rule allows.
+
+**Reason.** Each choice keeps one rule in one place: the role is checked by the database for every write (1), a stale save never overwrites (2), a migration re-run can't undo a later one (3), and the published record can't be rewritten (4).
+**Where:** `supabase/migrations/0006_site_copy.sql` (and its rollback and pgTAP file), `supabase/migrations/0002`–`0004` (pages removed), `lib/copy.ts` (registry, `copyValueError`, `textOf`), `lib/services/{copy,public}.ts`, `lib/backend/copy.ts`, `lib/supabase/anon.ts`, `app/actions/copy.ts`, `components/copy-context.tsx`; tests `copy-registry`, `copy-live`, `copy-mock`, `admin-guards`. **Amends:** D39 §2 (writes go through functions, not table grants; the reason is in point 1), D39 §5 (contact topics), D43 item 2 (now Sprint 5.5c).
+
 ## Conflicts also resolved
 
 | ID | Decision |

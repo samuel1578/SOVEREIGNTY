@@ -1,10 +1,10 @@
 'use client'
+import {useCopy} from '@/components/copy-context'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {ArrowUpRight,ArrowRight,X,UserRound,Sun,Moon,LogOut} from 'lucide-react'
 import {brand,navLinks} from '@/lib/editorial'
-import {copy} from '@/lib/copy'
 import {useMedia} from '../hooks'
 import type {Identity} from '@/lib/types'
 import {SovereigntySymbol} from './sovereignty-symbol'
@@ -88,11 +88,12 @@ export function MenuHeader({onClose,onNavigate}:{onClose:()=>void;onNavigate:()=
 }
 
 export function NavigationLinks({path,onNavigate}:{path:string;onNavigate:()=>void}){
+  const t=useCopy()
   return <nav className="hm-nav" aria-label="Main"><ol>
     {navLinks.map((l,i)=>{const href=l.href,current=path===href||path.startsWith(href+'/')
       return <li key={l.slug} style={stagger(i)}><Link href={href} aria-current={current?'page':undefined} onClick={onNavigate}>
         <span className="hm-num" aria-hidden>{String(i+1).padStart(2,'0')}</span>
-        <span className="hm-label">{copy(l.label)}</span>
+        <span className="hm-label">{t(l.label)}</span>
         <ArrowUpRight className="hm-arrow" aria-hidden/>
       </Link></li>})}
   </ol></nav>

@@ -1,8 +1,10 @@
 import type {Metadata} from 'next'
 import {Suspense,type ReactNode} from 'react'
 import {notFound} from 'next/navigation'
-import {getPublicPage,getPublicCatalogue,getPublicTiers} from '@/lib/services/public'
-import {titles,brand,isLegalSlug,legalTitle} from '@/lib/editorial'
+import {getPageCopy,getPublicCatalogue,getPublicTiers} from '@/lib/services/public'
+import {brand,isLegalSlug,isSeoPage,legalTitleKey,routeCopyPage} from '@/lib/editorial'
+import {textOf} from '@/lib/copy'
+import {CopyProvider} from '@/components/copy-context'
 import {isoDuration} from '@/lib/format'
 import {seo} from '@/lib/seo'
 import {AudioLibrary,Courses,TierLanding} from '@/components/catalog'
@@ -53,20 +55,23 @@ async function metadataFor(pattern:string,[first,sub,id]:string[]):Promise<Metad
     return seo({title:`${cat?.title||'[Category name]'} — ${brand}`,description:cat?.description,path})
   }
   if(first==='courses'&&sub&&!id){const t=(await getPublicTiers()).find(t=>t.key===sub);return seo({title:`${t?.name||`[TIER ${sub.slice(-1)} NAME]`} — ${brand}`,description:t?.tagline,path})}
-  if(titles[first]&&!sub){
-    const pub=['philosophy','about'].includes(first)?await getPublicPage(first):null
-    return seo({title:(pub?.ok&&pub.data.seoTitle)||titles[first][0],description:(pub?.ok&&pub.data.seoDescription)||titles[first][1],path})
-  }
-  if(isLegalSlug(first)){const pub=await getPublicPage(first);return seo({title:(pub.ok&&pub.data.seoTitle)||`${legalTitle(first)} — ${brand}`,description:(pub.ok&&pub.data.seoDescription)||undefined,path})}
+  if(isSeoPage(first)&&!sub){const t=textOf(await getPageCopy(first));return seo({title:t(`${first}.seo.title`),description:t(`${first}.seo.description`),path})}
+  if(isLegalSlug(first)){const t=textOf(await getPageCopy(first));return seo({title:`${t(legalTitleKey(first))} — ${brand}`,path})}
   const name=first==='sign-in'?'Sign in':first==='sign-up'?'Sign up':first==='admin'?'Dashboard':first==='account'?(sub?'My library':'Account'):first==='checkout'?'Welcome, member.':brand
   return {title:{absolute:name===brand?brand:`${name} — ${brand}`},robots:{index:false,follow:false}}
 }
 
 const lazy=(node:ReactNode,fallback:ReactNode=<SkeletonPage/>)=><Suspense fallback={fallback}>{node}</Suspense>
 
+/** Each public route gets its page's copy (D39 §3); the root layout already provides `global`. */
 async function Page({pattern,path}:{pattern:string;path:string[]}){
+  const node=await Route({pattern,path}),page=path[0]===undefined?undefined:routeCopyPage(path[0])
+  return page?<CopyProvider value={await getPageCopy(page)}>{node}</CopyProvider>:node
+}
+
+async function Route({pattern,path}:{pattern:string;path:string[]}){
   const [area,b,c,e]=path
-  if(area==='admin'){if(path.length>3||c&&!['audio','courses','pages','transcripts','messages','images'].includes(b))notFound();return lazy(<Workspace parts={path.slice(1)}/>)}
+  if(area==='admin'){if(path.length>3||c&&!['audio','courses','transcripts','messages','images'].includes(b))notFound();return lazy(<Workspace parts={path.slice(1)}/>)}
   if(area==='listen'&&path.length<=3){
     if(b){
       const {audio,categories}=await getPublicCatalogue(),cat=categories.find(x=>x.slug===b)
@@ -88,7 +93,7 @@ async function Page({pattern,path}:{pattern:string;path:string[]}){
   if(area==='account'){if(path.length===1)return lazy(<Account/>);if(b==='library'&&path.length===2)return lazy(<Library/>,<SkeletonPage cards={3}/>)}
   if(area==='checkout'&&b==='success'&&path.length===2)return lazy(<Checkout/>)
   if(path.length===1){
-    if((area==='philosophy'||area==='about'||isLegalSlug(area))){const r=await getPublicPage(area);return <MockErrorGate><Reading slug={area} value={r.ok?r.data.body:undefined} heading={r.ok?r.data.title:undefined}/></MockErrorGate>}
+    if(area==='philosophy'||area==='about'||isLegalSlug(area)){const [g,p]=await Promise.all([getPageCopy('global'),getPageCopy(area)]);return <MockErrorGate><Reading slug={area} copy={{...g,...p}}/></MockErrorGate>}
     if(area==='coaching')return <Coaching/>
     if(area==='contact')return <Contact/>
     if(area==='sign-in')return lazy(<SignIn/>)

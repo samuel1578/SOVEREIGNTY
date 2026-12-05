@@ -197,7 +197,7 @@ export async function saveTranscript(id:string,md:string,version:string|undefine
   if(item.status==='published'&&!isOwner())throw new UserError(LIVE_TRANSCRIPT)
   const rows=list<{id:string;updated_at:string}>(await c.from(item.table).update({transcript_draft_md:md,transcript_status:'draft'})
     .eq('id',id).eq('updated_at',version).select('id,updated_at'))
-  if(!rows.length)throw new UserError(STALE_TRANSCRIPT)
+  if(!rows.length)throw new UserError(STALE_TRANSCRIPT,undefined,'conflict')
   return rows[0].updated_at
 }
 

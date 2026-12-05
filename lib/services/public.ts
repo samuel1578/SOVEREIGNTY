@@ -1,19 +1,34 @@
 import 'server-only'
 import {cacheLife,cacheTag} from 'next/cache'
-import {getPublishedPage} from './pages'
+import {publishedCopy} from './copy'
+import {defaultPageCopy,type CopyMap,type CopyPage} from '../copy'
 import {listAudio,listCategories} from './audio'
 import {listTiers} from './courses'
 import {store} from './store'
 import {publicSlotImages} from './media'
 import {slotDefs} from '../home-media'
+import {logError} from '../log'
 // D7 — cookie-less public reads, cached in the static shell and invalidated by tag from save actions.
 // Called from Server Components, metadata, sitemap and generateStaticParams. No request context → Visitor.
 // TODO(backend): Supabase — use the cookie-less anonymous client here so pages stay cacheable.
 
-export async function getPublicPage(slug:string){
+/** PLAN.md Sprint 5.5b (D39 §3) — one page's copy: the code defaults with its published edits on top. One query per page,
+ *  with the anon client (mocks off), tagged `copy:<page>`; `global` is the header, footer and nav. A publish of the page
+ *  expires its tag. Drafts are never read here (they need the staff session, which can't be read inside a cache). */
+export async function getPageCopy(page:CopyPage):Promise<CopyMap>{
   'use cache'
-  cacheLife('max');cacheTag('pages')
-  return getPublishedPage(slug)
+  cacheTag('copy:'+page)
+  try{
+    const published=await publishedCopy(page)
+    cacheLife('max')
+    return {...defaultPageCopy(page),...published}
+  }catch(e){
+    // The database couldn't be read (an outage, or the CI build's placeholder project): show the code defaults and try
+    // again within a minute, instead of failing the page or keeping the defaults until the next publish.
+    logError('copy-'+page,e)
+    cacheLife('minutes')
+    return defaultPageCopy(page)
+  }
 }
 export async function getPublicCatalogue(){
   'use cache'

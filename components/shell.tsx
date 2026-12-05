@@ -1,11 +1,11 @@
 'use client'
+import {useCopy} from '@/components/copy-context'
 import {createContext,useContext,useEffect,useRef,useState,Suspense,type ReactNode} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {usePathname,useRouter} from 'next/navigation'
 import {ChevronDown,Menu,UserRound,SlidersHorizontal,Sun,Moon,BookOpen} from 'lucide-react'
 import {brand,navLinks,memberLinks,legalLinks} from '@/lib/editorial'
-import {copy} from '@/lib/copy'
 import {ScrollReset} from './scroll-reset'
 import {REVIEW} from '@/lib/config'
 import {useIdentity,useMedia,useThemePreference,applyTheme,type Theme} from './hooks'
@@ -55,6 +55,7 @@ function PathReview(props:RoleProps){const path=usePathname();return <><Review {
 const GuideFab=()=><Link href="/guide" target="_blank" rel="noopener" className="guide-fab" aria-label="Open the preview guide (opens in a new tab)" title="Preview guide"><BookOpen size={18} aria-hidden/><span>Preview guide</span></Link>
 
 export function Shell({children}:{children:ReactNode}){
+  const t=useCopy()
   const {theme,dark,choose}=useTheme(),role=useIdentity()
   const header={role,dark,choose}
   return <RoleContext.Provider value={role}><PlayerProvider>
@@ -63,18 +64,19 @@ export function Shell({children}:{children:ReactNode}){
     <Suspense fallback={<Header {...header} path=""/>}><PathHeader {...header}/></Suspense>
     <main id="main">{children}</main>
     <footer><div className="wrap">
-      <div className="footer-grid"><div><Logo className="on-dark"/><p>{copy('footer.descriptor')}</p></div>
-        {([['footer.heading.explore',navLinks],['footer.heading.members',memberLinks],['footer.heading.legal',legalLinks]] as const).map(([title,links])=><div key={title}><b>{copy(title)}</b>{links.map(l=><Link key={l.slug} href={l.href}>{copy(l.label)}</Link>)}</div>)}
-        <div><b>{copy('footer.heading.contact')}</b><Copy s={copy('footer.contactEmail')}/><Copy s={copy('footer.social')}/></div>
+      <div className="footer-grid"><div><Logo className="on-dark"/><p>{t('footer.descriptor')}</p></div>
+        {([['footer.heading.explore',navLinks],['footer.heading.members',memberLinks],['footer.heading.legal',legalLinks]] as const).map(([title,links])=><div key={title}><b>{t(title)}</b>{links.map(l=><Link key={l.slug} href={l.href}>{t(l.label)}</Link>)}</div>)}
+        <div><b>{t('footer.heading.contact')}</b><Copy s={t('footer.contactEmail')}/><Copy s={t('footer.social')}/></div>
       </div>
       <Wellbeing/>
-      <div className="footer-end"><Copy s={copy('footer.copyright')}/><select aria-label="Light / Dark / System" value={theme} onChange={e=>choose(e.target.value as Theme)}>{['Light','Dark','System'].map(t=><option key={t}>{t}</option>)}</select></div>
+      <div className="footer-end"><Copy s={t('footer.copyright')}/><select aria-label="Light / Dark / System" value={theme} onChange={e=>choose(e.target.value as Theme)}>{['Light','Dark','System'].map(t=><option key={t}>{t}</option>)}</select></div>
     </div></footer>
     {REVIEW&&<Suspense fallback={null}><PathReview role={role}/></Suspense>}
   </PlayerProvider></RoleContext.Provider>
 }
 
 function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)=>void;path:string}){
+  const t=useCopy()
   const router=useRouter(),change=useChangeRole({path})
   const [scroll,setScroll]=useState(false),[menu,setMenu]=useState(false),[avatar,setAvatar]=useState(false)
   const menuButton=useRef<HTMLButtonElement>(null),avatarButton=useRef<HTMLButtonElement>(null),avatarPanel=useRef<HTMLDivElement>(null)
@@ -98,7 +100,7 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
   return <>
     <header className={'head '+(cinema?'cinema ':'')+(path==='/'?'homehead':'')}><div className="header-inner">
       <Link href="/" className="brand"><Logo priority/><Image className="compact-mark logo-light" src="/brand/rts-mark-light.png" alt={brand} width={45} height={42} sizes="45px"/><Image className="compact-mark logo-dark" src="/brand/rts-mark-dark.png" alt={brand} width={45} height={42} sizes="45px"/></Link>
-      <nav className="desktop-nav" aria-label="Main">{navLinks.map(l=><Link key={l.slug} aria-current={path.startsWith(l.href)?'page':undefined} className={[path.startsWith(l.href)?'current':'',l.slug==='contact'?'nav-contact':''].filter(Boolean).join(' ')||undefined} href={l.href}>{copy(l.label)}</Link>)}</nav>
+      <nav className="desktop-nav" aria-label="Main">{navLinks.map(l=><Link key={l.slug} aria-current={path.startsWith(l.href)?'page':undefined} className={[path.startsWith(l.href)?'current':'',l.slug==='contact'?'nav-contact':''].filter(Boolean).join(' ')||undefined} href={l.href}>{t(l.label)}</Link>)}</nav>
       <div className="head-right">
         <button className="icon theme-toggle" aria-label={dark?'Switch to light mode':'Switch to dark mode'} onClick={()=>choose(dark?'Light':'Dark')}>{dark?<Sun/>:<Moon/>}</button>
         {role==='visitor'?<><Link className="signin signin-visitor" href="/sign-in"><UserRound size={15}/>Sign in</Link><Link className="signup" href="/sign-up">Sign up</Link></>:<>

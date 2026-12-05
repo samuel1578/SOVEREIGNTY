@@ -27,12 +27,12 @@ const modes:Mode[]=[
     tryThis:[['See the welcome card in My library','/account/library'],['Purchase a tier and follow the checkout','/courses']]},
   {id:'assistant',name:'Assistant',short:'Assistant',start:'/admin',
     who:'A helper you trust with the day-to-day running of the site. Assistants can prepare and edit, but only you can publish.',
-    sees:['The dashboard: messages waiting, transcripts to review, and members','Messages from the contact form, which they can read and answer','Free audio and course lessons, which they can edit but not publish, unpublish, archive or delete','Transcripts, which they can approve','Members and coaching settings. Prices, pages, site settings, team and activity are hidden from them'],
+    sees:['The dashboard: messages waiting, transcripts to review, and members','Messages from the contact form, which they can read and answer','Free audio and course lessons, which they can edit but not publish, unpublish, archive or delete','Transcripts, which they can approve','Members and coaching settings. Prices, site settings, team and activity are hidden from them'],
     tryThis:[['Open the dashboard','/admin'],['Approve a transcript','/admin/transcripts'],['Read a message','/admin/messages']]},
   {id:'owner',name:'Owner (you)',short:'Owner',start:'/admin',
     who:'You. The owner has every permission and the final say over what goes live.',
-    sees:['Everything the assistant sees, plus tier purchases on the dashboard','Publishing: putting audio and lessons live, or taking them down','Tiers & prices, and the editors for Philosophy, About and the legal pages','Site settings, your team (adding or removing assistants) and a full activity log'],
-    tryThis:[['Open the dashboard','/admin'],['Edit the Philosophy page','/admin/pages'],['Publish or unpublish a free audio session','/admin/audio'],['Look at the activity log','/admin/activity']]},
+    sees:['Everything the assistant sees, plus tier purchases on the dashboard','Publishing: putting audio and lessons live, or taking them down','Tiers & prices, and publishing the website’s text (its editor arrives in a later update)','Site settings, your team (adding or removing assistants) and a full activity log'],
+    tryThis:[['Open the dashboard','/admin'],['Publish or unpublish a free audio session','/admin/audio'],['Look at the activity log','/admin/activity']]},
 ]
 
 const previewOnly:[string,string][]=[

@@ -12,7 +12,7 @@ import {AdminContext,type Run} from './shared'
 import {AudioAdmin,Transcripts} from './audio'
 import {CourseAdmin,TierAdmin} from './courses'
 import {Members,Team,Activity} from './people'
-import {Pages,Settings} from './settings'
+import {Settings} from './settings'
 import {Images} from './images'
 import {canEditImages} from '@/lib/image-upload'
 import {TextSizePrompt,TextSizeButton} from './text-size'
@@ -20,12 +20,12 @@ import {Messages} from './messages'
 import {useTextSize} from '../hooks'
 import {Avatar} from '../profile'
 import {Dashboard} from './dashboard'
-import {LayoutDashboard,MessagesSquare,AudioLines,Layers3,FileText,Coins,PanelsTopLeft,Users,CalendarDays,UserCog,Settings as SettingsIcon,History,Menu,X,Images as ImagesIcon} from 'lucide-react'
-const sections:Record<string,string>={'':'Dashboard',messages:'Messages',audio:'Free audio',courses:'Courses',transcripts:'Transcripts',tiers:'Tiers & prices',members:'Members',pages:'Pages',images:'Images',coaching:'Coaching settings',settings:'Site settings',team:'Team',activity:'Activity'}
+import {LayoutDashboard,MessagesSquare,AudioLines,Layers3,FileText,Coins,Users,CalendarDays,UserCog,Settings as SettingsIcon,History,Menu,X,Images as ImagesIcon} from 'lucide-react'
+const sections:Record<string,string>={'':'Dashboard',messages:'Messages',audio:'Free audio',courses:'Courses',transcripts:'Transcripts',tiers:'Tiers & prices',members:'Members',images:'Images',coaching:'Coaching settings',settings:'Site settings',team:'Team',activity:'Activity'}
 const assistantAreas=['','messages','audio','courses','transcripts','members','coaching',...(canEditImages('assistant')?['images']:[])]
 // D20 — the menu is grouped, with an icon per area.
-const groups:[string,string[]][]=[['Overview',['','messages']],['Content',['audio','courses','transcripts','tiers','pages','images']],['People',['members','coaching','team']],['Site',['settings','activity']]]
-const icons:Record<string,typeof LayoutDashboard>={'':LayoutDashboard,messages:MessagesSquare,audio:AudioLines,courses:Layers3,transcripts:FileText,tiers:Coins,pages:PanelsTopLeft,images:ImagesIcon,members:Users,coaching:CalendarDays,team:UserCog,settings:SettingsIcon,activity:History}
+const groups:[string,string[]][]=[['Overview',['','messages']],['Content',['audio','courses','transcripts','tiers','images']],['People',['members','coaching','team']],['Site',['settings','activity']]]
+const icons:Record<string,typeof LayoutDashboard>={'':LayoutDashboard,messages:MessagesSquare,audio:AudioLines,courses:Layers3,transcripts:FileText,tiers:Coins,images:ImagesIcon,members:Users,coaching:CalendarDays,team:UserCog,settings:SettingsIcon,activity:History}
 
 export function Workspace({parts}:{parts:string[]}){
   const [area='',item]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
@@ -63,7 +63,7 @@ export function Workspace({parts}:{parts:string[]}){
   const h=new Date().getHours(),greeting=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${d.me||'[name]'}.`
   return <AdminContext.Provider value={{d,owner,run,confirm:(title,label,fn)=>C({title,label,fn})}}>
     {shell(<>{area!==''&&<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><h1>{sections[area]}</h1></>}
-      <div key={area+'-'+item}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<CourseAdmin id={item}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='pages'?<Pages slug={item}/>:area==='images'?<Images section={item}/>:<Settings coaching={area==='coaching'}/>}</div>
+      <div key={area+'-'+item}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<CourseAdmin id={item}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='images'?<Images section={item}/>:<Settings coaching={area==='coaching'}/>}</div>
       <p className="status" role="status">{busy?'Saving…':msg}</p></>)}
     {/* D13 — ask once, on the first admin visit; the sidebar control reopens it. */}
     {(askSize||size===null)&&<TextSizePrompt close={()=>setAskSize(false)}/>}

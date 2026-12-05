@@ -26,7 +26,7 @@ const d:Data={
   audio:[],categories:[],tiers:[],modules:[],
   lessons:[],
   people:[{id:'u-evil',name:link,email:'evil@example.com',role:'member',joinedAt:'2026-11-19',onboarding:{broughtYou:`${js} ${html}`,marketing:false}}],
-  access:{member:[],empty:[]},progress:{'member:l1':0},pages:{},settings:{},
+  access:{member:[],empty:[]},progress:{'member:l1':0},settings:{},
   coaching:{calLink:'',introMd:'',sessionLength:'',pricePence:null,location:'',cancellationPolicy:''},
   messages:[{id:'m1',name:link,email:'evil@example.com',topic:'Feedback on the site or content',message:`${link} ${js} ${html}`,status:'read',createdAt:'2026-11-20T16:05:00Z'}],
   activity:[{id:'a1',actorName:link,action:'Saved',target:`${js} ${html}`,createdAt:'2026-11-20T16:05:00Z'}],

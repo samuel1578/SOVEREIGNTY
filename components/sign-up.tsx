@@ -1,4 +1,5 @@
 'use client'
+import {useCopy} from '@/components/copy-context'
 import {useState,useEffect,useRef} from 'react'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
@@ -6,7 +7,6 @@ import {mutate} from 'swr'
 import {Button} from './ui/button'
 import {startSignUp,confirmSignUp} from '@/app/actions/onboarding'
 import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '@/lib/onboarding'
-import {copy} from '@/lib/copy'
 import {REVIEW,USE_MOCKS} from '@/lib/config'
 import {safeNext} from '@/lib/redirect'
 import {intentTier} from '@/lib/intent'
@@ -21,6 +21,7 @@ const LAST=STEPS.length-1
 // Mock onboarding (no email is sent). TODO(backend): Supabase sign-up + email confirmation; Stripe
 // Checkout can follow confirmation when the visitor arrived with `?intent=buy:tier-n`.
 export function SignUp(){
+  const t=useCopy()
   const q=useSearchParams(),router=useRouter(),tier=intentTier(q.get('intent'))
   const [step,setStep]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
   const [name,setName]=useState(''),[email,setEmail]=useState(''),[terms,setTerms]=useState(false)
@@ -81,11 +82,11 @@ export function SignUp(){
       {step===1&&<>
         <p className="fine">These help us shape the work around you. Everything here is optional, and only the Reset to Sovereignty team can see it. Please don&apos;t share medical information.</p>
         {/* C5 — label wording pending her confirmation (PLAN.md open question 4); no logic change. */}
-        <label>{copy('onboarding.preferredName.label')}<input autoComplete="nickname" value={a.preferredName||''} onChange={set('preferredName')} maxLength={60}/></label>
+        <label>{t('onboarding.preferredName.label')}<input autoComplete="nickname" value={a.preferredName||''} onChange={set('preferredName')} maxLength={60}/></label>
         <label>Where are you based?<input autoComplete="country-name" placeholder="Country" value={a.country||''} onChange={set('country')} maxLength={80}/></label>
         <label>Age range<select value={a.ageRange||''} onChange={set('ageRange')}><option value="">Choose…</option>{AGE_RANGES.map(v=><option key={v}>{v}</option>)}</select></label>
         {/* C4 — free text in their own words, optional. Label wording pending her confirmation (open question 5). */}
-        <label>{copy('onboarding.broughtYou.label')}<textarea rows={4} maxLength={BROUGHT_YOU_MAX} value={a.broughtYou||''} onChange={set('broughtYou')} aria-describedby="brought-you-hint"/><small id="brought-you-hint" className="fine">Please don&apos;t share medical information.</small></label>
+        <label>{t('onboarding.broughtYou.label')}<textarea rows={4} maxLength={BROUGHT_YOU_MAX} value={a.broughtYou||''} onChange={set('broughtYou')} aria-describedby="brought-you-hint"/><small id="brought-you-hint" className="fine">Please don&apos;t share medical information.</small></label>
         <fieldset className="chip-set"><legend>How familiar are you with meditation or reflective practice?</legend>{PRACTICE.map(v=><label key={v} className="check"><input type="radio" name="practice" checked={a.practice===v} onChange={()=>setA({...a,practice:v})}/><span>{v}</span></label>)}</fieldset>
         <label>How did you hear about us?<select value={a.heardFrom||''} onChange={set('heardFrom')}><option value="">Choose…</option>{HEARD_FROM.map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Anything you&apos;d like us to know?<textarea rows={4} maxLength={500} value={a.notes||''} onChange={set('notes')}/></label>

@@ -78,8 +78,9 @@
 | Sprint 5.2 database and RLS | **Done in code**, merged to `main` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
 | Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
 | Sprint 5.4 B1b staff sign-in | **A. done in code**, merged to `main` (5 Dec 2026); **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
-| Sprint 5.5a content persistence | **A. done in code** on `feat/sprint-5.5a` (5 Dec 2026), not merged; **B. 👤** run 0008, its pgTAP file and the manual checks in DEV, then `pnpm db:types` | `lib/backend/{errors,content,people,settings,messages}.ts`, `lib/services/{admin,contact,coaching,member,alerts,staff-signin}.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `staff-device`, `admin-guards`, pgTAP 0008 (50 tests). D41, D42. R-04, R-05, R-07 closed; F-15 fixed in code |
-| Sprint 5.5b site copy (D39) | Not started. First commit: stale transcript saves (from the 5.5a review). Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4, step 3 also moves the public catalogue to the database (may split off as 5.5c) | Plan: PLAN Sprint 5.5b, D39, D43 |
+| Sprint 5.5a content persistence | **Done**, merged to `main` (5 Dec 2026); 0008, its pgTAP file and the manual checks passed in DEV. 👤 `pnpm db:types` | `lib/backend/{errors,content,people,settings,messages}.ts`, `lib/services/{admin,contact,coaching,member,alerts,staff-signin}.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `staff-device`, `admin-guards`, pgTAP 0008 (50 tests). D41, D42. R-04, R-05, R-07 closed; F-15 fixed in code |
+| Sprint 5.5b site copy (D39) | **A. done in code** on `feat/sprint-5.5b` (5 Dec 2026), not merged; **B. 👤** run 0006 and the updated pgTAP files 0001–0006 in DEV | Stale transcript saves (D43); registry metadata, split keys and slug links (`lib/copy.ts`, `lib/editorial.ts`); `supabase/migrations/0006_site_copy.sql` (+ rollback, pgTAP 53 tests), `public.pages` removed from 0002–0004; `getPageCopy` (`lib/services/public.ts`), `components/copy-context.tsx`, `lib/services/copy.ts`, `lib/backend/copy.ts`, `lib/supabase/anon.ts`, `app/actions/copy.ts`; Admin → Pages retired; tests `copy-registry`, `copy-live`, `copy-mock`, `admin-guards`, `content-live`. D44 |
+| Sprint 5.5c public catalogue from the database (D43, D44) | Not started; split off from 5.5b | Plan: PLAN Sprint 5.5c |
 | Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
 
 **Still pending, with what blocks it**
@@ -776,12 +777,8 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - `publishPage(page)` calls the RPC, then `updateTag('copy:'+page)` (and `slots:`+page, and `copy:global` when the page is `global`).
     - Every write uses the signed-in user's client (D37).
   - Retire the Admin → Pages "Save and publish" screen (`components/admin/settings.tsx` `Pages`, `savePage`) and `getPublishedPage` (`lib/services/pages.ts`).
-  - **Public catalogue from the database (from the 5.5a review, D43).** Since 5.5a, admin edits persist but the public pages still read the mock catalogue. With mocks off:
-    - Tiers, modules, lesson outlines (through `lessons_public`), free audio and its categories, and active prices are read with the anon client (cookie-less) inside `'use cache'`. Published content only; RLS decides, with no extra filter trusted in the app.
-    - Tags per area: `tiers`, `tier:<slug>`, `audio`, `category:<slug>`.
-    - Each admin action calls `updateTag` for exactly the areas it changes (a lesson save: its tier; a category publish: `audio` and its category; a price: `tiers` and the tier).
-    - Members' own data (library, progress, entitlements) stays outside the cache, read with their session client.
-    - **Split rule:** if this and the copy work are too big for one sprint, split this part off as **Sprint 5.5c** and say so here and in §1a.
+  - **Public catalogue from the database:** split off as **Sprint 5.5c** (D44). The copy refactor touched every public page.
+
 - **Acceptance:**
   - With an empty `site_copy`, every page renders exactly as today and `tests/verbatim.test.ts` passes.
   - An assistant's draft never appears on the public page, and their `publish_page` call is refused by the database.
@@ -795,7 +792,25 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - a restore creates a draft and doesn't go live
   - The updated 0001–0005 test files still pass after 0006.
   - A stale transcript save is refused (`RT409`) and stores nothing; a save after a reload works.
-  - With mocks off, an owner's publish of a lesson, tier, price or category shows on the public page within seconds, a draft never does, and only the changed areas' tags expire.
+
+- **As built (5 Dec 2026, D44).** These choices differ from the plan above or settle what it left open:
+  - Staff write drafts through security-definer functions (`save_copy_draft`, `discard_page`, `restore_revision`), not through table grants. They read drafts through `admin_site_copy(page)`. Column grants are per role, and members are `authenticated` too.
+  - `public.pages` is also removed from 0002–0004, so a re-run can't bring it back. 0006 refuses to drop it if it holds rows.
+  - The contact topics stay `editable: false`: the database checks each message's topic text word for word.
+  - Services: `getDraftCopy`, `saveCopyDraft`, `publishPage` and `discardPage` (`app/actions/copy.ts`). Listing revisions and restoring one through the app arrive with the 5.7a editor; the database function exists.
+  - A failed public read shows the code defaults and retries within a minute.
+  - Each public route wraps its page in a `CopyProvider` for its copy page (`routeCopyPage`). The root layout provides `global`. Server components take the page's `CopyMap` as a prop. Every prerendered public page renders the same text and links as `main` (checked by comparing the two builds).
+  - **SQL run order (DEV SQL Editor):** `0006_site_copy.sql`, then the pgTAP files 0001–0005 (fixtures updated) and `0006_site_copy.test.sql` (53 tests). 0007 and 0008 and their tests are unchanged.
+
+#### Sprint 5.5c — Public catalogue from the database (split from 5.5b, D43, D44)
+- **Goal:** with mocks off, the public pages show what is published in the database, not the mock catalogue. Since 5.5a, admin edits persist, but the public pages still read the mock catalogue.
+- **Depends on:** 5.5a; `lib/supabase/anon.ts` and the failure fallback of `getPageCopy` (5.5b), which this sprint reuses.
+- **Reads, with mocks off:**
+  - Tiers, modules, lesson outlines (through `lessons_public`), free audio and its categories, and active prices are read with the anon client (cookie-less) inside `'use cache'`. Published content only; RLS decides, with no extra filter trusted in the app.
+  - Tags per area: `tiers`, `tier:<slug>`, `audio`, `category:<slug>`.
+  - Each admin action calls `updateTag` for exactly the areas it changes (a lesson save: its tier; a category publish: `audio` and its category; a price: `tiers` and the tier).
+  - Members' own data (library, progress, entitlements) stays outside the cache, read with their session client.
+- **Acceptance:** with mocks off, an owner's publish of a lesson, tier, price or category shows on the public page within seconds, a draft never does, and only the changed areas' tags expire. Members' own data is never cached.
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
 - **Goal:** the A1 mock is swapped for the real backend.

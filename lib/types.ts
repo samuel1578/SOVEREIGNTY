@@ -63,4 +63,4 @@ export type TierSummary = Tier & { lessonCount: number; totalSeconds: number; sa
 export type OwnedTier = TierSummary & { completedCount: number; publishedCount: number; percent: number }
 export interface ContinueListening { lessonTitle: string; lessonSlug: string; tierKey: TierKey; tierName: string; positionSeconds: number; durationSeconds: number }
 
-export type Result<T> = {ok:true;data:T} | {ok:false;error:string;fieldErrors?:Record<string,string>}
+export type Result<T> = {ok:true;data:T} | {ok:false;error:string;fieldErrors?:Record<string,string>;code?:'conflict'}

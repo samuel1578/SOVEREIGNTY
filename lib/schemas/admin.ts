@@ -18,7 +18,6 @@ export const saveInput={
   saveModule:z.strictObject({id,tierId:id,title,description:text(5000).optional(),sortOrder:order}),
   saveCategory:z.strictObject({id,title,slug:z.string().regex(/^[a-z0-9-]{1,64}$/),description:text(5000),sortOrder:order}),
   setTierPrice:z.strictObject({name:title.optional(),tagline:text(1000).optional(),descriptionMd:text(20_000).optional()}),
-  savePage:z.strictObject({title:text(50_000),body:text(50_000),seoTitle:text(50_000),seoDescription:text(50_000)}),
   saveSiteSettings:z.strictObject({'Contact email':text(254).optional(),'Social links':text(5000).optional(),'Default SEO title':text(300).optional(),'Default SEO description':text(1000).optional()}),
   saveCoachingSettings:z.strictObject({calLink:text(500),introMd:text(20_000),sessionLength:text(200),pricePence:z.number().int().min(0).nullable().optional(),location:text(500),cancellationPolicy:text(5000)}),
 }
@@ -54,7 +53,6 @@ export const adminArgs={
   inviteAssistant:z.tuple([title,z.email().max(254)]),
   removeStaff:z.tuple([id]),
   listActivity:z.tuple([z.strictObject({who:text(300).optional(),what:text(300).optional()})]),
-  savePage:z.tuple([id,saveInput.savePage]),
   saveSiteSettings:z.tuple([saveInput.saveSiteSettings]),
   reorder:z.tuple([z.enum(['audio','modules','lessons']),id,id]),
   saveCoachingSettings:z.tuple([saveInput.saveCoachingSettings]),

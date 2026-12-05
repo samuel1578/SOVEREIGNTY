@@ -136,7 +136,7 @@ describe('R-05 — approval approves the stored draft by version',()=>{
     expect(fake.ops.find(o=>o.rpc)).toMatchObject({rpc:'approve_transcript',args:{kind:'lessons',item:L,version:V}})
     expect(JSON.stringify(fake.ops)).not.toContain('text the client sent')
     fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},'rpc:approve_transcript':{error:{code:'RT409',message:'This transcript changed since you opened it.'}}})
-    expect(await as('assistant',()=>admin.approveTranscript(L,'x',V))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.'})
+    expect(await as('assistant',()=>admin.approveTranscript(L,'x',V))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.',code:'conflict'})
   })
   it('D43 — a save is made over the loaded version (the raw string) and returns the new one',async()=>{
     const V='2026-12-05T10:00:00.123456+00:00'
@@ -147,7 +147,7 @@ describe('R-05 — approval approves the stored draft by version',()=>{
   })
   it('D43 — a stale save is refused, and nothing is stored',async()=>{
     fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},'update:lessons':{data:[]}})
-    expect(await as('assistant',()=>admin.saveTranscript(L,'mine','2026-12-05T10:00:00.123456+00:00'))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.'})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'mine','2026-12-05T10:00:00.123456+00:00'))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.',code:'conflict'})
   })
   it('D43 — without a version (a screen that never loaded one) the save is refused before writing',async()=>{
     fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}}})

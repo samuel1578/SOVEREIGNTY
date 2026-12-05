@@ -36,13 +36,12 @@ const base=():Record<SaveName,{fn:Fn;args:(extra:object)=>unknown[]}>=>{
     saveModule:{fn:admin.saveModule,args:x=>[{id:m.id,tierId:m.tierId,title:'T',sortOrder:1,...x}]},
     saveCategory:{fn:admin.saveCategory,args:x=>[{id:c.id,title:'T',slug:c.slug,description:'D',sortOrder:1,...x}]},
     setTierPrice:{fn:admin.setTierPrice,args:x=>[t.id,100,{name:'N',...x}]},
-    savePage:{fn:admin.savePage,args:x=>['about',{title:'',body:'',seoTitle:'',seoDescription:'',...x}]},
     saveSiteSettings:{fn:admin.saveSiteSettings,args:x=>[{'Contact email':'',...x}]},
     saveCoachingSettings:{fn:coaching.saveCoachingSettings,args:x=>[{calLink:'',introMd:'',sessionLength:'',location:'',cancellationPolicy:'',...x}]},
   }
 }
 const saves=Object.keys(saveInput) as SaveName[]
-const ownerSaves:SaveName[]=['setTierPrice','savePage','saveSiteSettings']
+const ownerSaves:SaveName[]=['setTierPrice','saveSiteSettings']
 const sample:Record<string,unknown>={status:'archived',isPreview:false,pricePence:500}
 
 describe('allow-lists', ()=>{
