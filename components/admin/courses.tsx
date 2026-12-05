@@ -6,13 +6,15 @@ import * as api from '@/app/actions/admin'
 import {validateUpload} from '@/lib/upload'
 import {formatDuration} from '@/lib/format'
 import {Plain} from '../editorial'
-import {Dialog} from '../states'
+import {Dialog,Missing} from '../states'
 import {fileDuration} from './audio'
 import {price} from '@/lib/editorial'
 import type {ContentStatus} from '@/lib/types'
 
-export function CourseAdmin({id='tier-1'}:{id?:string}){
+export function CourseAdmin({id:asked}:{id?:string}){
   const {d,run,owner,confirm}=useAdmin(),[edit,E]=useState(''),[mid,M]=useState(''),[err,setErr]=useState('')
+  // The tier in the address, or the first tier (mock ids are tier-1…; database ids are UUIDs).
+  const tier=d.tiers.find(t=>t.id===asked)??(asked?undefined:d.tiers[0]),id=tier?.id??''
   const mods=d.modules.filter(m=>m.tierId===id).sort((a,b)=>a.sortOrder-b.sortOrder),lesson=d.lessons.find(l=>l.id===edit)
   async function submit(form:HTMLFormElement){
     const v=values(form)
@@ -28,11 +30,19 @@ export function CourseAdmin({id='tier-1'}:{id?:string}){
     if(saved&&owner&&lesson&&v.Status&&v.Status!==lesson.status)await run(()=>api.setStatus(lesson.id,v.Status as ContentStatus))
     if(saved)E('')
   }
-  return <><div className="filters" role="tablist" aria-label="Tiers">{d.tiers.map(t=><Link role="tab" aria-selected={t.id===id} className="outline" key={t.id} href={'/admin/courses/'+t.id}>{t.label}</Link>)}<button onClick={()=>E('module')}>Add module</button></div>
+  if(!tier)return d.tiers.length?<Missing/>:<p>No tiers yet.</p>
+  /** PLAN.md 5.5a — owner-only tier status. Hidden for assistants; the action and the database refuse them too. */
+  const tierAction=(next:ContentStatus,label:string,question:string)=>confirm(question,label,()=>run(()=>api.setTierStatus(tier.id,next)))
+  return <><div className="filters" role="tablist" aria-label="Tiers">{d.tiers.map(t=><Link role="tab" aria-selected={t.id===id} className="outline" key={t.id} href={'/admin/courses/'+t.id}>{t.label}{t.status!=='published'&&<> · {statuses[t.status]}</>}</Link>)}<button onClick={()=>E('module')}>Add module</button></div>
+    {owner&&<div className="filters" aria-label={tier.label+' status'}>
+      {tier.status!=='published'&&<button type="button" className="outline" onClick={()=>tierAction('published','Publish tier',`Publish ${tier.label}? It appears on the website for everyone.`)}>Publish tier</button>}
+      {tier.status==='published'&&<button type="button" className="outline" onClick={()=>tierAction('draft','Unpublish tier',`Unpublish ${tier.label}? It goes back to draft and disappears from the website, also for members who own it. To keep it for them, archive it instead.`)}>Unpublish tier</button>}
+      {tier.status!=='archived'&&<button type="button" className="outline" onClick={()=>tierAction('archived','Archive tier',`Archive ${tier.label}? It can no longer be purchased; members who own it keep listening.`)}>Archive tier</button>}
+    </div>}
     {!mods.length&&<p>This tier has no lessons yet. Add a module, then your first lesson.</p>}
     {mods.map(m=><details open key={m.id} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',m.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>run(()=>api.reorder('modules',e.dataTransfer.getData('text/plain'),m.id))}><summary><Plain s={m.title}/>{m.status!=='published'&&<> <span className="badge">{statuses[m.status]}</span></>}</summary>
       {/* F-18 — lessons in a module that isn't published stay off the site, so the owner needs this control. */}
-      {owner&&<button type="button" className="textlink" onClick={()=>{const next=m.status==='published'?'draft' as const:'published' as const,label=next==='published'?'Publish module':'Unpublish module';confirm(label,label,()=>run(()=>api.saveModule({id:m.id,tierId:m.tierId,title:m.title,description:m.description,sortOrder:m.sortOrder,status:next})))}}>{m.status==='published'?'Unpublish module':'Publish module'}</button>}
+      {owner&&<button type="button" className="textlink" onClick={()=>{const next=m.status==='published'?'draft' as const:'published' as const,label=next==='published'?'Publish module':'Unpublish module';confirm(label,label,()=>run(()=>api.setStatus(m.id,next)))}}>{m.status==='published'?'Unpublish module':'Publish module'}</button>}
       {d.lessons.filter(l=>l.moduleId===m.id).sort((a,b)=>a.sortOrder-b.sortOrder).map(l=><div key={l.id} className="lesson-row" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('text/plain',l.id)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.stopPropagation();void run(()=>api.reorder('lessons',e.dataTransfer.getData('text/plain'),l.id))}}><button className="textlink" onClick={()=>{M(m.id);E(l.id);setErr('')}}><Plain s={l.title}/></button><small>{formatDuration(l.durationSeconds)} · {l.isPreview?'Free preview':'Members only'} · {statuses[l.status]}</small></div>)}
       <button className="outline" onClick={()=>{M(m.id);E('lesson');setErr('')}}>Add lesson</button></details>)}
     <p className="fine">Drag to reorder</p>

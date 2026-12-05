@@ -9,8 +9,8 @@ const ownerOnlySave={assistant:[] as readonly string[]}
 export const WRITABLE:Record<SaveName,{assistant:readonly string[];owner:readonly string[]}>={
   saveAudio:{assistant:['title','description','categoryId','coverAlt'],owner:['title','description','categoryId','coverAlt']},
   saveLesson:{assistant:['id','tierId','moduleId','title','summary','sortOrder','uploadKey','durationSeconds'],owner:['id','tierId','moduleId','title','summary','sortOrder','isPreview','uploadKey','durationSeconds']},
-  saveModule:{assistant:['id','tierId','title','description','sortOrder'],owner:['id','tierId','title','description','sortOrder','status']},
-  saveCategory:{assistant:['id','title','slug','description','sortOrder'],owner:['id','title','slug','description','sortOrder','status']},
+  saveModule:{assistant:['id','tierId','title','description','sortOrder'],owner:['id','tierId','title','description','sortOrder']},
+  saveCategory:{assistant:['id','title','slug','description','sortOrder'],owner:['id','title','slug','description','sortOrder']},
   setTierPrice:{...ownerOnlySave,owner:['name','tagline','descriptionMd']},
   savePage:{...ownerOnlySave,owner:['title','body','seoTitle','seoDescription']},
   saveSiteSettings:{...ownerOnlySave,owner:['Contact email','Social links','Default SEO title','Default SEO description']},

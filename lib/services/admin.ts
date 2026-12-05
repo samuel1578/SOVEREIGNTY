@@ -1,67 +1,107 @@
 import 'server-only'
-import {store,result,guard,log,identity,session,isOwner} from './store'
+import {store,result,guard,log,identity,session,isOwner,actor,coachingDefaults} from './store'
 import {UserError,forbidden} from './errors'
 import {checkFields,checkLive,valid} from './fields'
 import {adminArgs as args,type AudioInput,type CategoryInput,type LessonInput,type ModuleInput,type TierInput} from '../schemas/admin'
 import {canChangeLiveTranscript} from '../permissions'
 import {pages} from '../editorial'
 import {validateUpload,type UploadFile} from '../upload'
-import type {AudioItem,ContentStatus,Lesson} from '../types'
+import {mocksOn} from '../runtime-target'
+import * as content from '../backend/content'
+import * as people from '../backend/people'
+import * as settings from '../backend/settings'
+import * as inbox from '../backend/messages'
+import type {ActivityEntry,AudioCategory,AudioItem,CoachingSettings,ContactMessage,ContentStatus,CourseModule,Lesson,MemberProfile,Tier} from '../types'
 import type {PageCopy} from './pages'
 // Order in every action: role (guard) → owner-only fields (checkFields) → shape (valid) → write named fields only.
+// PLAN.md Sprint 5.5a (D6, D37, D42) — with mocks off every action here is `live`: the same checks run, then the write
+// goes to lib/backend/* through the signed-in user's client, where RLS and the guard triggers check it again. With mocks
+// on (tests, review) the in-memory store below is unchanged. Site copy (savePage) stays on the mock until 5.5b.
 const MISSING='Nothing here yet.'
+const LIVE={live:true}
+const live=()=>!mocksOn()
 const item=(id:string):AudioItem|Lesson|undefined=>store.audio.find(a=>a.id===id)||store.lessons.find(l=>l.id===id)
 /** F-02 — the transcript of live audio or a live lesson is public text, so changing it is a kind of publishing. */
 function guardTranscript(id:string){const a=item(id);if(a?.status==='published'&&!canChangeLiveTranscript(identity()))throw forbidden(['transcript'],'Only the owner can change the transcript of live content.');return a}
 
-// TODO(backend): Supabase — restrict each query to the staff role and verified MFA session.
-export const getWorkspace=()=>result(()=>{guard();const owner=isOwner();return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,pages:owner?store.pages:{} as typeof store.pages,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}})
-// TODO(backend): R2 — issue scoped single-use upload URLs after file validation (`POST /api/uploads/presign`).
+export type Workspace={
+  audio:AudioItem[];categories:AudioCategory[];tiers:Tier[];modules:CourseModule[];lessons:Lesson[];people:MemberProfile[]
+  access:Record<string,string[]>;progress:Record<string,number>;pages:typeof store.pages;settings:Record<string,string>
+  coaching:CoachingSettings;messages:ContactMessage[];activity:ActivityEntry[];me:string
+}
+const NO_PAGES={} as typeof store.pages
+/** Content ids → titles and people ids → names, to put the activity log into words. */
+const labels=(c:{audio:{id:string;title:string}[];categories:{id:string;title:string}[];tiers:{id:string;label:string}[];modules:{id:string;title:string}[];lessons:{id:string;title:string}[]},ps:MemberProfile[])=>({
+  titles:new Map<string,string>([...c.audio,...c.categories,...c.modules,...c.lessons].map(x=>[x.id,x.title] as [string,string]).concat(c.tiers.map(t=>[t.id,t.label]))),
+  names:new Map(ps.map(p=>[p.id,p.name||p.email])),
+})
+async function liveWorkspace():Promise<Workspace>{
+  const owner=isOwner()
+  const [c,ps,access,progress,siteSettings,coaching,messages]=await Promise.all([content.loadContent(),people.loadPeople(),people.loadAccess(),
+    owner?people.loadProgress():{},owner?settings.loadSiteSettings():{},settings.loadCoaching(coachingDefaults()),inbox.loadMessages()])
+  const {titles,names}=labels(c,ps)
+  const activity=owner?await people.loadActivity(titles,names):[]
+  return {...c,people:ps.filter(p=>owner||p.role==='member'),access,progress,pages:owner?store.pages:NO_PAGES,settings:siteSettings,coaching,messages,activity,me:actor()?.member.name||''}
+}
+export const getWorkspace=()=>result(async():Promise<Workspace>=>{
+  guard()
+  if(live())return liveWorkspace()
+  const owner=isOwner()
+  return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,pages:owner?store.pages:NO_PAGES,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
+},LIVE)
+// TODO(backend): R2 — issue scoped single-use upload URLs after file validation (`POST /api/uploads/presign`), Sprint 5.8.
 // D6 — receives the file's name/type/size only; bytes go straight to R2, never through this action.
-export const requestUpload=(file:UploadFile)=>result(()=>{guard();const [f]=valid(args.requestUpload,[file]);const error=validateUpload(f);if(error)throw new UserError(error);return {uploadUrl:'',key:crypto.randomUUID() as string}})
-// TODO(backend): server-only — verify the uploaded object (HEAD), read its duration and queue transcription.
+const NO_UPLOADS='Audio files can\'t be uploaded yet. Save the details without a file for now.'
+export const requestUpload=(file:UploadFile)=>result(()=>{guard();const [f]=valid(args.requestUpload,[file]);const error=validateUpload(f);if(error)throw new UserError(error);if(live())throw new UserError(NO_UPLOADS);return {uploadUrl:'',key:crypto.randomUUID() as string}},LIVE)
+// TODO(backend): server-only — verify the uploaded object (HEAD), read its duration and queue transcription (5.8).
 export const confirmUpload=(key:string,meta:{title:string;durationSeconds?:number})=>result(()=>{
   guard();checkFields('saveAudio',Object.fromEntries(Object.entries(meta??{}).filter(([k])=>k!=='durationSeconds')))
   const [id,m]=valid(args.confirmUpload,[key,meta])
+  if(live())throw new UserError(NO_UPLOADS)
   if(item(id))throw new UserError(MISSING)
   const a:AudioItem={id,slug:id,categoryId:store.categories[0].id,title:m.title,description:'[Short description — client]',durationSeconds:Math.max(0,Math.round(m.durationSeconds||0)),status:'draft',transcriptStatus:'processing',sortOrder:store.audio.length}
   store.audio.push(a);log('Uploaded',a.title);return a.id
-})
-// TODO(backend): Supabase — update editable fields only; publish state is never changed here (D3).
-// F-03 — covers are not part of this save: images change only through lib/services/media.ts.
-export const saveAudio=(id:string,input:AudioInput)=>result(()=>{
+},LIVE)
+// Publish state is never changed here (D3). F-03 — covers are not part of this save: images change only through media.ts.
+export const saveAudio=(id:string,input:AudioInput)=>result(async()=>{
   guard();checkFields('saveAudio',input)
   const [audioId,v]=valid(args.saveAudio,[id,input])
+  if(live())return content.saveAudio(audioId,v)
   const a=store.audio.find(a=>a.id===audioId);if(!a)throw new UserError('No audio yet. Upload your first audio to get started.')
   if(v.categoryId!==undefined&&!store.categories.some(c=>c.id===v.categoryId))throw new UserError(MISSING)
   checkLive(a.status==='published',a,v,['categoryId'])
   const {title,description,categoryId,coverAlt}=v
   Object.assign(a,Object.fromEntries(Object.entries({title,description,categoryId,coverAlt}).filter(([,x])=>x!==undefined)));log('Saved',a.title)
-})
-// TODO(backend): Supabase — create and order categories. A new category is a draft unless the owner says otherwise.
-export const saveCategory=(input:CategoryInput)=>result(()=>{
+},LIVE)
+// D3, R-07 — no status in a save: a new category is a draft; the owner publishes it with setStatus.
+export const saveCategory=(input:CategoryInput)=>result(async()=>{
   guard();checkFields('saveCategory',input)
-  const [{id,title,slug,description,sortOrder,status}]=valid(args.saveCategory,[input]),c=store.categories.find(c=>c.id===id)
+  const [v]=valid(args.saveCategory,[input]),{id,title,slug,description,sortOrder}=v
+  if(live())return content.saveCategory(v)
+  const c=store.categories.find(c=>c.id===id)
   if(store.categories.some(x=>x.slug===slug&&x.id!==id))throw new UserError('Another category already uses this address.')
-  if(c){checkLive(true,c,{slug},['slug']);Object.assign(c,{title,slug,description,sortOrder,...(status&&{status})})}
-  else store.categories.push({id,title,slug,description,sortOrder,status:status??'draft'})
+  if(c){checkLive(true,c,{slug},['slug']);Object.assign(c,{title,slug,description,sortOrder})}
+  else store.categories.push({id,title,slug,description,sortOrder,status:'draft'})
   log('Saved',title)
-})
-// TODO(backend): Supabase — create and order course modules.
-export const saveModule=(input:ModuleInput)=>result(()=>{
+},LIVE)
+// D3, R-07 — no status in a save: a new module is a draft; the owner publishes it with setStatus.
+export const saveModule=(input:ModuleInput)=>result(async()=>{
   guard();checkFields('saveModule',input)
-  const [{id,tierId,title,description,sortOrder,status}]=valid(args.saveModule,[input]),m=store.modules.find(x=>x.id===id)
+  const [v]=valid(args.saveModule,[input]),{id,tierId,title,description,sortOrder}=v
+  if(live())return content.saveModule(v)
+  const m=store.modules.find(x=>x.id===id)
   if(!store.tiers.some(t=>t.id===tierId))throw new UserError(MISSING)
-  if(m){checkLive(true,m,{tierId},['tierId']);Object.assign(m,{tierId,title,description,sortOrder,...(status&&{status})})}
-  else store.modules.push({id,tierId,title,description,sortOrder,status:status??'draft'})
+  if(m){checkLive(true,m,{tierId},['tierId']);Object.assign(m,{tierId,title,description,sortOrder})}
+  else store.modules.push({id,tierId,title,description,sortOrder,status:'draft'})
   log('Saved',title)
-})
-// TODO(backend): Supabase — save lesson fields; existing publish state is preserved, new lessons start as draft (D3).
-// The transcript status is decided here: a new audio file restarts it, nothing the client sends can set it. The old
-// approved text stays live until a new one is approved; `setStatus` won't publish while the status isn't `approved`.
-export const saveLesson=(input:LessonInput)=>result(()=>{
+},LIVE)
+// Existing publish state is preserved, new lessons start as draft (D3). The transcript status is decided here: a new
+// audio file restarts it, nothing the client sends can set it. The old approved text stays live until a new one is
+// approved; `setStatus` won't publish while the status isn't `approved`.
+export const saveLesson=(input:LessonInput)=>result(async()=>{
   guard();checkFields('saveLesson',input)
-  const [{id,tierId,moduleId,title,summary,sortOrder,isPreview,uploadKey,durationSeconds}]=valid(args.saveLesson,[input])
+  const [v]=valid(args.saveLesson,[input]),{id,tierId,moduleId,title,summary,sortOrder,isPreview,uploadKey,durationSeconds}=v
+  if(live())return content.saveLesson(v)
   const l=store.lessons.find(x=>x.id===id)
   if(!store.modules.some(m=>m.id===moduleId&&m.tierId===tierId)||!l&&item(id))throw new UserError(MISSING)
   // Sprint 4.5 R-01 — the public address is tier + slug, so a slug is unique within its tier. A new lesson's slug is its id.
@@ -72,36 +112,83 @@ export const saveLesson=(input:LessonInput)=>result(()=>{
     Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptStatus:'processing'})})
   }else store.lessons.push({id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:uploadKey?'processing':'none',status:'draft',sortOrder:sortOrder??store.lessons.length})
   log('Saved',title)
-})
-// TODO(backend): Supabase — owner-only publish/archive and validate release requirements.
-export const setStatus=(id:string,status:ContentStatus)=>result(()=>{guard(true);const [itemId,next]=valid(args.setStatus,[id,status]);const a=item(itemId);if(!a)throw new UserError(MISSING);if(next==='published'&&(!a.title||a.transcriptStatus!=='approved'))throw new UserError('A lesson needs a title, audio and an approved transcript before it can be published.');a.status=next;log(next,a.title)})
-// TODO(backend): Supabase/R2 — remove audio metadata and file together.
-export const removeAudio=(id:string)=>result(()=>{guard(true);valid(args.removeAudio,[id]);store.audio=store.audio.filter(a=>a.id!==id);log('Delete permanently',id)})
-// TODO(backend): Supabase — save draft text without publishing it. The approved text stays live (F-02).
-export const saveTranscript=(id:string,md:string)=>result(()=>{guard();valid(args.saveTranscript,[id,md]);const a=guardTranscript(id);if(a){a.transcriptDraftMd=md;a.transcriptStatus='draft'}log('Save draft',id)})
-// TODO(backend): Supabase — copy the reviewed draft to the approved text in one transaction; owner, or assistant where guardTranscript allows it.
-export const approveTranscript=(id:string,md:string)=>result(()=>{guard();valid(args.approveTranscript,[id,md]);const a=guardTranscript(id);if(!md.trim())throw new UserError('Ready to review');if(a){a.transcriptMd=md;delete a.transcriptDraftMd;a.transcriptStatus='approved'}log('approved a transcript',id)})
-// TODO(backend): transcription provider — create a new review-only draft.
-export const regenerateTranscript=(id:string)=>result(()=>{guard();valid(args.regenerateTranscript,[id]);const a=guardTranscript(id);if(a){a.transcriptStatus='processing';setTimeout(()=>{if(a.transcriptStatus==='processing')a.transcriptStatus='draft'},1200)}log('Regenerate',id)})
-// TODO(backend): Supabase — store pence, leaving past purchase amounts unchanged.
-export const setTierPrice=(tierId:string,pricePence:number|null,fields:TierInput={})=>result(()=>{guard(true);const [id,price,f]=valid(args.setTierPrice,[tierId,pricePence,fields]);if(price!==null&&(!Number.isSafeInteger(price)||price<1))throw new UserError('Set a price and publish at least one lesson before this tier can go live.');const t=store.tiers.find(t=>t.id===id);if(!t)throw new UserError(MISSING);const {name=t.name,tagline=t.tagline,descriptionMd=t.descriptionMd}=f;Object.assign(t,{name,tagline,descriptionMd,pricePence:price});log('Price',t.label)})
-// TODO(backend): Supabase — record audited manual grant.
-export const grantAccess=(memberId:string,tierId:string)=>result(()=>{guard(true);valid(args.grantAccess,[memberId,tierId]);store.access[memberId]=Array.from(new Set([...(store.access[memberId]||[]),tierId]));log('Access',tierId)})
-// TODO(backend): Supabase — revoke access without removing purchase history.
-export const removeAccess=(memberId:string,tierId:string)=>result(()=>{guard(true);valid(args.removeAccess,[memberId,tierId]);store.access[memberId]=(store.access[memberId]||[]).filter(t=>t!==tierId);log('Access',tierId)})
-// TODO(backend): Supabase — searchable member directory.
-export const listMembers=(query:string)=>result(()=>{guard();const [q]=valid(args.listMembers,[query]);return store.people.filter(p=>p.role==='member'&&(p.name+p.email).toLowerCase().includes(q.toLowerCase()))})
-// TODO(backend): Supabase Auth — invite assistant by email, require TOTP enrolment.
-export const inviteAssistant=(name:string,email:string)=>result(()=>{guard(true);const [n,e]=valid(args.inviteAssistant,[name,email]);if(store.people.some(p=>p.email===e))throw new UserError('Email');store.people.push({id:crypto.randomUUID(),name:n,email:e,role:'assistant',joinedAt:new Date().toISOString().slice(0,10)});log('Team',n)})
-// TODO(backend): Supabase — revoke assistant role and sessions.
-export const removeStaff=(id:string)=>result(()=>{guard(true);valid(args.removeStaff,[id]);store.people=store.people.filter(p=>!(p.role==='assistant'&&p.id===id));log('Team',id)})
-// TODO(backend): Supabase — filtered paginated audit events.
-export const listActivity=(filters:{who?:string;what?:string}={})=>result(()=>{guard(true);const [f]=valid(args.listActivity,[filters]);return store.activity.filter(a=>(!f.who||a.actorName===f.who)&&(!f.what||a.action===f.what))})
-// TODO(backend): Supabase — aggregate role-safe dashboard metrics.
-export const getDashboardStats=()=>result(()=>{guard();return {Members:store.people.filter(p=>p.role==='member').length,'New messages':store.messages.filter(m=>m.status==='new').length,...(isOwner()?{'Tier purchases (30 days)':1}:{}),'Free audio plays (30 days)':0,'Transcripts to review':store.audio.filter(a=>a.transcriptStatus==='draft').length}})
-// TODO(backend): Supabase — publish edited page; the action revalidates the `pages` tag (D7).
+},LIVE)
+/** D3, R-07 — the owner's status action for audio, lessons, modules and categories. Audio and lessons need a title and an
+ *  approved transcript before they go live. The database refuses anyone else (guard_content, 0004). */
+export const setStatus=(id:string,status:ContentStatus)=>result(async()=>{
+  guard(true);const [itemId,next]=valid(args.setStatus,[id,status])
+  if(live())return content.setStatus(itemId,next)
+  const a=item(itemId)
+  if(a){if(next==='published'&&(!a.title||a.transcriptStatus!=='approved'))throw new UserError(content.PUBLISH_RULE);a.status=next;log(next,a.title);return}
+  const other=store.modules.find(m=>m.id===itemId)??store.categories.find(c=>c.id===itemId)
+  if(!other)throw new UserError(MISSING)
+  other.status=next;log(next,other.title)
+},LIVE)
+/** PLAN.md 5.5a tier controls — owner only: Publish (needs a price and a published lesson), Unpublish, Archive. A member
+ *  who owns an archived tier keeps it (D26, lib/services/visibility.ts). */
+export const setTierStatus=(id:string,status:ContentStatus)=>result(async()=>{
+  guard(true);const [tierId,next]=valid(args.setTierStatus,[id,status])
+  if(live())return content.setTierStatus(tierId,next)
+  const t=store.tiers.find(t=>t.id===tierId)
+  if(!t)throw new UserError(MISSING)
+  if(next==='published'&&(t.pricePence===null||!store.lessons.some(l=>l.tierId===t.id&&l.status==='published')))throw new UserError(content.TIER_RULE)
+  t.status=next;log(next,t.label)
+},LIVE)
+// TODO(backend): R2 — remove the audio file with its metadata (5.8). Until then no file is stored with mocks off.
+export const removeAudio=(id:string)=>result(async()=>{guard(true);const [audioId]=valid(args.removeAudio,[id]);if(live())return content.removeAudio(audioId);store.audio=store.audio.filter(a=>a.id!==audioId);log('Delete permanently',audioId)},LIVE)
+/** Saves draft text without publishing it; the approved text stays live (F-02). Mocks off it returns the item's new
+ *  version, which approval needs (R-05). */
+export const saveTranscript=(id:string,md:string)=>result(async():Promise<string|undefined>=>{guard();const [itemId,text]=valid(args.saveTranscript,[id,md]);if(live())return content.saveTranscript(itemId,text);const a=guardTranscript(itemId);if(a){a.transcriptDraftMd=text;a.transcriptStatus='draft'}log('Save draft',itemId);return undefined},LIVE)
+/** R-05 — mocks off, the STORED draft is approved at `version` (as loaded, or as returned by saveTranscript), and a draft
+ *  that changed since is refused; `md` is not used. The mock keeps approving `md`. Owner, or assistant where F-02 allows. */
+export const approveTranscript=(id:string,md:string,version?:string)=>result(async()=>{
+  guard();const [itemId,text,v]=valid(args.approveTranscript,[id,md,version])
+  if(live())return content.approveTranscript(itemId,v)
+  const a=guardTranscript(itemId);if(!text.trim())throw new UserError('Ready to review');if(a){a.transcriptMd=text;delete a.transcriptDraftMd;a.transcriptStatus='approved'}log('approved a transcript',itemId)
+},LIVE)
+// TODO(backend): transcription provider — create a new review-only draft (5.9b).
+export const regenerateTranscript=(id:string)=>result(()=>{guard();const [itemId]=valid(args.regenerateTranscript,[id]);if(live())throw new UserError('Automatic transcripts aren\'t switched on yet. Type or paste the transcript and save it as a draft.');const a=guardTranscript(itemId);if(a){a.transcriptStatus='processing';setTimeout(()=>{if(a.transcriptStatus==='processing')a.transcriptStatus='draft'},1200)}log('Regenerate',itemId)},LIVE)
+// Stores pence, leaving past purchase amounts unchanged (the old price row stays, inactive). Stripe prices: 5.11.
+export const setTierPrice=(tierId:string,pricePence:number|null,fields:TierInput={})=>result(async()=>{guard(true);const [id,price,f]=valid(args.setTierPrice,[tierId,pricePence,fields]);if(price!==null&&(!Number.isSafeInteger(price)||price<1))throw new UserError('Set a price and publish at least one lesson before this tier can go live.');if(live())return content.setTierPrice(id,price,f);const t=store.tiers.find(t=>t.id===id);if(!t)throw new UserError(MISSING);const {name=t.name,tagline=t.tagline,descriptionMd=t.descriptionMd}=f;Object.assign(t,{name,tagline,descriptionMd,pricePence:price});log('Price',t.label)},LIVE)
+// An audited manual grant (entitlements, owner only in RLS).
+export const grantAccess=(memberId:string,tierId:string)=>result(async()=>{guard(true);const [m,t]=valid(args.grantAccess,[memberId,tierId]);if(live())return people.grantAccess(m,t);store.access[m]=Array.from(new Set([...(store.access[m]||[]),t]));log('Access',t)},LIVE)
+// Revokes access without removing purchase history.
+export const removeAccess=(memberId:string,tierId:string)=>result(async()=>{guard(true);const [m,t]=valid(args.removeAccess,[memberId,tierId]);if(live())return people.removeAccess(m,t);store.access[m]=(store.access[m]||[]).filter(x=>x!==t);log('Access',t)},LIVE)
+export const listMembers=(query:string)=>result(async()=>{guard();const [q]=valid(args.listMembers,[query]);if(live())return people.searchMembers(q);return store.people.filter(p=>p.role==='member'&&(p.name+p.email).toLowerCase().includes(q.toLowerCase()))},LIVE)
+/** D42 — mocks off, the person must already have an account (signed up on the website); they become an assistant.
+ *  No invitation email yet: sending one needs the service role (D37). */
+export const inviteAssistant=(name:string,email:string)=>result(async()=>{guard(true);const [n,e]=valid(args.inviteAssistant,[name,email]);if(live())return people.addAssistant(e);if(store.people.some(p=>p.email===e))throw new UserError('Email');store.people.push({id:crypto.randomUUID(),name:n,email:e,role:'assistant',joinedAt:new Date().toISOString().slice(0,10)});log('Team',n)},LIVE)
+/** F-15 — demotes to member and ends their sessions (mocks off: public.remove_staff). Never yourself, never the last owner. */
+export const removeStaff=(id:string)=>result(async()=>{
+  guard(true);const [target]=valid(args.removeStaff,[id])
+  if(live())return people.removeStaff(target)
+  if(target===identity())throw new UserError(people.NOT_YOURSELF)
+  const p=store.people.find(p=>p.id===target&&(p.role==='assistant'||p.role==='owner'))
+  if(!p)throw new UserError(MISSING)
+  if(p.role==='owner'&&store.people.filter(x=>x.role==='owner').length<=1)throw new UserError(people.LAST_OWNER)
+  p.role='member';log('Team',target)
+},LIVE)
+/** Owner only. Mocks off: public.admin_activity (ids, actions, tables, times; no personal data), put into words here. */
+export const listActivity=(filters:{who?:string;what?:string}={})=>result(async()=>{
+  guard(true);const [f]=valid(args.listActivity,[filters])
+  const match=(a:ActivityEntry)=>(!f.who||a.actorName===f.who)&&(!f.what||a.action===f.what)
+  if(!live())return store.activity.filter(match)
+  const [c,ps]=await Promise.all([content.loadContent(),people.loadPeople()]),{titles,names}=labels(c,ps)
+  return (await people.loadActivity(titles,names)).filter(match)
+},LIVE)
+// Role-safe dashboard metrics: purchases for the owner only.
+export const getDashboardStats=()=>result(async()=>{
+  guard()
+  if(live()){
+    const owner=isOwner()
+    const [members,unread,reviews,sales]=await Promise.all([people.countMembers(),inbox.countNewMessages(),content.transcriptsToReview(),owner?people.countPurchases(30):0])
+    return {Members:members,'New messages':unread,...(owner?{'Tier purchases (30 days)':sales}:{}),'Free audio plays (30 days)':0,'Transcripts to review':reviews}
+  }
+  return {Members:store.people.filter(p=>p.role==='member').length,'New messages':store.messages.filter(m=>m.status==='new').length,...(isOwner()?{'Tier purchases (30 days)':1}:{}),'Free audio plays (30 days)':0,'Transcripts to review':store.audio.filter(a=>a.transcriptStatus==='draft').length}
+},LIVE)
+// TODO(backend): Sprint 5.5b — site copy (D39). Stays on the mock until then: with mocks off it refuses (not live).
 export const savePage=(slug:string,input:PageCopy)=>result(()=>{guard(true);const [page,v]=valid(args.savePage,[slug,input]);if(!Object.hasOwn(pages,page))throw new UserError(MISSING);store.pages[page]={title:v.title,body:v.body,seoTitle:v.seoTitle,seoDescription:v.seoDescription};log('Save and publish',page)})
-// TODO(backend): Supabase — update owner-managed site configuration.
-export const saveSiteSettings=(input:Record<string,string>)=>result(()=>{guard(true);const [v]=valid(args.saveSiteSettings,[input]);store.settings={...v};log('Saved','Site settings')})
-// TODO(backend): Supabase — persist stable ordering transactionally.
-export const reorder=(kind:'audio'|'modules'|'lessons',from:string,to:string)=>result(()=>{guard();const [k]=valid(args.reorder,[kind,from,to]);const rows=store[k] as {id:string;sortOrder:number}[];const a=rows.findIndex(x=>x.id===from),b=rows.findIndex(x=>x.id===to);if(a<0||b<0)return;rows.splice(b,0,...rows.splice(a,1));rows.forEach((r,i)=>r.sortOrder=i);log('Order',from)})
+/** R-04 — merges: the fields sent replace those fields only, never the others. */
+export const saveSiteSettings=(input:Record<string,string>)=>result(async()=>{guard(true);const [v]=valid(args.saveSiteSettings,[input]);if(live())return settings.saveSiteSettings(v);store.settings={...store.settings,...Object.fromEntries(Object.entries(v).filter(([,x])=>x!==undefined))};log('Saved','Site settings')},LIVE)
+/** One transaction mocks off (public.reorder_content): modules within a tier, lessons within a module, audio as one list. */
+export const reorder=(kind:'audio'|'modules'|'lessons',from:string,to:string)=>result(async()=>{guard();const [k,a0,b0]=valid(args.reorder,[kind,from,to]);if(live())return content.reorder(k,a0,b0);const rows=store[k] as {id:string;sortOrder:number}[];const a=rows.findIndex(x=>x.id===a0),b=rows.findIndex(x=>x.id===b0);if(a<0||b<0)return;rows.splice(b,0,...rows.splice(a,1));rows.forEach((r,i)=>r.sortOrder=i);log('Order',a0)},LIVE)

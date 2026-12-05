@@ -23,7 +23,7 @@ const LEVELS:Record<string,Record<string,Level>>={
     getWorkspace:'staff',requestUpload:'staff',confirmUpload:'staff',saveAudio:'staff',saveCategory:'staff',saveModule:'staff',
     saveLesson:'staff',saveTranscript:'staff',approveTranscript:'staff',regenerateTranscript:'staff',listMembers:'staff',
     getDashboardStats:'staff',reorder:'staff',
-    setStatus:'owner',removeAudio:'owner',setTierPrice:'owner',grantAccess:'owner',removeAccess:'owner',inviteAssistant:'owner',
+    setStatus:'owner',setTierStatus:'owner',removeAudio:'owner',setTierPrice:'owner',grantAccess:'owner',removeAccess:'owner',inviteAssistant:'owner',
     removeStaff:'owner',listActivity:'owner',savePage:'owner',saveSiteSettings:'owner',
   },
   media:{listImageSections:'owner',getSlot:'owner',requestImageUpload:'owner',finaliseImageUpload:'owner',assignSlot:'owner',resetSlot:'owner',deleteAsset:'owner',listSlotHistory:'owner'},

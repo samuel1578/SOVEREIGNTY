@@ -1,6 +1,7 @@
 import 'server-only'
 import {UserError} from './errors'
-import {result,store,identity,session,progressFor,setCookie} from './store'
+import {result,store,identity,session,progressFor,setCookie,role} from './store'
+import {isStaffRole} from '../staff-session'
 import {summarise} from './courses'
 import type {OwnedTier,ContinueListening} from '../types'
 import {lessonVisible,ownsTier as owned,tierVisible} from './visibility'
@@ -40,4 +41,7 @@ export const listPurchases=()=>result(()=>store.purchaseHistory[identity()]||[])
 // TODO(backend): Supabase — update own profile only.
 export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
 // TODO(backend): server-only — anonymise purchases and erase account data.
-export const deleteAccount=()=>result(()=>{const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0)})
+/** F-15 — staff can't delete their own account here: the owner removes them from the team first (and the last owner
+ *  can never go). Checked before anything else. */
+export const STAFF_CANNOT_DELETE='Team accounts can’t be deleted here. Ask the owner to remove you from the team first.'
+export const deleteAccount=()=>result(()=>{if(isStaffRole(role()))throw new UserError(STAFF_CANNOT_DELETE);const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0)})

@@ -39,6 +39,8 @@ export function setCookie(name:string,value:string,maxAge?:number){const c=ctx()
 // reloads and module graphs. It is shared by everyone using this server instance.
 // TODO(backend): Supabase — replace the in-memory store with typed queries under RLS.
 // ---------------------------------------------------------------------------
+/** The coaching settings before anything is saved (mock store and, mocks off, keys not yet in site_settings). */
+export const coachingDefaults=():CoachingSettings=>({calLink:'',introMd:copy('coaching.intro'),sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'})
 function createStore(){
   // F-12 — any object keyed by a value from the client uses no prototype, so `constructor`, `__proto__` or
   // `prototype` are ordinary missing keys instead of inherited members that corrupt the store.
@@ -72,7 +74,7 @@ function createStore(){
       slots:dict<ImageSlotValue>(),
       history:dict<Omit<SlotHistoryEntry,'src'|'originalName'>[]>(),
     },
-    coaching:{calLink:'',introMd:copy('coaching.intro'),sessionLength:'[SESSION LENGTH]',pricePence:null,location:'[ONLINE VIDEO CALL / OTHER — client to confirm]',cancellationPolicy:'[CANCELLATION POLICY — client to confirm]'} as CoachingSettings,
+    coaching:coachingDefaults(),
   }
 }
 export type Store=ReturnType<typeof createStore>

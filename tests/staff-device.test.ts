@@ -15,7 +15,8 @@ const CHROME_WIN='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (
 const CHROME_WIN_NEWER=CHROME_WIN.replace('131.0.0.0','133.0.6943.54')
 const EDGE_WIN=CHROME_WIN+' Edg/131.0.2903.70'
 const SAFARI_IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
-const client=()=>({rpc:fake.rpc}) as unknown as SupabaseClient
+/** `owners`: what public.profiles answers for role = 'owner' (D41: an assistant's alert copies them). */
+const client=(owners:{id:string;email:string|null}[]=[])=>({rpc:fake.rpc,from:()=>({select:()=>({eq:()=>({overrideTypes:async()=>({data:owners,error:null})})})})}) as unknown as SupabaseClient
 const headers=(ua=CHROME_WIN,ip='203.0.113.9')=>new Headers({'user-agent':ua,'x-forwarded-for':ip})
 const USER={id:'7b0c1c56-4b0e-4f6f-9d2a-000000000001',email:'sam@example.org'}
 const logged=(spy:{mock:{calls:unknown[][]}})=>JSON.stringify(spy.mock.calls)
@@ -66,6 +67,19 @@ describe('noteStaffSignIn',()=>{
     expect(logged(info)).not.toContain('sam@example.org')
     expect(logged(info)).not.toContain('203.0.113')
   })
+  it('D41 — an assistant’s alert copies every owner; an owner’s own alert goes only to her',async()=>{
+    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','alerts@example.org')
+    const fetch=vi.fn().mockResolvedValue(new Response('{}',{status:201}));vi.stubGlobal('fetch',fetch)
+    fake.rpc.mockResolvedValue({data:'new',error:null})
+    const OWNER={id:'7b0c1c56-4b0e-4f6f-9d2a-0000000000aa',email:'owner@example.org'}
+    expect(await noteStaffSignIn(client([OWNER]),USER,headers())).toBe('new')
+    await vi.waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(fetch.mock.calls[0][1].body).cc).toEqual([{email:'owner@example.org'}])
+    expect(await noteStaffSignIn(client([OWNER]),{id:OWNER.id,email:OWNER.email},headers())).toBe('new')
+    await vi.waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2))
+    const own=JSON.parse(fetch.mock.calls[1][1].body)
+    expect(own.to).toEqual([{email:'owner@example.org'}]);expect(own.cc).toBeUndefined()
+  })
   it('a known device or a member sends nothing',async()=>{
     for(const data of ['known','not-staff']){
       fake.rpc.mockResolvedValue({data,error:null})
@@ -90,8 +104,14 @@ describe('sendAlert',()=>{
     expect(logged(info)).toContain('staff-new-device')
     expect(logged(info)).not.toContain('sam@example.org')
   })
+  it('D41 — a key without the verified sender address is still pending transport (no made-up sender)',async()=>{
+    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','')
+    const fetch=vi.fn();vi.stubGlobal('fetch',fetch)
+    expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('pending-transport')
+    expect(fetch).not.toHaveBeenCalled()
+  })
   it('with a key: posts to Brevo with the key in the header; a refusal or outage is logged, never thrown',async()=>{
-    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef')
+    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','alerts@example.org')
     const fetch=vi.fn().mockResolvedValue(new Response('{}',{status:201}))
     vi.stubGlobal('fetch',fetch)
     expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('sent')
@@ -99,6 +119,7 @@ describe('sendAlert',()=>{
     expect(url).toBe('https://api.brevo.com/v3/smtp/email')
     expect(init.headers['api-key']).toBe('xkeysib-0123456789abcdef0123456789abcdef')
     expect(JSON.parse(init.body).to).toEqual([{email:'sam@example.org'}])
+    expect(JSON.parse(init.body).sender).toEqual({name:'Reset to Sovereignty',email:'alerts@example.org'})
     fetch.mockResolvedValue(new Response('no',{status:401}))
     expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('failed')
     fetch.mockRejectedValue(new Error('timeout'))

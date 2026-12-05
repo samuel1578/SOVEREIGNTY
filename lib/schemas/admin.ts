@@ -14,8 +14,9 @@ export const saveInput={
   saveAudio:z.strictObject({title:title.optional(),description:text(5000).optional(),categoryId:id.optional(),coverAlt:text(250).optional()}),
   // Status, transcript and slug are never part of a save. `uploadKey` (from requestUpload) marks a new audio file.
   saveLesson:z.strictObject({id,tierId:id,moduleId:id,title,summary:text(5000),sortOrder:order.optional(),isPreview:z.boolean().optional(),uploadKey:z.uuid().optional(),durationSeconds:seconds.optional()}),
-  saveModule:z.strictObject({id,tierId:id,title,description:text(5000).optional(),sortOrder:order,status:status.optional()}),
-  saveCategory:z.strictObject({id,title,slug:z.string().regex(/^[a-z0-9-]{1,64}$/),description:text(5000),sortOrder:order,status:status.optional()}),
+  // D3, R-07 — no status: the owner changes it with setStatus / setTierStatus.
+  saveModule:z.strictObject({id,tierId:id,title,description:text(5000).optional(),sortOrder:order}),
+  saveCategory:z.strictObject({id,title,slug:z.string().regex(/^[a-z0-9-]{1,64}$/),description:text(5000),sortOrder:order}),
   setTierPrice:z.strictObject({name:title.optional(),tagline:text(1000).optional(),descriptionMd:text(20_000).optional()}),
   savePage:z.strictObject({title:text(50_000),body:text(50_000),seoTitle:text(50_000),seoDescription:text(50_000)}),
   saveSiteSettings:z.strictObject({'Contact email':text(254).optional(),'Social links':text(5000).optional(),'Default SEO title':text(300).optional(),'Default SEO description':text(1000).optional()}),
@@ -39,9 +40,11 @@ export const adminArgs={
   saveModule:z.tuple([saveInput.saveModule]),
   saveLesson:z.tuple([saveInput.saveLesson]),
   setStatus:z.tuple([id,status]),
+  setTierStatus:z.tuple([id,status]),
   removeAudio:z.tuple([id]),
   saveTranscript:z.tuple([id,text(200_000)]),
-  approveTranscript:z.tuple([id,text(200_000)]),
+  // R-05 — the version (updated_at as loaded) the reviewer approves; required with mocks off.
+  approveTranscript:z.tuple([id,text(200_000),z.string().max(64).optional()]),
   regenerateTranscript:z.tuple([id]),
   setTierPrice:z.tuple([id,z.number().nullable(),saveInput.setTierPrice]),
   grantAccess:z.tuple([id,id]),

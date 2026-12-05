@@ -13,7 +13,9 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    5. `supabase/migrations/0004_rls.sql`
    6. `supabase/migrations/0005_followups.sql`
    7. `supabase/migrations/0007_staff_sessions.sql` (Sprint 5.4). `0006` is reserved for Sprint 5.5b (site copy); it is
-      independent of 0007, so it runs after 0007 when it arrives.
+      independent of 0007 and 0008, so it runs after them when it arrives.
+   8. `supabase/migrations/0008_cms.sql` (Sprint 5.5a): reorder, prices, settings merge, approval by version, ending
+      sessions, team removal, the activity log.
 2. Seed (optional, DEV only): `supabase/seed.sql`. The tests don't need it and ignore its rows.
 3. Tests, in any order. Paste each whole file and run it:
    1. `0001_schema.test.sql`: 18 tests
@@ -22,6 +24,7 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    4. `0004_staff.test.sql`: 32 tests
    5. `0005_followups.test.sql`: 20 tests
    6. `0007_staff_sessions.test.sql`: 18 tests (needs 0007)
+   7. `0008_cms.test.sql`: 50 tests (needs 0007 and 0008)
 
 ## What "all pass" looks like
 
@@ -33,7 +36,7 @@ and the pgtap extension, if the file had to create it.
   To see which test failed, change the last `select * from finish(true);` to `select * from finish();`, run again
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
-- **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007. Check `select * from private.schema_migrations`.
+- **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 

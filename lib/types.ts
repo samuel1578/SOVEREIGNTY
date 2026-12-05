@@ -18,6 +18,8 @@ export interface AudioItem {
   /** Text being worked on, staff only. `transcriptStatus` describes this draft, not what is live. */
   transcriptDraftMd?: string
   transcriptStatus: TranscriptStatus; status: ContentStatus; sortOrder: number; publishedAt?: string
+  /** Staff only, mocks off: updated_at as stored, for approving the transcript by version (R-05). */
+  version?: string
 }
 export interface Tier {
   id: string; key: TierKey; theme: TierTheme; label: string; name: string; tagline: string
@@ -28,6 +30,8 @@ export interface Lesson {
   id: string; slug: string; tierId: string; moduleId: string; title: string; summary: string
   durationSeconds: number; isPreview: boolean; transcriptMd?: string; transcriptDraftMd?: string; transcriptStatus: TranscriptStatus
   status: ContentStatus; sortOrder: number
+  /** Staff only, mocks off: updated_at as stored, for approving the transcript by version (R-05). */
+  version?: string
 }
 /** Answers collected during sign-up (onboarding). Visible to staff in A06. No health data is asked for. */
 export interface OnboardingAnswers {

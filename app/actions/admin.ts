@@ -1,6 +1,6 @@
 'use server'
 // D6 — Server Action wrappers. Same names and signatures as lib/services/admin; the service
-// runs inside the request context (identity, MFA, ?mockError) and re-checks permissions itself.
+// runs inside the request context (the caller, ?mockError) and re-checks permissions itself.
 // TODO(backend): server-only — validate inputs with zod at this boundary before calling Supabase.
 import {updateTag} from 'next/cache'
 import * as svc from '@/lib/services/admin'
@@ -17,6 +17,7 @@ export async function saveCategory(...args:Parameters<typeof svc.saveCategory>){
 export async function saveModule(...args:Parameters<typeof svc.saveModule>){return expire(withRequest(()=>svc.saveModule(...args)),["tiers"])}
 export async function saveLesson(...args:Parameters<typeof svc.saveLesson>){return expire(withRequest(()=>svc.saveLesson(...args)),["tiers"])}
 export async function setStatus(...args:Parameters<typeof svc.setStatus>){return expire(withRequest(()=>svc.setStatus(...args)),["audio","tiers"])}
+export async function setTierStatus(...args:Parameters<typeof svc.setTierStatus>){return expire(withRequest(()=>svc.setTierStatus(...args)),["tiers"])}
 export async function removeAudio(...args:Parameters<typeof svc.removeAudio>){return expire(withRequest(()=>svc.removeAudio(...args)),["audio"])}
 export async function saveTranscript(...args:Parameters<typeof svc.saveTranscript>){return expire(withRequest(()=>svc.saveTranscript(...args)),["audio","tiers"])}
 export async function approveTranscript(...args:Parameters<typeof svc.approveTranscript>){return expire(withRequest(()=>svc.approveTranscript(...args)),["audio","tiers"])}

@@ -77,8 +77,8 @@
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 | Sprint 5.2 database and RLS | **Done in code**, merged to `main` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
 | Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
-| Sprint 5.4 B1b staff sign-in | **A. done in code** on `feat/sprint-5.4` (5 Dec 2026), not merged; **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
-| Sprint 5.5a content persistence | Not started; after 5.4 | Plan: PLAN Sprint 5.5a |
+| Sprint 5.4 B1b staff sign-in | **A. done in code**, merged to `main` (5 Dec 2026); **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
+| Sprint 5.5a content persistence | **A. done in code** on `feat/sprint-5.5a` (5 Dec 2026), not merged; **B. 👤** run 0008, its pgTAP file and the manual checks in DEV, then `pnpm db:types` | `lib/backend/{errors,content,people,settings,messages}.ts`, `lib/services/{admin,contact,coaching,member,alerts,staff-signin}.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `staff-device`, `admin-guards`, pgTAP 0008 (50 tests). D41, D42. R-04, R-05, R-07 closed; F-15 fixed in code |
 | Sprint 5.5b site copy (D39) | Not started. Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4 | Plan: PLAN Sprint 5.5b, D39 |
 | Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
 
@@ -717,6 +717,17 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 - **Tier controls (required before the client manages tiers herself).** Owner-only **Publish tier**, **Unpublish tier** and **Archive tier** in Admin → Courses, next to the module controls (`components/admin/courses.tsx`). Nothing can change a tier's status today. Acceptance: the owner can change it; for an assistant the controls are hidden and the action is refused; public visibility follows the status through the existing `lib/services/visibility.ts`. Tests cover each status and role.
 - **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). **Note from 5.4:** a demoted or removed staff member is already refused on their next request (proxy and `guard()` read `profiles` each time). This sprint's team screen must also end their sessions. Supabase's `auth.admin.signOut` takes a JWT, not a user id, so delete the user's `auth.sessions` rows through an owner-only security-definer function, or use the current admin API if it gains a by-user sign-out (check when implementing). Also delete their `private.staff_devices` rows. `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
 - **Split rule:** if it is too big, do "content (tiers, modules, lessons)" first, then "people and settings (members, team, activity, messages, settings)".
+- **As built (5 Dec 2026, D41, D42).** Not split: content, people, settings, messages and activity are all in.
+  - **Structure (D6):** `lib/services/*` keep their names, signatures and `Result<T>` and are `live`; with mocks off each action runs the same checks (guard, owner-only fields, shape) and then calls `lib/backend/<area>.ts` (`server-only`), which uses the signed-in user's client (D37). Mocks stay the default for tests and review. Only the contact form inserts with the service role (D14). Admin → Pages stays on the mock (5.5b).
+  - **Migration 0008** (`supabase/migrations/0008_cms.sql`, rollback, pgTAP 50 tests): `reorder_content`, `set_tier_price`, `merge_site_setting`, `approve_transcript` (by version), `end_sessions`, `remove_staff`, `admin_activity`, and `read_by`/`read_at` stamped on contact messages.
+  - **Status (D3, R-07):** `saveModule`/`saveCategory` no longer accept `status`; the owner uses `setStatus` (audio, lessons, modules, categories) and the new `setTierStatus` (Publish / Unpublish / Archive tier in Admin → Courses, hidden for assistants, refused by `tiers_write` RLS).
+  - **R-04:** settings saves merge, in the mock and in the database. **R-05:** approval approves the stored draft at the `updated_at` the screen loaded (or the one `saveTranscript` returned); a changed draft is refused (`RT409`). **Reorder:** one RPC.
+  - **F-15:** removing someone from the team demotes them and ends their sessions (`remove_staff` → `set_role` + `end_sessions`); never yourself, never the last owner (app and database). `deleteAccount` refuses staff.
+  - **Team invites (D42):** no invitation email yet: the person signs up on the website, then the owner adds them by email.
+  - **Errors:** Postgres codes 42501, 23505, 23503, 23514 (and other check/format codes), P0002 and RT409 become the existing plain sentences (`lib/backend/errors.ts`); anything else is "Something went wrong" with a reference, and only the code is logged.
+  - **Not in this sprint:** audio and lesson files (5.8; uploads say so plainly), automatic transcripts (5.9b), avatar upload and live account deletion (roadmap S2.P4, still mock-only), site copy (5.5b), public reads from the database (the public pages still read the mock catalogue).
+  - **Acceptance, code-verified:** `tests/content-live.test.ts` (live path with a fake client: D37, R-05, R-07, tiers, reorder, R-04, F-15, error mapping, activity), `tests/admin-status.test.ts` (tier status per role and status with visibility, R-04, F-15, `deleteAccount`), `tests/admin-guards.test.ts` (`setTierStatus` is owner-only), pgTAP `0008_cms.test.sql`.
+  - **Acceptance, 👤 in DEV:** run 0008 and its test file; as the owner, edit a lesson and a tier, restart the app (or redeploy) and see the edit; as the assistant, try to publish (in the app the control is hidden; through the Data API or a crafted request the database refuses with 42501); remove a signed-in assistant and see their next request refused and their sessions gone; then `pnpm db:types` and switch `lib/backend/*` from hand-written row types to the generated ones.
 
 #### Sprint 5.5b — Site copy: everything editable, stored as overrides (D39)
 - **Goal:** every editable text is read from a per-page cached query with published overrides on top of the code defaults. Staff save drafts and the owner publishes page by page. No editor UI in this sprint; that is 5.7a.
@@ -1109,7 +1120,7 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 
 **Authorisation / RLS**
 - [ ] RLS on every table, default deny. `is_owner()` / `is_staff()` helpers. pgTAP tests for each role × table × action.
-- [ ] `status` changes only by owner (DB trigger or policy plus `setStatus` guard). Saves never touch `status` (D3 in `docs/DECISIONS.md`).
+- [x] `status` changes only by owner (DB trigger or policy plus `setStatus` guard). Saves never touch `status` (D3 in `docs/DECISIONS.md`). **5.5a:** `saveModule`/`saveCategory` refuse it (R-07), tiers through `setTierStatus`; pgTAP 0004 and 0008, `tests/content-live.test.ts`, `tests/admin-status.test.ts`.
 - [ ] (Done for live items in the mock, `tests/admin-fields.test.ts`; see DQ2. RLS still to do.) Transcript approval is **owner-only by default**, because approving a transcript on live audio effectively publishes it (open question 6). Assistant approval only if she enables it, enforced in RLS, not only in the UI.
 - [ ] (Done in the mock, `tests/public-reads.test.ts`; RLS still to do.) Transcript bodies visible publicly only when `approved` and the parent is published (and entitlement for lessons).
 - [ ] Image slot writes per D5. Asset hard delete only by the service role.
@@ -1144,9 +1155,9 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 
 **Transactions**
 - [ ] Webhook fulfilment (purchase + entitlement + log) in one transaction.
-- [ ] Reorder writes transactional (`lib/services/admin.ts:53` TODO).
+- [x] Reorder writes transactional: `public.reorder_content` (0008), one RPC (**5.5a**).
 - [ ] Asset finalise: DB status change only after variants are written. Orphan cleanup job.
-- [ ] Transcript approval: the version and the approval stamp are written together.
+- [x] Transcript approval: the version and the approval stamp are written together (`public.approve_transcript`, by version, R-05; **5.5a**).
 
 **Webhook verification**
 - [ ] Stripe: raw body plus `constructEvent`. Reject without a signature. Idempotency table.

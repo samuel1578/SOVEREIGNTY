@@ -117,7 +117,7 @@ describe('F-02 a live transcript stays live while it is edited', ()=>{
       expect(item().transcriptDraftMd).toBeUndefined();expect(item().transcriptStatus).toBe('approved')
     })
     it('an assistant is refused on live content, and can draft and approve while it is not live',async()=>{
-      for(const fn of [()=>admin.saveTranscript(item().id,'X'),()=>admin.approveTranscript(item().id,'X'),()=>admin.regenerateTranscript(item().id)])expect(await as('assistant',fn)).toMatchObject({ok:false,error:'forbidden'})
+      for(const fn of [()=>admin.saveTranscript(item().id,'X'),()=>admin.approveTranscript(item().id,'X'),()=>admin.regenerateTranscript(item().id)] as (()=>Promise<Result<unknown>>)[])expect(await as('assistant',fn)).toMatchObject({ok:false,error:'forbidden'})
       expect(item()).toMatchObject({transcriptMd:'APPROVED',transcriptStatus:'approved'});expect(item().transcriptDraftMd).toBeUndefined()
       item().status='draft';ok(await edit('X','assistant'));ok(await as('assistant',()=>admin.approveTranscript(item().id,'X')));expect(item().transcriptMd).toBe('X')
     })

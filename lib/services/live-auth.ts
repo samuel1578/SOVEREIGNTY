@@ -27,8 +27,8 @@ export async function sendLink(email:string,o:{create:boolean;next:string;data?:
   if(!ROUTINE.has(error.code??''))logError('auth.link',error)
 }
 
-const COLUMNS='id,email,full_name,preferred_name,role,created_at,avatar_url,country,age_range,brought_you,practice,heard_from,notes,marketing'
-type ProfileRow={
+export const PROFILE_COLUMNS='id,email,full_name,preferred_name,role,created_at,avatar_url,country,age_range,brought_you,practice,heard_from,notes,marketing'
+export type ProfileRow={
   id:string;email:string|null;full_name:string|null;preferred_name:string|null;role:Exclude<Role,'visitor'>;created_at:string
   avatar_url:string|null;country:string|null;age_range:string|null;brought_you:string|null;practice:string|null
   heard_from:string|null;notes:string|null;marketing:boolean
@@ -46,7 +46,7 @@ export async function liveMember():Promise<MemberProfile|null>{
   const supabase=await userClient()
   const {data:{user},error}=await supabase.auth.getUser()
   if(error||!user)return null
-  const {data,error:readError}=await supabase.from('profiles').select(COLUMNS).eq('id',user.id).maybeSingle<ProfileRow>()
+  const {data,error:readError}=await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id',user.id).maybeSingle<ProfileRow>()
   if(readError)throw readError
   return data?toMember(data):null
 }

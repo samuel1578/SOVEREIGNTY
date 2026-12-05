@@ -47,6 +47,8 @@ export const ENV=[
   v('TRUSTED_PROXY_HOPS','server',false,'optional','hops'),
   v('ALERT_EMAIL_TO','server',false,'5.12','email'),
   v('ALERT_EMAIL_API_KEY','server',true,'5.12','token'),
+  // D41 — the verified Brevo sender address. Optional until the owner's Brevo account exists (PLAN.md 5.3 part B).
+  v('ALERT_EMAIL_FROM','server',false,'optional','email'),
   v('NEXT_PUBLIC_ANALYTICS_ID','public',false,'optional','text'),
   v('TRANSCRIBE_API_KEY','server',true,'5.9b','token'),
   v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'5.9b','token'),
