@@ -51,8 +51,6 @@ insert into public.entitlements (user_id, tier_id, source, purchase_id, granted_
   ('00000000-0000-4000-a000-000000000003', '00000000-0000-4000-b000-000000000023', 'manual_grant', null, '00000000-0000-4000-a000-000000000001');
 insert into public.contact_messages (id, name, email, topic, message) values
   ('00000000-0000-4000-b000-000000000061', 'Test Visitor', 'visitor@example.test', 'General question', 'A test message, long enough.');
-insert into public.pages (slug, title, status) values ('home', 'Home', 'published'), ('about', 'About', 'draft')
-  on conflict (slug) do update set status = excluded.status;
 insert into public.site_settings (key, value) values ('contact', '{"email":"test@example.test"}'), ('coaching', '{"intro":"x"}')
   on conflict (key) do nothing;
 
@@ -65,7 +63,8 @@ select results_eq($sql$ select id from public.audio_tracks where id in ('0000000
 select results_eq($sql$ select id from public.tiers where id in ('00000000-0000-4000-b000-000000000021', '00000000-0000-4000-b000-000000000022', '00000000-0000-4000-b000-000000000023') $sql$, array['00000000-0000-4000-b000-000000000021'::uuid], 'anon sees published tiers only (no draft, no archived)');
 select results_eq($sql$ select id from public.course_modules where id in ('00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000032', '00000000-0000-4000-b000-000000000033') $sql$, array['00000000-0000-4000-b000-000000000031'::uuid], 'anon sees published modules of visible tiers only');
 select results_eq($sql$ select id from public.lessons_public where id in ('00000000-0000-4000-b000-000000000041', '00000000-0000-4000-b000-000000000042', '00000000-0000-4000-b000-000000000043', '00000000-0000-4000-b000-000000000044', '00000000-0000-4000-b000-000000000045') order by slug $sql$, array['00000000-0000-4000-b000-000000000042'::uuid, '00000000-0000-4000-b000-000000000041'::uuid], 'anon sees the outline of visible lessons only (F-18)');
-select results_eq($sql$ select slug from public.pages where slug in ('home', 'about') $sql$, array['home'], 'anon sees published pages only');
+-- 'anon sees published pages only' moved to 0006_site_copy.test.sql with public.pages (D39).
+select results_eq($sql$ select key from public.site_settings where key = 'contact' $sql$, array['contact'], 'anon reads the public site settings');
 select throws_ok($sql$ select r2_key from public.lessons $sql$, '42501', null, 'anon cannot read lessons.r2_key');
 select throws_ok($sql$ select transcript_md from public.lessons $sql$, '42501', null, 'anon cannot read lesson transcripts from the table');
 select throws_ok($sql$ select transcript_draft_md from public.audio_tracks $sql$, '42501', null, 'anon cannot read draft audio transcripts');

@@ -32,8 +32,6 @@ create index if not exists entitlements_purchase_idx         on public.entitleme
 create index if not exists entitlements_granted_by_idx       on public.entitlements (granted_by);
 create index if not exists entitlements_active_idx           on public.entitlements (user_id, tier_id) where revoked_at is null;
 create index if not exists lesson_progress_lesson_idx        on public.lesson_progress (lesson_id);
-create index if not exists pages_status_idx                  on public.pages (status);
-create index if not exists pages_updated_by_idx              on public.pages (updated_by);
 create index if not exists site_settings_updated_by_idx      on public.site_settings (updated_by);
 create index if not exists contact_messages_status_idx       on public.contact_messages (status, created_at desc);
 create index if not exists contact_messages_read_by_idx      on public.contact_messages (read_by);
@@ -52,7 +50,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles','audio_categories','audio_tracks','tiers','course_modules','lessons','lesson_progress','pages','site_settings'] loop
+  foreach t in array array['profiles','audio_categories','audio_tracks','tiers','course_modules','lessons','lesson_progress','site_settings'] loop
     execute format('drop trigger if exists trg_90_updated_at on public.%I', t);
     execute format('create trigger trg_90_updated_at before update on public.%I for each row execute function private.set_updated_at()', t);
   end loop;
@@ -127,7 +125,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['audio_categories','audio_tracks','tiers','tier_prices','course_modules','lessons','entitlements','pages','site_settings'] loop
+  foreach t in array array['audio_categories','audio_tracks','tiers','tier_prices','course_modules','lessons','entitlements','site_settings'] loop
     execute format('drop trigger if exists trg_audit on public.%I', t);
     execute format('create trigger trg_audit after insert or update or delete on public.%I for each row execute function private.audit()', t);
   end loop;

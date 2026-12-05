@@ -208,9 +208,9 @@ grant execute on function public.set_role(uuid, public.app_role) to authenticate
 -- ---------- Table grants: the Data API roles get only what the policies below use ---------------------------
 revoke all on public.profiles, public.audio_categories, public.audio_tracks, public.tiers, public.tier_prices,
   public.course_modules, public.lessons, public.purchases, public.entitlements, public.lesson_progress,
-  public.pages, public.site_settings, public.contact_messages from anon, authenticated;
+  public.site_settings, public.contact_messages from anon, authenticated;
 
-grant select on public.audio_categories, public.tiers, public.tier_prices, public.course_modules, public.pages,
+grant select on public.audio_categories, public.tiers, public.tier_prices, public.course_modules,
   public.site_settings to anon, authenticated;
 -- Outline columns only. r2_key, mime, size, draft transcripts and approval stamps are never granted.
 grant select (id, category_id, slug, title, description, transcript_md, duration_seconds, cover_key, cover_alt,
@@ -219,7 +219,7 @@ grant select (id, module_id, tier_id, slug, title, summary, duration_seconds, is
   published_at, created_at, updated_at) on public.lessons to anon, authenticated;
 
 grant insert, update, delete on public.audio_categories, public.audio_tracks, public.course_modules, public.lessons,
-  public.tiers, public.pages to authenticated;
+  public.tiers to authenticated;
 grant insert, update on public.site_settings to authenticated;
 grant insert on public.tier_prices to authenticated;
 grant update (is_active) on public.tier_prices to authenticated;
@@ -346,13 +346,7 @@ drop policy if exists lesson_progress_update on public.lesson_progress;
 create policy lesson_progress_update on public.lesson_progress for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and private.can_play_lesson(lesson_id));
 
--- pages: published to all; staff read all; owner writes.
-drop policy if exists pages_select on public.pages;
-create policy pages_select on public.pages for select to anon, authenticated
-  using (status = 'published' or (select private.is_staff()));
-drop policy if exists pages_write on public.pages;
-create policy pages_write on public.pages for all to authenticated
-  using ((select private.is_owner())) with check ((select private.is_owner()));
+-- pages: removed in Sprint 5.5b (D39). Site copy is public.site_copy, with its own policies in 0006.
 
 -- site_settings: readable by all (contact, social, SEO defaults, coaching are public). Owner writes any key; an
 -- assistant only 'coaching', through private.can.

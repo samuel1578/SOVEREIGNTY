@@ -51,8 +51,6 @@ insert into public.entitlements (user_id, tier_id, source, purchase_id, granted_
   ('00000000-0000-4000-a000-000000000003', '00000000-0000-4000-b000-000000000023', 'manual_grant', null, '00000000-0000-4000-a000-000000000001');
 insert into public.contact_messages (id, name, email, topic, message) values
   ('00000000-0000-4000-b000-000000000061', 'Test Visitor', 'visitor@example.test', 'General question', 'A test message, long enough.');
-insert into public.pages (slug, title, status) values ('home', 'Home', 'published'), ('about', 'About', 'draft')
-  on conflict (slug) do update set status = excluded.status;
 insert into public.site_settings (key, value) values ('contact', '{"email":"test@example.test"}'), ('coaching', '{"intro":"x"}')
   on conflict (key) do nothing;
 

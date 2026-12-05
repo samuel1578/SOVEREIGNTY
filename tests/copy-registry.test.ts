@@ -81,3 +81,19 @@ describe('links',()=>{
     expect(bad).toEqual([])
   })
 })
+
+describe('migration 0006 agrees with the registry',()=>{
+  const sql=readFileSync('supabase/migrations/0006_site_copy.sql','utf8')
+  it('the database page list is COPY_PAGES without admin, in both places it is checked',()=>{
+    const lists=[...sql.matchAll(/in \(((?:'[a-z-]+',?\s*)+)\)/g)].map(m=>[...m[1].matchAll(/'([a-z-]+)'/g)].map(x=>x[1]).sort())
+    const want=COPY_PAGES.filter(p=>p!=='admin').sort()
+    expect(lists.length).toBe(2)
+    for(const l of lists)expect(l).toEqual(want)
+    for(const k of editableKeys())expect(copyEntry(k).page,k).not.toBe('admin')
+  })
+  it('the database key format is the registry key format',()=>{
+    expect(sql).toContain(`key ~ '${COPY_KEY_PATTERN.source}'`)
+    for(const k of copyKeys)expect(k.length,k).toBeLessThanOrEqual(100)
+    for(const k of copyKeys)expect(copyEntry(k).maxLength,k).toBeLessThanOrEqual(50_000)
+  })
+})

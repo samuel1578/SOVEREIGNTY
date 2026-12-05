@@ -52,13 +52,11 @@ insert into public.entitlements (user_id, tier_id, source, purchase_id, granted_
   ('00000000-0000-4000-a000-000000000003', '00000000-0000-4000-b000-000000000023', 'manual_grant', null, '00000000-0000-4000-a000-000000000001');
 insert into public.contact_messages (id, name, email, topic, message) values
   ('00000000-0000-4000-b000-000000000061', 'Test Visitor', 'visitor@example.test', 'General question', 'A test message, long enough.');
-insert into public.pages (slug, title, status) values ('home', 'Home', 'published'), ('about', 'About', 'draft')
-  on conflict (slug) do update set status = excluded.status;
 insert into public.site_settings (key, value) values ('contact', '{"email":"test@example.test"}'), ('coaching', '{"intro":"x"}')
   on conflict (key) do nothing;
 
 -- Structure
-select is((select count(*)::int from pg_tables where schemaname = 'public' and tablename = any(array['profiles','audio_categories','audio_tracks','tiers','tier_prices','course_modules','lessons','purchases','entitlements','lesson_progress','pages','site_settings','contact_messages'])), 13, 'every SRS §7 table and contact_messages exist');
+select is((select count(*)::int from pg_tables where schemaname = 'public' and tablename = any(array['profiles','audio_categories','audio_tracks','tiers','tier_prices','course_modules','lessons','purchases','entitlements','lesson_progress','site_settings','contact_messages'])), 12, 'every SRS §7 table and contact_messages exist (pages was replaced by site_copy in 0006, D39)');
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 0, 'RLS is on for every public table');
 select ok(not has_table_privilege('anon', 'private.audit_log', 'select') and not has_table_privilege('authenticated', 'private.audit_log', 'select') and not has_table_privilege('authenticated', 'private.stripe_events', 'select') and not has_table_privilege('authenticated', 'private.rate_limits', 'insert') and not has_table_privilege('anon', 'private.schema_migrations', 'select'), 'private tables are closed to the Data API roles');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('user_role','is_staff','is_owner','has_entitlement','can') and p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']), 5, 'helpers are security definer, stable, search_path empty');

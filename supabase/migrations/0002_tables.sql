@@ -181,16 +181,8 @@ create table if not exists public.lesson_progress (
 );
 
 -- ---------- Site content ------------------------------------------------------------------------------------
-create table if not exists public.pages (
-  slug       text primary key check (slug in ('home', 'philosophy', 'about', 'privacy', 'terms', 'disclaimer', 'refunds')),
-  title      text not null default '' check (char_length(title) <= 300),
-  body_md    text not null default '' check (char_length(body_md) <= 50000),
-  seo        jsonb not null default '{}'::jsonb,
-  status     public.content_status not null default 'draft',
-  updated_by uuid references public.profiles (id) on delete set null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+-- public.pages (body, title, SEO) was here until Sprint 5.5b. D39 replaced it with public.site_copy (0006), which
+-- also drops it where it already exists.
 
 create table if not exists public.site_settings (
   key        text primary key check (key in ('contact', 'coaching', 'social', 'seo_defaults')),
@@ -252,7 +244,6 @@ alter table public.lessons          enable row level security;
 alter table public.purchases        enable row level security;
 alter table public.entitlements     enable row level security;
 alter table public.lesson_progress  enable row level security;
-alter table public.pages            enable row level security;
 alter table public.site_settings    enable row level security;
 alter table public.contact_messages enable row level security;
 

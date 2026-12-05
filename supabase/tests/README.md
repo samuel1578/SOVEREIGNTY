@@ -12,10 +12,15 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    4. `supabase/migrations/0003_indexes_triggers.sql`
    5. `supabase/migrations/0004_rls.sql`
    6. `supabase/migrations/0005_followups.sql`
-   7. `supabase/migrations/0007_staff_sessions.sql` (Sprint 5.4). `0006` is reserved for Sprint 5.5b (site copy); it is
-      independent of 0007 and 0008, so it runs after them when it arrives.
+   7. `supabase/migrations/0007_staff_sessions.sql` (Sprint 5.4).
    8. `supabase/migrations/0008_cms.sql` (Sprint 5.5a): reorder, prices, settings merge, approval by version, ending
       sessions, team removal, the activity log.
+   9. `supabase/migrations/0006_site_copy.sql` (Sprint 5.5b): site copy drafts, publishing and history; drops
+      `public.pages`. It needs only 0000–0005 and is independent of 0007 and 0008; it runs last because it was written
+      last. It stops with an error, changing nothing, if `public.pages` holds any row.
+
+   Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
+   re-running 0002–0004 afterwards does not bring it back.
 2. Seed (optional, DEV only): `supabase/seed.sql`. The tests don't need it and ignore its rows.
 3. Tests, in any order. Paste each whole file and run it:
    1. `0001_schema.test.sql`: 18 tests
@@ -25,6 +30,7 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    5. `0005_followups.test.sql`: 20 tests
    6. `0007_staff_sessions.test.sql`: 18 tests (needs 0007)
    7. `0008_cms.test.sql`: 50 tests (needs 0007 and 0008)
+   8. `0006_site_copy.test.sql`: 53 tests (needs 0006)
 
 ## What "all pass" looks like
 
@@ -36,7 +42,8 @@ and the pgtap extension, if the file had to create it.
   To see which test failed, change the last `select * from finish(true);` to `select * from finish();`, run again
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
-- **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008. Check `select * from private.schema_migrations`.
+- **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008;
+  0006's expects 0006. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 

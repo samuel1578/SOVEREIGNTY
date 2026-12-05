@@ -43,6 +43,14 @@ drop function if exists private."current_role"();
 -- Back to the Supabase default grants that existed before 0004 (RLS, still on, denies everything).
 grant all on public.profiles, public.audio_categories, public.audio_tracks, public.tiers, public.tier_prices,
   public.course_modules, public.lessons, public.purchases, public.entitlements, public.lesson_progress,
-  public.pages, public.site_settings, public.contact_messages to anon, authenticated;
+  public.site_settings, public.contact_messages to anon, authenticated;
+-- public.pages exists only on a database built before Sprint 5.5b, or after 0006 was rolled back.
+do $$
+begin
+  if to_regclass('public.pages') is not null then
+    grant all on public.pages to anon, authenticated;
+  end if;
+end
+$$;
 
 delete from private.schema_migrations where version = '0004';
