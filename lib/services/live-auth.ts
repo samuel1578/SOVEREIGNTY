@@ -4,6 +4,7 @@ import {userClient} from '../supabase/server'
 import {SITE_URL} from '../config'
 import {logError} from '../log'
 import type {MemberProfile,Role} from '../types'
+import {isStaffRole,staffSessionFresh} from '../staff-session'
 
 // Sprint 5.3 — the real (mocks off) side of sign-up, sign-in and the session. Used by lib/services/auth.ts and
 // lib/services/onboarding.ts. Every call goes through the signed-in user's client (RLS applies, D37).
@@ -54,4 +55,19 @@ export async function liveSignOut(){
   const supabase=await userClient()
   const {error}=await supabase.auth.signOut({scope:'local'})
   if(error&&serverFault(error))throw error
+}
+
+/** Sprint 5.4 — who is calling, resolved once per request by withRequest (lib/services/request.ts) and read by guard().
+ *  The person is verified by the auth server (getUser) and the role read from public.profiles (F-15, F-22). For staff,
+ *  the session's start comes from auth.sessions through public.session_started_at() (migration 0007), so the 12-hour
+ *  limit can't be stretched by refreshing the token (D40). */
+export type Actor={member:MemberProfile;staffSessionFresh:boolean}
+export async function liveActor():Promise<Actor|null>{
+  const member=await liveMember()
+  if(!member)return null
+  if(!isStaffRole(member.role))return {member,staffSessionFresh:false}
+  const supabase=await userClient()
+  const {data,error}=await supabase.rpc('session_started_at')
+  if(error)throw error
+  return {member,staffSessionFresh:staffSessionFresh(typeof data==='string'?data:null)}
 }

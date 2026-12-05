@@ -10,16 +10,20 @@ import {mocksOn,reviewOn} from '../runtime-target'
 import {parseIdentity} from '../identity'
 import {logError} from '../log'
 import type {ImageSlotValue,MediaAsset,SlotHistoryEntry} from '../media-types'
+import type {Actor} from './live-auth'
+import type {Role} from '../types'
+import {isStaffRole,SESSION_ENDED,TEAM_ONLY} from '../staff-session'
 export type {Identity}
 
 // ---------------------------------------------------------------------------
 // Request context (D6). Server actions and route handlers run their service calls inside
-// `runWith(ctx, …)`; services read identity/MFA from here instead of the browser.
+// `runWith(ctx, …)`; services read identity and role from here instead of the browser.
 // Public cached reads have no context and therefore always act as a Visitor (D7).
 // ---------------------------------------------------------------------------
 export type CookieWrite={name:string;value:string;maxAge?:number}
 /** `ip` is the caller's address as the host's proxy reports it, used only to key rate limits (lib/rate-limit.ts). */
-export type RequestContext={cookies:Record<string,string>;mockError:boolean;mockUpload?:string;writes:CookieWrite[];ip?:string}
+/** `actor` (mocks off only): the verified caller, resolved once per request by withRequest; absent = signed out. */
+export type RequestContext={cookies:Record<string,string>;mockError:boolean;mockUpload?:string;writes:CookieWrite[];ip?:string;actor?:Actor|null}
 const als=new AsyncLocalStorage<RequestContext>()
 export const runWith=<T,>(context:RequestContext,fn:()=>T)=>als.run(context,fn)
 const ctx=()=>als.getStore()
@@ -77,15 +81,26 @@ export const store:Store=g.__rtsStore??=createStore()
 /** Review-price flag for a tier (D4) — drives the visible "Review price" badge. */
 export const isSamplePrice=(tierId:string,pricePence:number|null)=>REVIEW&&pricePence!==null&&mocks.reviewPrices[tierId]===pricePence
 
-// TODO(backend): Supabase Auth — resolve identity from the verified session, not a review cookie.
+/** The mock identity (review cookie). Mock data is keyed by it. Mocks off it is always 'visitor': the real caller is
+ *  `role()`/the request's actor, never a cookie the browser can set. */
 export function identity():Identity{if(!reviewOn())return 'visitor';return parseIdentity(ctx()?.cookies['rts-review'])}
 export const session=()=>store.people.find(p=>p.id===identity())||null
-export const staff=()=>['owner','assistant'].includes(identity())
-// TODO(backend): Supabase Auth — require aal2 from the session's assurance level.
-export const secure=()=>staff()&&ctx()?.cookies['rts-mfa']===identity()
-export const mfaEnrolled=()=>reviewOn()&&ctx()?.cookies[`rts-enrolled-${identity()}`]==='1'
-export const isOwner=()=>secure()&&identity()==='owner'
-export function guard(owner=false){if(!secure()||(owner&&identity()!=='owner'))throw new UserError('This area is for the Reset to Sovereignty team only.')}
+/** The caller's role. Mock mode: from the review identity. Mocks off: from public.profiles, read this request (F-15). */
+export function role():Role{
+  if(mocksOn()){const id=identity();return id==='owner'||id==='assistant'?id:id==='visitor'?'visitor':'member'}
+  return ctx()?.actor?.member.role??'visitor'
+}
+/** D33 — staff means a verified staff role; there is no second factor and no aal check. Mocks off, the staff session
+ *  must also be inside its time box (D40). */
+export const staff=()=>isStaffRole(role())&&(mocksOn()||ctx()?.actor?.staffSessionFresh===true)
+export const isOwner=()=>staff()&&role()==='owner'
+/** Mocks off: the caller withRequest resolved (null = signed out), or undefined outside a request. */
+export const actor=()=>ctx()?.actor
+/** Every admin action starts here (F-22). An expired staff session gets its own message so the screen can offer sign-in. */
+export function guard(owner=false){
+  if(!mocksOn()&&isStaffRole(role())&&!staff())throw new UserError(SESSION_ENDED)
+  if(!staff()||(owner&&!isOwner()))throw new UserError(TEAM_ONLY)
+}
 export function log(action:string,target:string){store.activity.unshift({id:crypto.randomUUID(),actorName:session()?.name||'',action,target,createdAt:new Date().toISOString()})}
 /** Runs a service body and turns its outcome into a `Result`. F-08 — async bodies are awaited, so an async refusal is
  *  `ok:false`. Only a `UserError` reaches the browser; anything else is logged with a reference and shown as that.

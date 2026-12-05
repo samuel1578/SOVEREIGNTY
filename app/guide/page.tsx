@@ -28,15 +28,15 @@ const modes:Mode[]=[
   {id:'assistant',name:'Assistant',short:'Assistant',start:'/admin',
     who:'A helper you trust with the day-to-day running of the site. Assistants can prepare and edit, but only you can publish.',
     sees:['The dashboard: messages waiting, transcripts to review, and members','Messages from the contact form, which they can read and answer','Free audio and course lessons, which they can edit but not publish, unpublish, archive or delete','Transcripts, which they can approve','Members and coaching settings. Prices, pages, site settings, team and activity are hidden from them'],
-    tryThis:[['Open the dashboard (any 6 digits passes the security check)','/admin'],['Approve a transcript','/admin/transcripts'],['Read a message','/admin/messages']]},
+    tryThis:[['Open the dashboard','/admin'],['Approve a transcript','/admin/transcripts'],['Read a message','/admin/messages']]},
   {id:'owner',name:'Owner (you)',short:'Owner',start:'/admin',
     who:'You. The owner has every permission and the final say over what goes live.',
     sees:['Everything the assistant sees, plus tier purchases on the dashboard','Publishing: putting audio and lessons live, or taking them down','Tiers & prices, and the editors for Philosophy, About and the legal pages','Site settings, your team (adding or removing assistants) and a full activity log'],
-    tryThis:[['Open the dashboard (any 6 digits passes the security check)','/admin'],['Edit the Philosophy page','/admin/pages'],['Publish or unpublish a free audio session','/admin/audio'],['Look at the activity log','/admin/activity']]},
+    tryThis:[['Open the dashboard','/admin'],['Edit the Philosophy page','/admin/pages'],['Publish or unpublish a free audio session','/admin/audio'],['Look at the activity log','/admin/activity']]},
 ]
 
 const previewOnly:[string,string][]=[
-  ['Any 6 digits pass the security check.','On the live site you and your assistant will use a code from an authenticator app on your phone.'],
+  ['Choosing a role signs you in at once.','On the live site you and your assistant sign in with an email link or with Google. There is no separate security code, so please turn on 2-Step Verification for that email or Google account.'],
   ['Tier 1 shows a sample price of £49.00.','It carries a “Review price” badge. You will set the real prices before launch.'],
   ['No payments are taken and no emails are sent.','Checkout, booking and email alerts are shown as they will look, but nothing leaves the site yet.'],
   ['Your changes don’t last.','Edits you make in the admin are kept only for a while. They disappear whenever the preview restarts, so experiment freely.'],

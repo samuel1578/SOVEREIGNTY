@@ -33,7 +33,6 @@ const rows:Record<keyof typeof publicArgs,Row>={
   sendMagicLink:{fn:auth.sendMagicLink,ok:['a@b.co','/account/library'],wrongType:[{email:'a@b.co'}],oversized:[long(400)+'@b.co']},
   signInWithGoogle:{fn:auth.signInWithGoogle,ok:['/account/library'],wrongType:[7],oversized:['/'+long(3000)]},
   requireRole:{fn:auth.requireRole,ok:[['owner']],wrongType:['owner'],oversized:[['owner','owner','owner','owner','owner']]},
-  verifyMfa:{fn:auth.verifyMfa,who:'owner',ok:['123456'],wrongType:[123456],oversized:['1'.repeat(17)]},
   startSignUp:{fn:onboarding.startSignUp,ok:[signUp],wrongType:[{...signUp,terms:'yes'}],oversized:[{...signUp,name:long(501)}],unknownField:[{...signUp,role:'owner'}]},
   confirmSignUp:{fn:onboarding.confirmSignUp,ok:['0'.repeat(32)],wrongType:[null],oversized:[long(65)]},
   updateAvatar:{fn:onboarding.updateAvatar,who:'member',ok:[null],wrongType:[42],oversized:['data:image/png;base64,'+'A'.repeat(500_001)]},

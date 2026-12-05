@@ -1,6 +1,6 @@
 import 'server-only'
 import {UserError} from './errors'
-import {store,result,secure,identity,session,log,mockUpload} from './store'
+import {store,result,staff,role,identity,session,log,mockUpload} from './store'
 import {createHash} from 'node:crypto'
 import {mocksOn} from '../runtime-target'
 import {slotDefs,slotDef,sectionLabels,CENTRE} from '../home-media'
@@ -14,7 +14,7 @@ import type {FocalPoint,ImageErrorCode,ImageSection,ImageSlotDef,ImageSlotValue,
 // so the screens can say it in plain words (`imageErrorMessage`).
 class ImageError extends UserError{constructor(code:ImageErrorCode,fields?:Record<string,string>){super(code,fields)}}
 // D5 — the same rule as the admin menu, plus a verified MFA session.
-const allowed=()=>secure()&&canEditImages(identity())
+const allowed=()=>staff()&&canEditImages(role())
 function guardImages(){if(!allowed())throw new ImageError('forbidden')}
 
 const TICKET_MS=10*60_000

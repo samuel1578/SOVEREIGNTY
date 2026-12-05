@@ -1,6 +1,6 @@
 import 'server-only'
 import {UserError} from './errors'
-import {result,session,identity,staff,secure,mfaEnrolled,setCookie,clientIp} from './store'
+import {result,session,actor,role,staff,setCookie,clientIp} from './store'
 import {safeNext} from '../redirect'
 import {mocksOn,reviewOn} from '../runtime-target'
 import type {Identity,Role} from '../types'
@@ -11,15 +11,16 @@ import {limitCaller,normalEmail} from '../rate-limit'
 import {GOOGLE_SIGN_IN} from '../config'
 import {userClient} from '../supabase/server'
 import {AUTH_HINT} from '../supabase/proxy'
-import {sendLink,liveMember,liveSignOut,callbackUrl} from './live-auth'
+import {sendLink,liveMember,liveActor,liveSignOut,callbackUrl} from './live-auth'
+import {isStaffRole} from '../staff-session'
 // Sprint 5.3 — services marked `{live:true}` also run with mocks off, against Supabase Auth (lib/services/live-auth.ts).
-// The rest (switchIdentity, MFA) are mock-only and refused with mocks off; Sprint 5.4 deletes the MFA ones (D33).
+// switchIdentity is mock-only and refused with mocks off. There is no MFA (D33): Sprint 5.4 removed the security code.
 const EMAIL=/^\S+@\S+\.\S+$/
 
 // Review mode only (D4) — sets the mock identity cookie. Never available when REVIEW is off.
-export const switchIdentity=(id:Identity)=>result(()=>{if(!reviewOn())return false;valid(args.switchIdentity,[id]);setCookie('rts-review',id);setCookie('rts-mfa','',0);return true})
+export const switchIdentity=(id:Identity)=>result(()=>{if(!reviewOn())return false;valid(args.switchIdentity,[id]);setCookie('rts-review',id);return true})
 /** The signed-in person. Mocks off: verified by the auth server, role from public.profiles (F-15). */
-export const getSession=()=>result(()=>mocksOn()?session():liveMember(),{live:true})
+export const getSession=()=>result(async()=>{if(mocksOn())return session();const a=actor();return a===undefined?liveMember():a?.member??null},{live:true})
 /** F-20 — the reply is the same whether or not the address has an account; the page says "if there's an account".
  *  Limited per address and per email (D36). */
 export const sendMagicLink=(email:string,next?:string)=>result(async()=>{
@@ -43,11 +44,15 @@ export const signInWithGoogle=(next?:string)=>result(async()=>{
   return {url:data.url}
 },{live:true})
 export const signOut=()=>result(async()=>{
-  setCookie('rts-review','',0);setCookie('rts-mfa','',0)
+  setCookie('rts-review','',0)
   if(!mocksOn()){await liveSignOut();setCookie(AUTH_HINT,'',0)}
 },{live:true})
-/** Mocks off: the role comes from public.profiles on every call, so a removed staff member is refused at once (F-15). */
-export const requireRole=(roles:Role[])=>result(async()=>{const [r]=valid(args.requireRole,[roles]);const p=mocksOn()?session():await liveMember();return r.includes(p?.role||'visitor')},{live:true})
-// Mock only. Sprint 5.4 deletes the security-code screen and these two (D33: no MFA).
-export const getMfaStatus=()=>result(()=>({enrolled:mfaEnrolled(),verified:secure()}))
-export const verifyMfa=(code:string)=>result(()=>{valid(args.verifyMfa,[code]);if(!reviewOn()||!staff()||!/^\d{6}$/.test(code))throw new UserError("That code didn't work. Codes change every 30 seconds — try the latest one.");setCookie('rts-mfa',identity());setCookie(`rts-enrolled-${identity()}`,'1');return true})
+/** Mocks off: the role comes from public.profiles on every request, so a removed staff member is refused at once (F-15).
+ *  A staff role counts only while the staff session is inside its time box (D40). */
+export const requireRole=(roles:Role[])=>result(async()=>{
+  const [r]=valid(args.requireRole,[roles])
+  // Outside withRequest (no caller resolved yet) mocks off: resolve it here, the same way.
+  if(!mocksOn()&&actor()===undefined){const a=await liveActor(),mine=a?.member.role??'visitor';return r.includes(mine)&&(!isStaffRole(mine)||a!.staffSessionFresh)}
+  const mine=role()
+  return r.includes(mine)&&(!isStaffRole(mine)||staff())
+},{live:true})

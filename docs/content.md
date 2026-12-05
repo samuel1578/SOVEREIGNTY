@@ -418,10 +418,10 @@ Reset to Sovereignty offers audio, courses and coaching to support your wellbein
 
 Tone: clear, plain, reassuring. Admin uses the same terminology (members, participants).
 
-### A00 — Admin sign-in security
-- **Set up (first time):** heading `Protect your admin access` · body `Scan this code with an authenticator app (such as Google Authenticator or 1Password), then enter the 6-digit code.` · field `6-digit code` · button `Turn on protection`
-- **Verify:** heading `Enter your security code` · body `Open your authenticator app and enter the 6-digit code.` · button `Verify`
-- **Error:** `That code didn't work. Codes change every 30 seconds — try the latest one.`
+### A00 — Admin sign-in security (removed in Sprint 5.4, D33)
+- **Set up (first time):** removed. Staff sign in with an email link or Google; there is no security code (D33).
+- **Verify:** removed (D33).
+- **Error:** removed (D33).
 - **Not staff:** `This area is for the Reset to Sovereignty team only.` · link `Go to the website`
 
 ### A01 — Dashboard (`/admin`)
@@ -501,7 +501,7 @@ Tone: clear, plain, reassuring. Admin uses the same terminology (members, partic
 - **Heading:** Team
 - **Button:** `Invite an assistant`
 - **Invite fields:** Name · Email · button `Send invite`
-- **Columns:** Name · Email · Role · Security (`Protected` / `Not set up`) · Added
+- **Columns:** Name · Email · Role · Added
 - **Remove confirm:** `Remove [name]? They will lose admin access immediately.`
 - **Role description (assistant):** `Can upload and edit audio and lessons, review transcripts and manage coaching settings. Cannot publish, change prices, change member access or edit site pages.`
 
@@ -535,7 +535,7 @@ Tone: clear, plain, reassuring. Admin uses the same terminology (members, partic
 
 ### 6.2 Assistant invite
 - **Subject:** You've been invited to the Reset to Sovereignty team
-- **Body:** Hello [name], · [Owner name] has invited you to help manage Reset to Sovereignty. · **[Accept invite]** · You'll be asked to set up a security code when you first sign in.
+- **Body:** Hello [name], · [Owner name] has invited you to help manage Reset to Sovereignty. · **[Accept invite]**
 
 ### 6.3 Admin alerts (to the owner)
 - **Transcript ready:** Subject `A transcript is ready to review` · Body `"[Audio title]" has a new transcript waiting for your review.` · **[Review now]**

@@ -24,7 +24,7 @@ beforeEach(()=>{Object.assign(store,structuredClone(pristine));flag.transcripts=
 type Fn=(...a:never[])=>Promise<Result<unknown>>
 /** Calls an action the way a hand-made POST does: any arguments, no types. */
 async function as(id:Identity,fn:Fn,...args:unknown[]){
-  req.cookies=[{name:'rts-review',value:id},...(id==='owner'||id==='assistant'?[{name:'rts-mfa',value:id}]:[])]
+  req.cookies=[{name:'rts-review',value:id}]
   return (fn as unknown as (...a:unknown[])=>Promise<Result<unknown>>)(...args)
 }
 const lesson=()=>store.lessons.find(l=>l.id==='l1')!,audio=()=>store.audio.find(a=>a.status==='published')!

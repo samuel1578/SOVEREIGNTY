@@ -16,16 +16,16 @@ describe('D6 — request context', ()=>{
     const r=await runWith({cookies:{},mockError:true,writes:[]},()=>audio.listCategories())
     expect(r.ok).toBe(false)
   })
-  it('requires MFA for staff', async()=>{
+  it('D33 — staff need no second factor; members are still refused', async()=>{
     const r=await runWith({cookies:{'rts-review':'owner'},mockError:false,writes:[]},()=>admin.getWorkspace())
-    expect(r.ok).toBe(false)
-    expect((await as('owner',()=>admin.getWorkspace())).ok).toBe(true)
-  })
-  it('queues cookie writes for verifyMfa instead of touching document.cookie', async()=>{
-    const ctx={cookies:{'rts-review':'assistant'} as Record<string,string>,mockError:false,writes:[] as {name:string;value:string}[]}
-    const r=await runWith(ctx,()=>auth.verifyMfa('123456'))
     expect(r.ok).toBe(true)
-    expect(ctx.writes.map(w=>w.name)).toEqual(['rts-mfa','rts-enrolled-assistant'])
+    expect((await as('member',()=>admin.getWorkspace())).ok).toBe(false)
+  })
+  it('queues cookie writes for switchIdentity instead of touching document.cookie', async()=>{
+    const ctx={cookies:{'rts-review':'assistant'} as Record<string,string>,mockError:false,writes:[] as {name:string;value:string}[]}
+    const r=await runWith(ctx,()=>auth.switchIdentity('owner'))
+    expect(r.ok).toBe(true)
+    expect(ctx.writes.map(w=>w.name)).toEqual(['rts-review'])
   })
   it('D4 — the Tier 1 review price is flagged as a sample', async()=>{
     const r=await courses.getTier('tier-1')

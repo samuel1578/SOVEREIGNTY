@@ -40,4 +40,4 @@ export const listPurchases=()=>result(()=>store.purchaseHistory[identity()]||[])
 // TODO(backend): Supabase — update own profile only.
 export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
 // TODO(backend): server-only — anonymise purchases and erase account data.
-export const deleteAccount=()=>result(()=>{const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0);setCookie('rts-mfa','',0)})
+export const deleteAccount=()=>result(()=>{const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0)})

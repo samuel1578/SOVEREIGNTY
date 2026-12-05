@@ -68,7 +68,7 @@ export const confirmSignUp=(token:string)=>result(()=>{
   store.pending.delete(token)
   if(!store.people.some(x=>x.email===p.email))store.people.push(p)
   store.access[p.id]??=[]
-  setCookie('rts-review',p.id);setCookie('rts-mfa','',0)
+  setCookie('rts-review',p.id)
   return {id:p.id}
 })
 

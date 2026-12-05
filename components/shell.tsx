@@ -41,7 +41,7 @@ export function useChangeRole({path}:{path:string}){
   return async(r:Identity)=>{
     await switchIdentity(r)
     window.dispatchEvent(new Event('rts-role'));void mutate(()=>true)
-    if(r==='owner'||r==='assistant')router.push('/admin/security')
+    if(r==='owner'||r==='assistant')router.push('/admin')
     else if(path.startsWith('/admin'))router.push(r==='visitor'?'/':'/account/library')
     else router.refresh()
   }

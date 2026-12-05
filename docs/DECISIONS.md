@@ -404,6 +404,32 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 
 **Where:** PLAN.md Sprints 5.5b, 5.6, 5.7, 5.7a and 5.14, and §4–§7.
 
+## D40 — Staff sessions last 12 hours, enforced by the app; new-device sign-ins are recorded as hashes and alerted (5 December 2026)
+
+**Decision.**
+1. **Session length.** A staff session is refused for admin work 12 hours after sign-in (`STAFF_SESSION_HOURS`, `lib/staff-session.ts`). The sign-in time is `auth.sessions.created_at` for the JWT's `session_id`, read through `public.session_started_at()` (migration 0007). Refreshing the token can't extend it.
+   - `proxy.ts` sends an expired staff member to `/sign-in?next=…&ended=1`, and `guard()` answers "Your admin session has ended. Please sign in again."
+   - An unknown start fails closed: no session id, the function missing, or a database error all mean signing in again.
+   - Members are not time-boxed.
+2. **Who is staff.** With mocks off, the caller is resolved once per request in `withRequest`: `getUser()`, the role from `public.profiles`, and for staff the session start. `guard()`, `staff()`, `isOwner()` and `requireRole` read only that. On `/admin` requests, `proxy.ts` does the same from verified claims. Review cookies and the UI hints (`rts-auth`, `rts-staff`) grant nothing.
+3. **New-device alerts.**
+   - After `/auth/confirm` and `/auth/callback` create a session, staff devices are recorded in `private.staff_devices`, through `public.note_staff_device()` (staff only), as an HMAC-SHA256 keyed with `RATE_LIMIT_SALT` under its own label.
+   - The hash covers the browser family, the operating system and the network (IPv4 /24, IPv6 /48). No user agent, address or version is stored.
+   - A first-seen device queues an alert email to the person who signed in (`sendAlert`, after the response, through `after()`).
+   - Without `ALERT_EMAIL_API_KEY`, the alert is logged as "pending transport" with its kind only. With the key, it is posted to Brevo's transactional API from `no-reply@<site host>`.
+   - Nothing in this path can block or fail sign-in.
+
+**Supabase plan finding.** Supabase Auth has time-boxed sessions and an inactivity timeout, but the sessions guide says: "Note: This feature is only available on Pro Plans and up." They are set in Auth settings → Sessions ("Time-box user sessions", "Inactivity timeout"). The same guide says every access token carries a `session_id` claim matching the primary key of `auth.sessions`. Source: https://supabase.com/docs/guides/auth/sessions, read 5 December 2026. The project's plan isn't recorded in the repo, and the DEV project is assumed Free, so the app enforces the limit itself. If the project moves to Pro, also set the time box there (12 hours) as a second layer; the app check stays.
+
+**Reason.** D33 removed the second factor, and PLAN.md Sprint 5.4 named short staff sessions and new-device alerts as the mitigations. An app check works on every plan and is tested. Hashing devices gives the alert without keeping a location history of staff.
+
+**Not covered.**
+- There is no inactivity timeout: it needs the Pro plan, or app-side activity tracking, which isn't built.
+- The database doesn't check the session age. RLS trusts any valid staff JWT, so a staff token used directly against the Data API inside its JWT lifetime still works. The JWT expiry (Supabase default 1 hour) bounds that, and refreshing past the 12 hours keeps working against the API.
+- A coarse fingerprint means a new network alerts again, and two people on one network with the same browser look alike. That is acceptable for an alert.
+
+**Where:** `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/{confirm,callback}/route.ts`, `app/staff-only/page.tsx`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP `0007_staff_sessions`. **Amends:** D33 (the mitigations are now built), D38 (the role is also read on `/admin` requests in `proxy.ts`).
+
 ## Conflicts also resolved
 
 | ID | Decision |

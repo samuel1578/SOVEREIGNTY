@@ -1,8 +1,7 @@
 import {runWith} from '@/lib/services/store'
 import type {Identity} from '@/lib/types'
-// Runs a service call inside a mock request context (D6), with MFA verified for staff.
+// Runs a service call inside a mock request context (D6) as a review identity. There is no second factor (D33).
 export function as<T>(id:Identity,fn:()=>Promise<T>):Promise<T>{
   const cookies:Record<string,string>={'rts-review':id}
-  if(id==='owner'||id==='assistant')cookies['rts-mfa']=id
   return runWith({cookies,mockError:false,writes:[]},fn)
 }

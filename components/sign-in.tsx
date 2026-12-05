@@ -59,6 +59,6 @@ export function SignIn(){
       <p className="fine"><Copy s={copy('signIn.smallPrint')}/></p>
       <p className="fine">New here? <Link href={'/sign-up'+(q.toString()?'?'+q:'')}>Create an account</Link></p>
     </>}
-    {(msg||q.get('expired')==='1')&&<p role="alert">{msg||'That link has expired or was already used. Request a new one below.'}</p>}
+    {(msg||q.get('expired')==='1'||q.get('ended')==='1')&&<p role="alert">{msg||(q.get('ended')==='1'?'Your admin session has ended. Please sign in again.':'That link has expired or was already used. Request a new one below.')}</p>}
   </AuthLayout>
 }

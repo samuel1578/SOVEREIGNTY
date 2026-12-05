@@ -16,6 +16,8 @@ vi.mock('@/lib/supabase/server',()=>({
   userClient:async()=>({
     auth:{signInWithOtp:sb.otp,signInWithOAuth:sb.oauth,signOut:sb.signOut,getUser:sb.getUser,verifyOtp:sb.verify,exchangeCodeForSession:sb.exchange},
     from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:sb.row.value,error:null})})})}),
+    // Sprint 5.4: a staff role counts only with a known, recent session start (public.session_started_at, D40).
+    rpc:async()=>({data:new Date().toISOString(),error:null}),
   }),
 }))
 import {NextRequest} from 'next/server'
@@ -125,9 +127,8 @@ describe('session and roles (mocks off)',()=>{
     expect((await call(()=>auth.signOut())).ok).toBe(true)
     expect(sb.signOut).toHaveBeenCalledWith({scope:'local'})
   })
-  it('review and MFA mocks stay closed',async()=>{
+  it('review mocks stay closed',async()=>{
     expect((await call(()=>auth.switchIdentity('owner'))).ok).toBe(false)
-    expect((await call(()=>auth.verifyMfa('123456'))).ok).toBe(false)
     expect((await call(()=>onboarding.confirmSignUp('0'.repeat(32)))).ok).toBe(false)
   })
 })

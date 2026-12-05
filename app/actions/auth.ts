@@ -11,5 +11,3 @@ export async function sendMagicLink(...args:Parameters<typeof svc.sendMagicLink>
 export async function signInWithGoogle(...args:Parameters<typeof svc.signInWithGoogle>){return withRequest(()=>svc.signInWithGoogle(...args))}
 export async function signOut(...args:Parameters<typeof svc.signOut>){return withRequest(()=>svc.signOut(...args))}
 export async function requireRole(...args:Parameters<typeof svc.requireRole>){return withRequest(()=>svc.requireRole(...args))}
-export async function getMfaStatus(...args:Parameters<typeof svc.getMfaStatus>){return withRequest(()=>svc.getMfaStatus(...args))}
-export async function verifyMfa(...args:Parameters<typeof svc.verifyMfa>){return withRequest(()=>svc.verifyMfa(...args))}

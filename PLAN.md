@@ -77,7 +77,7 @@
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 | Sprint 5.2 database and RLS | **Done in code**, merged to `main` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
 | Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
-| Sprint 5.4 B1b staff sign-in | **Next** (not started) | Plan: PLAN Sprint 5.4, D33 |
+| Sprint 5.4 B1b staff sign-in | **A. done in code** on `feat/sprint-5.4` (5 Dec 2026), not merged; **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
 | Sprint 5.5a content persistence | Not started; after 5.4 | Plan: PLAN Sprint 5.5a |
 | Sprint 5.5b site copy (D39) | Not started. Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4 | Plan: PLAN Sprint 5.5b, D39 |
 | Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
@@ -683,19 +683,39 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   3. **Magic link + Google only, no second step.** *(proposed for launch)*
      - The simplest option. Security rests on her email or Google account having its own 2FA.
      - Mitigations: short staff session lifetimes, new-device sign-in alert emails, and owner-only sensitive actions.
-- **Acceptance (manual):**
-  - The owner signs in with a magic link or Google on one device.
-  - An alert email arrives for a new device.
-  - The staff session expires within the configured lifetime.
-  - An assistant cannot reach owner-only actions.
-- **Deletions left to this sprint (D33):** the TOTP/QR Security screen (`components/admin/shared.tsx`), the any-6-digits mock (`verifyMfa` in `lib/services/auth.ts`), and the aal2 gate in `secure()` (`lib/services/store.ts`). The database already has no MFA check (Sprint 5.2, `supabase/migrations/0004_rls.sql`).
-- **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles: a verified staff session whose role is read from `profiles.role`. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
+- **As built (5 Dec 2026, branch `feat/sprint-5.4`; D40):**
+  - **MFA removed (D33):** the Security screen and `/admin/security`, `getMfaStatus`/`verifyMfa`, `secure()`/`mfaEnrolled()`, every `rts-mfa` cookie, the Team "Security" column, and the security-code lines in `docs/content.md`/`lib/copy.json` (edited in place: no line numbers move) and the review guide.
+  - **The gate is replaced, not dropped (F-22):** mocks off, `withRequest` resolves the caller once per request (`getUser`, role from `public.profiles`, staff session start). `guard()`, `staff()`, `isOwner()` and `requireRole` read it (`lib/services/store.ts`, `lib/services/request.ts`, `lib/services/live-auth.ts`). The admin services stay non-live until 5.5a, so with mocks off they still refuse; the guard is in place for when they go live.
+  - **`/admin` with mocks off** (`proxy.ts`, `lib/supabase/proxy.ts`, `lib/staff-session.ts`):
+    - signed out → `/sign-in?next=…`
+    - member → `/staff-only` (no admin chrome, no data)
+    - staff → through, with `Cache-Control: private, no-store`
+
+    The role is read from `profiles` on every `/admin` request. A `rts-staff` UI hint (grants nothing) lets the navigation show the admin.
+  - **Short staff sessions (D40):** 12 hours from sign-in, enforced by the app, because Supabase's time-boxed sessions need the Pro plan. The session start comes from `auth.sessions` via `public.session_started_at()` (migration **0007**). Past the limit: proxy → `/sign-in?…&ended=1`, and actions answer "Your admin session has ended". An unknown start fails closed.
+  - **New-device alerts (D40):**
+    - `/auth/confirm` and `/auth/callback` record a salted device hash through `public.note_staff_device()` (0007). On a first-seen device they queue `sendAlert()` with `after()`.
+    - Without `ALERT_EMAIL_API_KEY` the alert is logged as "pending transport", with no personal data. Sign-in is never blocked.
+  - **F-15:** a demoted or removed staff member is refused on their next request (proxy and guard). Revoking their sessions is 5.5a's team screen.
+- **Acceptance — A. code-verified:**
+  - Every admin action refuses visitor, member and member sign-ups, and every owner-only one also refuses the assistant. The test fails if any action's guard is removed or a new action isn't classified (`tests/admin-guards.test.ts`; a mutation check removing `listMembers`' guard made it fail).
+  - Mocks off: the guard trusts only the verified caller (no review cookie, no hint). A stale or unknown staff session start is refused, the time limit doesn't apply to members, and demotion or removal is refused on the next request (`tests/staff-live.test.ts`).
+  - `/admin` mocks off: signed out, member, fresh staff, stale staff, unknown start, demoted, forged hints, and no role reads outside `/admin` (`tests/proxy-session.test.ts`). Mock mode: visitor → sign-in, member → `/staff-only`, review owner → through (`tests/env-guard.test.ts`, `tests/context.test.ts`).
+  - Device hash is coarse, salted and stable within a network. A first-seen device queues the alert; known devices and members send nothing. Failures never throw, and `/auth/confirm` still signs in when the device step fails. `sendAlert` logs without the address, and posts to Brevo when a key is set (`tests/staff-device.test.ts`).
+  - pgTAP `supabase/tests/0007_staff_sessions.test.sql` (18): session start only for the caller's own session, closed to anon; devices closed to the API roles; new/known/not-staff; malformed refused; demoted refused.
+- **Acceptance — B. 👤 manual, DEV:**
+  - Run 0007 and its test file.
+  - The owner signs in with a magic link (and Google once enabled) on one device and reaches `/admin`.
+  - A member account opening `/admin` sees "This area is for the Reset to Sovereignty team only."
+  - After signing in from a second browser, the server log shows `staff-new-device: pending transport` (an email once Brevo is set up, 5.3 part B).
+  - With `STAFF_SESSION_HOURS` temporarily lowered on a branch (or a 12-hour wait), `/admin` sends the owner back to sign-in with "Your admin session has ended."
+  - The admin screens show their error state until 5.5a wires the data (expected).
 
 #### Sprint 5.5a — Content persistence (roadmap S3.P1–S3.P4, without site copy)
 - **Goal:** admin saves (settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only). Site copy is 5.5b.
 - **Acceptance (manual):** an edit survives a redeploy. As assistant, a publish attempt is refused by the database, not only hidden in the UI.
 - **Tier controls (required before the client manages tiers herself).** Owner-only **Publish tier**, **Unpublish tier** and **Archive tier** in Admin → Courses, next to the module controls (`components/admin/courses.tsx`). Nothing can change a tier's status today. Acceptance: the owner can change it; for an assistant the controls are hidden and the action is refused; public visibility follows the status through the existing `lib/services/visibility.ts`. Tests cover each status and role.
-- **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
+- **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). **Note from 5.4:** a demoted or removed staff member is already refused on their next request (proxy and `guard()` read `profiles` each time). This sprint's team screen must also end their sessions. Supabase's `auth.admin.signOut` takes a JWT, not a user id, so delete the user's `auth.sessions` rows through an owner-only security-definer function, or use the current admin API if it gains a by-user sign-out (check when implementing). Also delete their `private.staff_devices` rows. `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
 - **Split rule:** if it is too big, do "content (tiers, modules, lessons)" first, then "people and settings (members, team, activity, messages, settings)".
 
 #### Sprint 5.5b — Site copy: everything editable, stored as overrides (D39)
@@ -710,7 +730,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - `contact.topics` and `admin.messages.tabs`/`columns` (delimited lists) become one key per item.
   - Move `nav` and `legalNames` (`lib/editorial.ts`) and the component literals (for example "Book a session", "Last updated: [DATE]", "Questions? Email [CONTACT EMAIL]") into the registry.
   - Acceptance: every page renders exactly as before, `tests/verbatim.test.ts` passes, and a test fails if a component renders a nav href built from a label.
-- **Step 2 — Migration 0006** (the next free number when this step starts), with its rollback and a pgTAP file:
+- **Step 2 — Migration 0006** (reserved; Sprint 5.4 took 0007, which is independent, so 0006 runs after 0007), with its rollback and a pgTAP file:
   - `site_copy(key text pk, page text not null, draft_value text, published_value text, updated_by → profiles, updated_at, published_at)`.
     - `null` means "use the code default". `draft_value` differing from `published_value` means "unpublished change".
     - The key format is checked, and so is a hard length cap (the per-key limits live in the registry).
@@ -1079,11 +1099,12 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 
 **Auth**
 - [x] Review mode impossible in production (`tests/env-guard.test.ts`): a build guard fails when `DEPLOY_TARGET` is not `local`, `preview` or `production`, or when `NEXT_PUBLIC_REVIEW=1` or `NEXT_PUBLIC_USE_MOCKS=true` with `production`; a runtime check (`lib/runtime-target.ts`) repeats it (`lib/config.ts`, `next.config.mjs`; **Sprint 0.2**).
-- [ ] `switchIdentity`, `rts-review` and `rts-mfa` cookies, and the 6-digit mock deleted from non-mock paths (`lib/services/auth.ts:6,20`, `proxy.ts:10-16`).
-- [ ] Identity and role only from verified Supabase claims (`getUser()` or JWT verification), never from cookies set by the client.
+- [x] The 6-digit mock and every `rts-mfa` cookie are deleted. `switchIdentity` is refused and `rts-review` ignored on non-mock paths (**Sprint 5.4**; `tests/staff-live.test.ts`, `tests/env-guard.test.ts`).
+- [x] Identity and role only from verified Supabase claims (`getUser()`/`getClaims()`), role from `public.profiles` on every request, never from cookies set by the client (**Sprints 5.3, 5.4**; `tests/staff-live.test.ts`, `tests/proxy-session.test.ts`).
+- [x] Every admin action's guard is covered: a table-driven test fails if one is removed (`tests/admin-guards.test.ts`, **5.4**).
 - [ ] Auth cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Session refresh in `proxy.ts`.
 - [ ] Redirect allow-list in Supabase. `safeNext` on every post-auth redirect (`lib/redirect.ts`).
-- [ ] **No second factor exists at launch** (D3 settled: option 3, D33). The database helpers are `private.is_staff()` / `private.is_owner()`, role from `profiles.role`, no `aal` check. Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade.
+- [ ] **No second factor exists at launch** (D3 settled: option 3, D33). The database helpers are `private.is_staff()` / `private.is_owner()`, role from `profiles.role`, no `aal` check. Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade. **5.4 (D40):** 12-hour staff sessions enforced by the app (Supabase time-boxing is Pro-plan only); new-device alerts recorded and queued, with email delivery 👤 pending Brevo; owner-only actions tested. Asking staff to turn on 2-Step Verification is 👤.
 - [ ] Account enumeration avoided (same response for known and unknown emails).
 
 **Authorisation / RLS**

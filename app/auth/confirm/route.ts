@@ -4,6 +4,7 @@ import {nextFromEmailLink as nextFrom} from '@/lib/redirect'
 import {mocksOn} from '@/lib/runtime-target'
 import {userClient} from '@/lib/supabase/server'
 import {logError} from '@/lib/log'
+import {noteStaffSignIn} from '@/lib/services/staff-signin'
 // D12 — where every email link lands (sign-up confirmation, magic link, invite, email change). Sprint 5.3: with mocks
 // off, verifyOtp({token_hash, type}) sets the session cookies on this response; the link works in any browser (no
 // PKCE verifier needed). The templates (supabase/templates/) pass `redirect_to` = the emailRedirectTo the app chose;
@@ -17,8 +18,10 @@ export async function GET(request:NextRequest){
   if(!tokenHash||tokenHash.length>512||!type||!TYPES.includes(type))return go('/sign-in?expired=1')
   try{
     const supabase=await userClient()
-    const {error}=await supabase.auth.verifyOtp({type,token_hash:tokenHash})
+    const {data,error}=await supabase.auth.verifyOtp({type,token_hash:tokenHash})
     if(error)throw error
+    // Sprint 5.4 (D40): staff devices and new-device alerts. Never throws; never blocks the redirect.
+    await noteStaffSignIn(supabase,data.user,request.headers)
   }catch(e){logError('auth.confirm',e);return go('/sign-in?expired=1')}
   return go(next)
 }

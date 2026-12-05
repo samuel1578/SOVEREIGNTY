@@ -28,7 +28,6 @@ export const publicArgs={
   sendMagicLink:z.tuple([text(320),text(2048).optional()]),
   signInWithGoogle:z.tuple([text(2048).optional()]),
   requireRole:z.tuple([z.array(role).max(4)]),
-  verifyMfa:z.tuple([text(16)]),
   // onboarding
   startSignUp:z.tuple([z.strictObject({name:text(500),email:text(320),terms:z.boolean(),answers:answers.optional(),avatarUrl:avatar.optional(),next:text(2048).optional()})]),
   confirmSignUp:z.tuple([text(64)]),

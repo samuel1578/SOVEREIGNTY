@@ -1,14 +1,14 @@
 'use client'
 import {useState,useEffect,useRef,type ReactNode} from 'react'
 import Link from 'next/link'
-import {useRouter} from 'next/navigation'
 import useSWR,{mutate as invalidate} from 'swr'
 import {getWorkspace,getDashboardStats} from '@/app/actions/admin'
-import {read,clientSecure,clientIdentity} from '@/lib/client'
+import {read} from '@/lib/client'
+import {SESSION_ENDED,TEAM_ONLY} from '@/lib/staff-session'
 import {useRole} from '../shell'
 import {Failure,Dialog,Missing,SkeletonRow} from '../states'
 import {Action,Plain} from '../editorial'
-import {AdminContext,Security,type Run} from './shared'
+import {AdminContext,type Run} from './shared'
 import {AudioAdmin,Transcripts} from './audio'
 import {CourseAdmin,TierAdmin} from './courses'
 import {Members,Team,Activity} from './people'
@@ -28,19 +28,17 @@ const groups:[string,string[]][]=[['Overview',['','messages']],['Content',['audi
 const icons:Record<string,typeof LayoutDashboard>={'':LayoutDashboard,messages:MessagesSquare,audio:AudioLines,courses:Layers3,transcripts:FileText,tiers:Coins,pages:PanelsTopLeft,images:ImagesIcon,members:Users,coaching:CalendarDays,team:UserCog,settings:SettingsIcon,activity:History}
 
 export function Workspace({parts}:{parts:string[]}){
-  const [area='',item]=parts,role=useRole(),router=useRouter(),owner=role==='owner',staff=owner||role==='assistant'
+  const [area='',item]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
   const {size}=useTextSize(),[askSize,setAskSize]=useState(false)
   // PLAN.md Sprint 3.2 — admin navigation sheet on phones; focus returns to the menu button on close.
   const [navOpen,setNavOpen]=useState(false),navButton=useRef<HTMLButtonElement>(null)
   const closeNav=()=>{setNavOpen(false);requestAnimationFrame(()=>navButton.current?.focus())}
-  const [ok,setOk]=useState(false),[msg,M]=useState(''),[busy,B]=useState(false),[confirm,C]=useState<{title:string;label:string;fn:()=>Promise<unknown>}|null>(null)
-  useEffect(()=>{const f=()=>setOk(clientSecure());f();window.addEventListener('rts-mfa',f);return()=>window.removeEventListener('rts-mfa',f)},[role])
+  const [msg,M]=useState(''),[busy,B]=useState(false),[confirm,C]=useState<{title:string;label:string;fn:()=>Promise<unknown>}|null>(null)
   const allowed=owner||assistantAreas.includes(area)
-  const {data,error,mutate}=useSWR(staff&&ok&&allowed&&area!=='security'?['admin-data',role,area,item]:null,()=>Promise.all([read(getWorkspace()),read(getDashboardStats())]))
-  // UX only — proxy.ts (D8) is the request-time gate and every action re-checks role + MFA.
-  useEffect(()=>{if(role===clientIdentity()&&area!=='security'&&(!staff||!clientSecure()))router.replace('/admin/security?next='+encodeURIComponent(location.pathname))},[role,area,staff,router])
-  if(area==='security'||!staff||!ok)return <Security/>
-  if(!allowed)return <div className="welcome section"><h2>This area is for the Reset to Sovereignty team only.</h2><Action href="/admin">Dashboard</Action></div>
+  const {data,error,mutate}=useSWR(staff&&allowed?['admin-data',role,area,item]:null,()=>Promise.all([read(getWorkspace()),read(getDashboardStats())]))
+  // UX only — proxy.ts (D8) is the request-time gate and every action re-checks the role from the database (Sprint 5.4).
+  if(!staff)return <div className="welcome section"><h2>{TEAM_ONLY}</h2><Action href="/">Go to the website</Action></div>
+  if(!allowed)return <div className="welcome section"><h2>{TEAM_ONLY}</h2><Action href="/admin">Dashboard</Action></div>
   if(!(area in sections))return <Missing/>
   // D14 — new-message count beside Messages in the admin menu.
   const unread=data?.[0].messages.filter(m=>m.status==='new').length??0
@@ -55,6 +53,8 @@ export function Workspace({parts}:{parts:string[]}){
     <nav aria-label="Admin">{areas()}<TextSizeButton open={()=>setAskSize(true)}/></nav>
     {navOpen&&<AdminNavSheet close={closeNav}><nav aria-label="Admin">{areas(()=>setNavOpen(false))}<TextSizeButton open={()=>{setNavOpen(false);setAskSize(true)}}/></nav></AdminNavSheet>}
   </aside><section className="admin-main">{body}</section></div>
+  // D40 — the staff session ran past its time box: offer sign-in, coming back to this page.
+  if(error?.message===SESSION_ENDED)return <div className="welcome section"><h2>{SESSION_ENDED}</h2><Action href={'/sign-in?ended=1&next='+encodeURIComponent('/admin'+(area?'/'+area:'')+(item?'/'+item:''))}>Sign in</Action></div>
   if(error)return shell(<Failure retry={mutate}/>)
   if(!data)return shell(<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><SkeletonRow rows={6}/></>)
   const [d,stats]=data

@@ -23,7 +23,7 @@ const ok=<T,>(r:Result<T>):T=>{if(!r.ok)throw Error(r.error);return r.data}
 const code=(r:Result<unknown>)=>r.ok?'ok':r.error
 
 /** Same as `as`, with the mock failure switch from the page address. */
-const withSwitch=<T,>(mockUpload:string,fn:()=>Promise<T>)=>runWith({cookies:{'rts-review':'owner','rts-mfa':'owner'},mockError:false,mockUpload,writes:[]},fn)
+const withSwitch=<T,>(mockUpload:string,fn:()=>Promise<T>)=>runWith({cookies:{'rts-review':'owner'},mockError:false,mockUpload,writes:[]},fn)
 async function upload(slotKey:string,{width=2400,name='photo.png'}={}){
   const bytes=png(width)
   const t=ok(await as('owner',()=>media.requestImageUpload({slotKey,name,type:'image/png',size:bytes.byteLength})))
@@ -111,9 +111,6 @@ describe('permissions', ()=>{
     expect(JSON.stringify(store.media.slots)).toBe(before)
     expect(store.media.assets.find(x=>x.id===a.id)?.deletedAt).toBeUndefined()
   },60000)
-  it('refuses the owner without a verified security code', async()=>{
-    for(const [,fn] of calls('x'))expect(code(await runWith({cookies:{'rts-review':'owner'},mockError:false,writes:[]},fn))).toBe('forbidden')
-  })
   it('lets the assistant in only when the flag is on', async()=>{
     expect(canEditImages('assistant')).toBe(false)
     flag.on=true

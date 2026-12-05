@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
 import {as} from './helpers'
 // SECURITY-REVIEW.md F-05, F-06
-const req=vi.hoisted(()=>({cookies:[{name:'rts-review',value:'owner'},{name:'rts-mfa',value:'owner'}]}))
+const req=vi.hoisted(()=>({cookies:[{name:'rts-review',value:'owner'}]}))
 vi.mock('next/headers',()=>({cookies:async()=>({getAll:()=>req.cookies,set:()=>{}}),headers:async()=>new Headers()}))
 vi.mock('next/server',async load=>({...await load<typeof import('next/server')>(),connection:async()=>{}}))
 import * as media from '@/lib/services/media'

@@ -68,27 +68,25 @@ describe('mocks and review flags', ()=>{
 describe('runtime check: a preview build started in another environment', ()=>{
   beforeEach(()=>{vi.resetModules()})
   afterEach(()=>{vi.unstubAllEnvs();vi.resetModules()})
-  const cookies={'rts-review':'owner','rts-mfa':'owner','rts-enrolled-owner':'1'}
+  const cookies={'rts-review':'owner'}
   it.each([undefined,'','production','prod','Preview'])('DEPLOY_TARGET=%s: the owner cookies do nothing', async run=>{
     const {store,auth,onboarding,admin,media,proxy}=await load({target:'preview',...on},run)
     const ctx={cookies:{...cookies},mockError:false,writes:[]}
     await store.runWith(ctx,async()=>{
       expect(store.identity()).toBe('visitor')
-      expect(store.secure()).toBe(false)
-      expect(store.mfaEnrolled()).toBe(false)
+      expect(store.staff()).toBe(false)
       expect((await admin.getWorkspace()).ok).toBe(false)
       expect((await auth.switchIdentity('owner')).ok).toBe(false)
-      expect((await auth.verifyMfa('123456')).ok).toBe(false)
       expect((await onboarding.confirmSignUp('x')).ok).toBe(false)
       expect(await media.putMockImage('x',async()=>new ArrayBuffer(1))).toBe('forbidden')
     })
     expect(ctx.writes).toEqual([])
     const {NextRequest}=await import('next/server')
-    const r=await proxy.proxy(new NextRequest('https://site.test/admin',{headers:{cookie:'rts-review=owner; rts-mfa=owner'}}))
-    expect(r.headers.get('location')).toBe('https://site.test/admin/security')
+    const r=await proxy.proxy(new NextRequest('https://site.test/admin',{headers:{cookie:'rts-review=owner'}}))
+    expect(r.headers.get('location')).toBe('https://site.test/sign-in?next=%2Fadmin')
   })
   it.each(['local','preview'])('DEPLOY_TARGET=%s: review works', async run=>{
     const {store}=await load({target:'preview',...on},run)
-    store.runWith({cookies,mockError:false,writes:[]},()=>{expect(store.identity()).toBe('owner');expect(store.secure()).toBe(true)})
+    store.runWith({cookies,mockError:false,writes:[]},()=>{expect(store.identity()).toBe('owner');expect(store.staff()).toBe(true)})
   })
 })
