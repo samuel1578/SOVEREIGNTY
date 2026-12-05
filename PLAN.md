@@ -79,7 +79,7 @@
 | Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
 | Sprint 5.4 B1b staff sign-in | **A. done in code**, merged to `main` (5 Dec 2026); **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
 | Sprint 5.5a content persistence | **A. done in code** on `feat/sprint-5.5a` (5 Dec 2026), not merged; **B. 👤** run 0008, its pgTAP file and the manual checks in DEV, then `pnpm db:types` | `lib/backend/{errors,content,people,settings,messages}.ts`, `lib/services/{admin,contact,coaching,member,alerts,staff-signin}.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `staff-device`, `admin-guards`, pgTAP 0008 (50 tests). D41, D42. R-04, R-05, R-07 closed; F-15 fixed in code |
-| Sprint 5.5b site copy (D39) | Not started. Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4 | Plan: PLAN Sprint 5.5b, D39 |
+| Sprint 5.5b site copy (D39) | Not started. First commit: stale transcript saves (from the 5.5a review). Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4, step 3 also moves the public catalogue to the database (may split off as 5.5c) | Plan: PLAN Sprint 5.5b, D39, D43 |
 | Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
 
 **Still pending, with what blocks it**
@@ -323,9 +323,9 @@ These are tasks for the developer to carry out before anything else.
   | Coaching booking (placeholder calendar) | `components/coaching.tsx:16` | Coaching · Booking | 5.13 |
   | Contact form (stored in memory, no email) | `lib/services/contact.ts:9-19` | Contact | 5.5a |
   | Emails (alerts, invites) | `lib/services/emails.ts` | not rendered | 5.3, 5.9a, 5.12 |
-  | Team invite (no email) | `lib/services/admin.ts:41` | Admin · Team | 5.5a |
-  | Avatar upload (data URL in memory) | `lib/services/onboarding.ts:52` | Sign-up step 3, Account | 5.5a (roadmap S2.P4) |
-  | Delete account | `lib/services/member.ts:31` | Account | 5.5a (roadmap S2.P4) |
+  | Team invite (no email) | `lib/services/admin.ts:41` | Admin · Team | 5.5a (add an existing account); invite email after 5.3 part B (D43) |
+  | Avatar upload (data URL in memory) | `lib/services/onboarding.ts:52` | Sign-up step 3, Account | 5.6 (D43; roadmap S2.P4) |
+  | Delete account | `lib/services/member.ts:31` | Account | 5.12a, pre-launch (D43; roadmap S2.P4). Staff refused since 5.5a |
   | Page and settings saves | `lib/services/admin.ts:49-51` | Admin · Pages, Settings | 5.5b (pages), 5.5a (settings) |
 
 - **Tasks (if done):**
@@ -645,6 +645,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - Request 6 links within a few minutes: the 6th is refused politely (app limit, D38).
     - Automated: `tests/auth-live.test.ts`, `tests/proxy-session.test.ts`, `tests/onboarding.test.ts` (F-20). Smoke-checked against the DEV project: `/auth/confirm` with a bogus token reaches Supabase (`otp_expired`) and goes back to sign-in.
   - **B. Deliverability from the client's domain, not in spam** — 👤 pending: Brevo account and SMTP, sender-domain records (SPF, DKIM, DMARC) at Wix DNS. Then: sign up with a real Gmail and Outlook address and receive the confirmation within a minute, not in spam.
+    - **Waits on B: staff invite email (service role + Brevo, D43).** Until then (5.5a, D42) a new assistant signs up on the website and the owner adds them by email. Once Brevo works: `inviteAssistant` sends an invitation through `auth.admin.inviteUserByEmail` with the service role (a server-only, owner-only path recorded as an allowed service-role use), the `invite.html` template, and the role set to assistant only after the invite is accepted.
 - **Owner steps (👤), DEV first:**
   1. `.env.local`: add `RATE_LIMIT_SALT` (a long random value, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and `SUPABASE_PROJECT_REF`. Without the salt, sign-in and sign-up refuse every request with mocks off.
   2. Run migrations 0000–0005 in the DEV SQL Editor if not done (`supabase/tests/README.md`).
@@ -725,13 +726,17 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - **F-15:** removing someone from the team demotes them and ends their sessions (`remove_staff` → `set_role` + `end_sessions`); never yourself, never the last owner (app and database). `deleteAccount` refuses staff.
   - **Team invites (D42):** no invitation email yet: the person signs up on the website, then the owner adds them by email.
   - **Errors:** Postgres codes 42501, 23505, 23503, 23514 (and other check/format codes), P0002 and RT409 become the existing plain sentences (`lib/backend/errors.ts`); anything else is "Something went wrong" with a reference, and only the code is logged.
-  - **Not in this sprint:** audio and lesson files (5.8; uploads say so plainly), automatic transcripts (5.9b), avatar upload and live account deletion (roadmap S2.P4, still mock-only), site copy (5.5b), public reads from the database (the public pages still read the mock catalogue).
+  - **Not in this sprint:** audio and lesson files (5.8; uploads say so plainly), automatic transcripts (5.9b), avatar upload (5.6), live account deletion (5.12a), the staff invite email (after 5.3 part B), site copy and public reads from the database (5.5b), stale transcript saves (5.5b, first commit). See D43.
   - **Acceptance, code-verified:** `tests/content-live.test.ts` (live path with a fake client: D37, R-05, R-07, tiers, reorder, R-04, F-15, error mapping, activity), `tests/admin-status.test.ts` (tier status per role and status with visibility, R-04, F-15, `deleteAccount`), `tests/admin-guards.test.ts` (`setTierStatus` is owner-only), pgTAP `0008_cms.test.sql`.
   - **Acceptance, 👤 in DEV:** run 0008 and its test file; as the owner, edit a lesson and a tier, restart the app (or redeploy) and see the edit; as the assistant, try to publish (in the app the control is hidden; through the Data API or a crafted request the database refuses with 42501); remove a signed-in assistant and see their next request refused and their sessions gone; then `pnpm db:types` and switch `lib/backend/*` from hand-written row types to the generated ones.
 
 #### Sprint 5.5b — Site copy: everything editable, stored as overrides (D39)
 - **Goal:** every editable text is read from a per-page cached query with published overrides on top of the code defaults. Staff save drafts and the owner publishes page by page. No editor UI in this sprint; that is 5.7a.
-- **Depends on:** 5.2 (database) and 5.4 (verified staff session, for draft writes). Step 1 needs no backend and can start earlier.
+- **Depends on:** 5.2 (database) and 5.4 (verified staff session, for draft writes); 5.5a for the first commit and the public reads. Step 1 needs no backend and can start earlier.
+- **First commit — stale transcript saves (from the 5.5a review, D43):**
+  - `saveTranscript(id, md, version)` takes the version the screen loaded and is refused with `RT409` when the stored draft changed since, the same rule as `approve_transcript`. Today a save made between another person's load and approval silently overwrites their text.
+  - `updated_at` travels as the raw database string end to end (database → `version` → screen → action → RPC), never through `Date`, so the microseconds survive and an unchanged item compares equal.
+  - Tests: a stale save is refused and stores nothing; a save after a reload (with the new version) succeeds; a save followed by an approval with the version it returned succeeds.
 - **Rule: step 1 lands before any copy is editable.** No edit is ever stored against a key that later changes. Once step 2 is live, renaming or splitting a key needs a migration that moves its `site_copy` rows and revisions.
 - **Step 1 — Registry cleanup (code only, mocks on):**
   - Each `lib/copy.ts` entry gains `label`, `page`, `section`, `kind` (`text` | `longtext` | `markdown` | `seo`) and `maxLength`. Some also get `required`, or `editable: false` (error and system messages, admin UI text).
@@ -771,6 +776,12 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - `publishPage(page)` calls the RPC, then `updateTag('copy:'+page)` (and `slots:`+page, and `copy:global` when the page is `global`).
     - Every write uses the signed-in user's client (D37).
   - Retire the Admin → Pages "Save and publish" screen (`components/admin/settings.tsx` `Pages`, `savePage`) and `getPublishedPage` (`lib/services/pages.ts`).
+  - **Public catalogue from the database (from the 5.5a review, D43).** Since 5.5a, admin edits persist but the public pages still read the mock catalogue. With mocks off:
+    - Tiers, modules, lesson outlines (through `lessons_public`), free audio and its categories, and active prices are read with the anon client (cookie-less) inside `'use cache'`. Published content only; RLS decides, with no extra filter trusted in the app.
+    - Tags per area: `tiers`, `tier:<slug>`, `audio`, `category:<slug>`.
+    - Each admin action calls `updateTag` for exactly the areas it changes (a lesson save: its tier; a category publish: `audio` and its category; a price: `tiers` and the tier).
+    - Members' own data (library, progress, entitlements) stays outside the cache, read with their session client.
+    - **Split rule:** if this and the copy work are too big for one sprint, split this part off as **Sprint 5.5c** and say so here and in §1a.
 - **Acceptance:**
   - With an empty `site_copy`, every page renders exactly as today and `tests/verbatim.test.ts` passes.
   - An assistant's draft never appears on the public page, and their `publish_page` call is refused by the database.
@@ -783,9 +794,12 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - every publish writes revisions
     - a restore creates a draft and doesn't go live
   - The updated 0001–0005 test files still pass after 0006.
+  - A stale transcript save is refused (`RT409`) and stores nothing; a save after a reload works.
+  - With mocks off, an owner's publish of a lesson, tier, price or category shows on the public page within seconds, a draft never does, and only the changed areas' tags expire.
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
 - **Goal:** the A1 mock is swapped for the real backend.
+- **Avatar upload (moved from 5.5a, D43):** sign-up step 3 and Account store the member's photo through the same upload path (presign, magic-byte sniff, size and pixel caps, EXIF stripped), owned by the member, replacing the in-memory data URL (`lib/services/onboarding.ts`). `profiles.avatar_url` is written by the member's own client. Acceptance: a photo survives a restart; another member can't overwrite it; SVG and oversize files are refused.
 - **Evaluation of the proposed architecture against this codebase:**
   - **Schema:**
     - `media_assets(id uuid pk, status, original_name, mime check in (jpeg,png,webp,avif), bytes, width, height, variants jsonb, r2_prefix, created_by → profiles, created_at, deleted_at)`
@@ -1040,6 +1054,16 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Return 2xx only after commit.
 - **Acceptance (manual):** a test-mode purchase grants access once, even when the same event is resent from the Stripe dashboard. A webhook with a wrong signature returns 400.
 
+#### Sprint 5.12a — Account deletion (pre-launch, D43)
+- **Goal:** "Delete my account" works with mocks off. Today it is mock-only; staff are refused (5.5a, F-15).
+- **Tasks:** in one server-only path, for a member (never staff, never the last owner):
+  - Anonymise the profile: clear the name, email copy, sign-up answers and avatar.
+  - Keep purchase and entitlement records (accounting and disputes), pointing at the anonymised profile.
+  - End their sessions.
+  - Delete the auth user with the service role (`auth.admin.deleteUser`), recorded as an allowed service-role use.
+- **Depends on:** 5.12 (purchases are real, so what is kept is known) and 5.6 (the avatar file to delete).
+- **Acceptance:** after deletion the person can't sign in, their name and email appear nowhere in the admin, their purchases still count in the totals, and a staff account is refused in the service and the database.
+
 #### Sprint 5.13 — B4c: Cal.com coaching (roadmap S6.P1)
 - **What's wired:** the coaching settings admin with Cal.com link validation (`lib/services/coaching.ts:7`), the fallback booking link (`components/coaching.tsx:14-16`) and CSP frames for Cal.com.
 - **Missing:** the embed (`@calcom/embed-react` not installed).
@@ -1092,6 +1116,8 @@ A1 contracts ──► B2 ; A2 doc (4.3) ──► B5
 Q6 (assistant approves transcripts) ──► 5.9a approval setting (default owner-only until answered)
 5.5b step 1 registry cleanup ══HARD══► 5.5b step 2 (no copy editable before keys are final)
 5.4 B1b ──► 5.5b site copy (draft writes need staff sign-in)
+5.5a ──► 5.5b first commit (stale transcript saves) and public reads (5.5c if split)
+5.3 part B (Brevo) ──► staff invite email ; 5.6 ──► avatar upload ; 5.12 + 5.6 ──► 5.12a account deletion (pre-launch)
 5.4 B1b + 5.5b site_copy/publish_page + 5.7 image drafts ──► 5.7a Visual site editor (D39) ──► 5.14 B5 (editing section)
 Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache handler for updateTag
 ```

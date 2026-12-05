@@ -456,6 +456,19 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Not yet:** audio and lesson files (5.8), automatic transcripts (5.9b), avatar upload and live account deletion (roadmap S2.P4), site copy (5.5b), public pages reading the database.
 **Where:** `lib/backend/*.ts`, `lib/services/{admin,contact,coaching,member}.ts`, `lib/schemas/admin.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `admin-guards`, pgTAP `0008_cms`. **Closes:** R-04, R-05 (mocks off), R-07. **Amends:** D3 (status actions named), D14 (the insert is now real).
 
+## D43 — Follow-ups from the 5.5a review: where each one lands (5 December 2026)
+
+**Decision.**
+1. **Stale transcript saves (5.5b, first commit).** `saveTranscript` takes the version the screen loaded and is refused with `RT409` when the stored draft changed since, the same rule as `approve_transcript` (R-05). Today the screen saves an edited draft and approves what it saved, so a draft someone else changed after the reviewer loaded it is overwritten instead of refused. `updated_at` travels as the raw database string end to end, never through `Date`, so the microseconds survive.
+2. **Public reads from the database (5.5b step 3, or 5.5c if split).** With mocks off the public catalogue (tiers, modules, lesson outlines through `lessons_public`, free audio and categories, active prices) is read with the anon client inside `'use cache'`, tagged per area (`tiers`, `tier:<slug>`, `audio`, `category:<slug>`). Admin actions expire exactly the areas they change with `updateTag`. Published content only, decided by RLS. If this and the copy work are too big together, it becomes Sprint 5.5c, recorded in PLAN.md.
+3. **Avatar upload moves to 5.6**, on the image upload path (presign, sniff, caps, EXIF stripped), owned by the member.
+4. **Account deletion is a pre-launch item, Sprint 5.12a (after 5.12):** anonymise the profile, keep purchase and entitlement records, end sessions, and delete the auth user with the service role. Members only; staff stay refused (5.5a).
+5. **Staff invite email waits on 5.3 part B (Brevo, 👤):** an owner-only, server-only invitation through the service role. Until then D42's "sign up, then the owner adds you" stands.
+
+**Service-role uses this adds (D37):** the staff invite (5) and the auth-user deletion (4), both server-only and owner- or member-initiated, never an admin content write.
+**Reason.** The 5.5a review (open questions 2, 3 and 5 of its report). Each item is placed where its dependency is: versions already travel as strings since 5.5a, the image upload path arrives in 5.6, deletion needs real purchases (5.12), and invites need working email.
+**Where:** PLAN.md Sprints 5.3 (part B), 5.5a (as built), 5.5b, 5.6, 5.12a, §1a, §4 dependencies. **Amends:** D37 (two more allowed service-role uses, when built), D42 (invites and the approval flow).
+
 ## Conflicts also resolved
 
 | ID | Decision |
