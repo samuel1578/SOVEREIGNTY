@@ -15,7 +15,7 @@
 - Cross-references updated.
 
 **Revision (5 Dec 2026): everything editable, edited in place (D39)**
-- **5.5:** now includes the `site_copy` schema, `publish_page`, revisions, the per-page cached read path and the async `copy()` refactor. `public.pages` and Admin → Pages are retired.
+- **5.5 split into 5.5a (content persistence) and 5.5b (site copy).** 5.5b does the registry cleanup first, then migration 0006 (`site_copy`, revisions, `publish_page`; drops `public.pages`), then the per-page cached reads and the async `copy()` refactor. Assistants may edit drafts of any key; only the owner publishes.
 - **5.6/5.7:** `image_slots` gets draft and published columns, `image_slot_revisions` and `slots:<page>` tags. There is no slot seed.
 - **New Sprint 5.7a: Visual site editor.**
 - **5.14:** covers editing, publishing, history and restore.
@@ -43,7 +43,7 @@
 - **Admin course flow dead-ends.** A lesson created without a file gets `transcriptStatus:'none'`, so it never appears in Transcripts and can never be approved, so it can never be published (`components/admin/courses.tsx:25`, `lib/services/admin.ts:23`). Uploaded files are discarded, and playback always serves `/media/sample-audio.mp3` (`lib/services/audio.ts:13`).
 - **The backend is the critical path.** It waits on client accounts (Stripe, Cal.com, Brevo, Supabase, R2) and on her answers. That is why Sprint 0.3 sends the blocking questions first.
 
-### 1a. Progress (30 Nov 2026)
+### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026)
 
 "Done" means the code and tests show it. Manual acceptance checks (a real phone, the client's review) are marked where they are still owed.
 
@@ -77,6 +77,10 @@
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 | Sprint 5.2 database and RLS | **Done in code**, merged to `main` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
 | Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
+| Sprint 5.4 B1b staff sign-in | **Next** (not started) | Plan: PLAN Sprint 5.4, D33 |
+| Sprint 5.5a content persistence | Not started; after 5.4 | Plan: PLAN Sprint 5.5a |
+| Sprint 5.5b site copy (D39) | Not started. Step 1 (registry cleanup) needs no backend; steps 2–3 after 5.4 | Plan: PLAN Sprint 5.5b, D39 |
+| Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
 
 **Still pending, with what blocks it**
 
@@ -313,16 +317,16 @@ These are tasks for the developer to carry out before anything else.
   | Cover image upload (input hidden) | `components/admin/audio.tsx` | Audio editor | 5.8, on the 5.6 media service |
   | Lesson audio file (validated, never stored) | `components/admin/courses.tsx:21` | Lesson dialog | 5.8 |
   | Transcription (no text produced; regenerate is a timer) | `lib/services/admin.ts:13,31` | Transcripts | 5.9a (manual), 5.9b (auto) |
-  | Publish / unpublish (memory only, lost on restart) | `lib/services/admin.ts:23` | Audio editor, lesson dialog | 5.5 |
+  | Publish / unpublish (memory only, lost on restart) | `lib/services/admin.ts:23` | Audio editor, lesson dialog | 5.5a |
   | Playback (always the 60 s sample) | `lib/services/audio.ts:13` | every player | 5.10 |
   | Payment (timer grants access) | `lib/services/checkout.ts:5` | Tier page button, `components/member.tsx:208-223` | 5.11/5.12 |
   | Coaching booking (placeholder calendar) | `components/coaching.tsx:16` | Coaching · Booking | 5.13 |
-  | Contact form (stored in memory, no email) | `lib/services/contact.ts:9-19` | Contact | 5.5 |
+  | Contact form (stored in memory, no email) | `lib/services/contact.ts:9-19` | Contact | 5.5a |
   | Emails (alerts, invites) | `lib/services/emails.ts` | not rendered | 5.3, 5.9a, 5.12 |
-  | Team invite (no email) | `lib/services/admin.ts:41` | Admin · Team | 5.5 |
-  | Avatar upload (data URL in memory) | `lib/services/onboarding.ts:52` | Sign-up step 3, Account | 5.5 (roadmap S2.P4) |
-  | Delete account | `lib/services/member.ts:31` | Account | 5.5 (roadmap S2.P4) |
-  | Page and settings saves | `lib/services/admin.ts:49-51` | Admin · Pages, Settings | 5.5 |
+  | Team invite (no email) | `lib/services/admin.ts:41` | Admin · Team | 5.5a |
+  | Avatar upload (data URL in memory) | `lib/services/onboarding.ts:52` | Sign-up step 3, Account | 5.5a (roadmap S2.P4) |
+  | Delete account | `lib/services/member.ts:31` | Account | 5.5a (roadmap S2.P4) |
+  | Page and settings saves | `lib/services/admin.ts:49-51` | Admin · Pages, Settings | 5.5b (pages), 5.5a (settings) |
 
 - **Tasks (if done):**
   - Add `components/preview-badge.tsx` (`<PreviewOnly what="…"/>`, rendered only when `REVIEW`), with a CSS token in `app/globals.css`.
@@ -561,7 +565,7 @@ The current contract, with the read models and the security notes, is `lib/media
 - **Tasks and acceptance:**
   1. **F-09 link injection.** Show user-typed values as plain text (`components/sign-in.tsx`, `components/admin/people.tsx`, `components/admin/dashboard.tsx`). In `Copy` and the Markdown link (`components/editorial.tsx`), accept only paths that start with a single `/`. Decide whether Markdown may show remote images.
      - Acceptance: `/sign-in?sent=1&email=[x](//evil.com)` shows no link. A member named `[x](//evil.com)` shows no link in Members. Tests cover both, and `/\evil.com`.
-     - Placed here and not in 5.5, because it needs no backend and one case is reachable without an account.
+     - Placed here and not in 5.5a, because it needs no backend and one case is reachable without an account.
   2. **F-12 sign-up token.** Look tokens up with `Object.hasOwn` or a `Map`, and require the token format (`lib/services/onboarding.ts`).
      - Acceptance: `confirmSignUp` with `constructor`, `__proto__` or `toString` is refused and changes nothing. A test covers each.
   3. **F-13 demo privacy.** Password-protect preview deploys in `proxy.ts`, for every path, only when `DEPLOY_TARGET=preview`. The password is a server-only variable, and a preview with no password set refuses requests. Add a "demo, please don't enter real details" line to the sign-up and contact forms in review mode.
@@ -652,7 +656,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   8. Google (optional): Google Cloud → OAuth client (Web), authorised redirect URI `https://<project ref>.supabase.co/auth/v1/callback`; Supabase → Providers → Google: client id and secret; then `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. Until then the button is hidden with mocks off.
 - **Security tasks:**
   - **F-20, account enumeration.** `startSignUp` says when an email already has an account (`lib/services/onboarding.ts`). Acceptance: known and unknown emails get the same response and status. A test compares them.
-  - **F-15, sessions.** A removed staff member loses access on their next request, because the role is read from the database and not only from the token. Acceptance: remove an assistant who is signed in; their next admin action is refused. The staff-list side is in 5.5.
+  - **F-15, sessions.** A removed staff member loses access on their next request, because the role is read from the database and not only from the token. Acceptance: remove an assistant who is signed in; their next admin action is refused. The staff-list side is in 5.5a.
 
 #### Sprint 5.4 — B1b: staff sign-in. D3 settled: option 3 (DECISIONS.md D33)
 - **Goal:** owner and assistant sign in securely on one device. No QR code, no second phone.
@@ -687,29 +691,35 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 - **Deletions left to this sprint (D33):** the TOTP/QR Security screen (`components/admin/shared.tsx`), the any-6-digits mock (`verifyMfa` in `lib/services/auth.ts`), and the aal2 gate in `secure()` (`lib/services/store.ts`). The database already has no MFA check (Sprint 5.2, `supabase/migrations/0004_rls.sql`).
 - **Security task, F-22 (assurance):** replace the "require aal2" gate (`secure()` in `lib/services/store.ts`) with the rule D3 settles: a verified staff session whose role is read from `profiles.role`. Do not drop the check. Acceptance: with option 3, staff can sign in with no second factor, every guard still requires a verified staff session, and a test fails if a guard is removed.
 
-#### Sprint 5.5 — CMS persistence (roadmap S3.P1–S3.P4)
-- **Goal:** admin saves (site copy as draft and publish (D39), settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only).
+#### Sprint 5.5a — Content persistence (roadmap S3.P1–S3.P4, without site copy)
+- **Goal:** admin saves (settings, tiers, modules, lessons, members, team, activity, contact messages) are persisted under RLS. The assistant cannot change `status` (DB check plus `setStatus` owner-only). Site copy is 5.5b.
 - **Acceptance (manual):** an edit survives a redeploy. As assistant, a publish attempt is refused by the database, not only hidden in the UI.
 - **Tier controls (required before the client manages tiers herself).** Owner-only **Publish tier**, **Unpublish tier** and **Archive tier** in Admin → Courses, next to the module controls (`components/admin/courses.tsx`). Nothing can change a tier's status today. Acceptance: the owner can change it; for an assistant the controls are hidden and the action is refused; public visibility follows the status through the existing `lib/services/visibility.ts`. Tests cover each status and role.
 - **F-15, staff and owner accounts.** Removing a staff member revokes their sessions (with 5.3). `deleteAccount` refuses staff, and the last owner can never be removed or delete themselves. Acceptance: both are refused in the service and in the database, with tests.
-- **Site copy: everything editable, stored as overrides (D39).** No editor UI in this sprint; that is 5.7a.
-  - **Registry.**
-    - Each `lib/copy.ts` entry gains `label`, `page`, `section`, `kind` (`text` | `longtext` | `markdown` | `seo`) and `maxLength`. Some also get `required`, or `editable: false` (error and system messages, admin UI text).
-    - The registry also takes in the text that is still hard-coded: `nav` and `legalNames` in `lib/editorial.ts`, and literals in components such as "Book a session", "Last updated: [DATE]" and "Questions? Email [CONTACT EMAIL]".
-    - Compound values become separate keys:
-      - `courses.step.*` and `courses.faq.*` are split on `**` by the component; they become a label key and a body key.
-      - `contact.topics` and `admin.messages.tabs`/`columns` are delimited lists; they become one key per item.
-    - Nav entries keep a fixed slug: the href comes from the slug, never from the editable label (today it is `'/'+label.toLowerCase()`).
-  - **Schema** (next migration, with its rollback and pgTAP file):
-    - `site_copy(key text pk, page text not null, draft_value text, published_value text, updated_by → profiles, updated_at, published_at)`.
-      - `null` means "use the code default". `draft_value` differing from `published_value` means "unpublished change".
-      - The key format is checked, and so is a hard length cap (the per-key limits live in the registry).
-    - `site_copy_revisions(id, key, page, value, published_by, published_at)`, append-only.
-    - No seed.
+- **Split rule:** if it is too big, do "content (tiers, modules, lessons)" first, then "people and settings (members, team, activity, messages, settings)".
+
+#### Sprint 5.5b — Site copy: everything editable, stored as overrides (D39)
+- **Goal:** every editable text is read from a per-page cached query with published overrides on top of the code defaults. Staff save drafts and the owner publishes page by page. No editor UI in this sprint; that is 5.7a.
+- **Depends on:** 5.2 (database) and 5.4 (verified staff session, for draft writes). Step 1 needs no backend and can start earlier.
+- **Rule: step 1 lands before any copy is editable.** No edit is ever stored against a key that later changes. Once step 2 is live, renaming or splitting a key needs a migration that moves its `site_copy` rows and revisions.
+- **Step 1 — Registry cleanup (code only, mocks on):**
+  - Each `lib/copy.ts` entry gains `label`, `page`, `section`, `kind` (`text` | `longtext` | `markdown` | `seo`) and `maxLength`. Some also get `required`, or `editable: false` (error and system messages, admin UI text).
+  - Nav entries get a fixed slug. The href comes from the slug, never from the editable label (today it is `'/'+label.toLowerCase()` in `components/shell.tsx` and `components/menu/hamburger-menu.tsx`).
+  - Split the packed keys:
+    - `courses.step.*` and `courses.faq.*` (split on `**` by the component) become a label key and a body key each.
+    - `contact.topics` and `admin.messages.tabs`/`columns` (delimited lists) become one key per item.
+  - Move `nav` and `legalNames` (`lib/editorial.ts`) and the component literals (for example "Book a session", "Last updated: [DATE]", "Questions? Email [CONTACT EMAIL]") into the registry.
+  - Acceptance: every page renders exactly as before, `tests/verbatim.test.ts` passes, and a test fails if a component renders a nav href built from a label.
+- **Step 2 — Migration 0006** (the next free number when this step starts), with its rollback and a pgTAP file:
+  - `site_copy(key text pk, page text not null, draft_value text, published_value text, updated_by → profiles, updated_at, published_at)`.
+    - `null` means "use the code default". `draft_value` differing from `published_value` means "unpublished change".
+    - The key format is checked, and so is a hard length cap (the per-key limits live in the registry).
+  - `site_copy_revisions(id, key, page, value, published_by, published_at)`, append-only.
+  - No seed.
   - **RLS:**
     - anon and members may select `key, page, published_value` only, through a column grant (as in D35).
     - Staff may select all columns.
-    - Staff may insert or update `draft_value`. On legal keys only the owner may (the `page` in `privacy`/`terms`/`disclaimer`/`refunds`).
+    - Staff (owner and assistants) may insert or update `draft_value` of any key, legal pages included (D39).
     - Nobody writes `published_value` directly.
   - **`public.publish_page(page text)`**, owner only, security definer, `private.is_owner()` checked first:
     - In one transaction, it copies `draft_value` to `published_value` for the page's changed rows (and its `image_slots`, from 5.6).
@@ -717,29 +727,31 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - It returns the keys it published.
     - `discard_page(page)` resets the drafts to the published values.
     - `restore_revision(id)` writes the revision's value as a new **draft**; it does not publish.
-  - **Read path:**
-    - `getPageCopy(page)` is `'use cache'` with `cacheTag('copy:'+page)`. It uses the anon client (cookie-less) and makes one query per page. It returns `Record<key,string>`: the code defaults with the published overrides on top.
-    - `copy:global` covers the header, footer and nav.
-    - Server components `await getPageCopy(page)`. Client components get their strings by props or a `CopyProvider` context. No per-key queries.
-    - Non-editable keys keep a synchronous `defaultCopy(key)` (rate-limit, auth and contact error messages in `lib/rate-limit.ts`, `lib/services/auth.ts`, `lib/contact.ts`).
-    - `lib/editorial.ts` `titles` and `pages`, which are computed at module load today, become per-page reads.
+  - **Drop `public.pages`** (body, title, SEO; safe, it holds no data yet). Update the pgTAP files that reference it: the `insert into public.pages` fixtures in `supabase/tests/0001`–`0005`, the table list and count in `0001_schema.test.sql`, and the "anon sees published pages only" case in `0002_visibility.test.sql`. That case moves to `site_copy`. `site_settings` stays for structured settings (contact email, social links, coaching link).
+- **Step 3 — Reads and the `copy()` refactor:**
+  - `getPageCopy(page)` is `'use cache'` with `cacheTag('copy:'+page)`. It uses the anon client (cookie-less) and makes one query per page. It returns `Record<key,string>`: the code defaults with the **published** overrides on top.
+  - `copy:global` covers the header, footer and nav.
+  - Drafts are read **outside** `'use cache'`, with the staff member's own session client. The bundled Next docs don't allow `cookies()` inside a cache scope. They are used only by the 5.7a preview.
+  - Server components `await getPageCopy(page)`. Client components get their strings by props or a `CopyProvider` context. No per-key queries.
+  - Non-editable keys keep a synchronous `defaultCopy(key)` (rate-limit, auth and contact error messages in `lib/rate-limit.ts`, `lib/services/auth.ts`, `lib/contact.ts`).
+  - `lib/editorial.ts` `titles` and `pages`, which are computed at module load today, become per-page reads.
   - **Writes:**
     - `saveCopyDraft(key, value, expectedUpdatedAt)` validates against the registry (D39 §6) and refuses a stale `expectedUpdatedAt` with a `conflict` result. It touches no public tag.
     - `publishPage(page)` calls the RPC, then `updateTag('copy:'+page)` (and `slots:`+page, and `copy:global` when the page is `global`).
     - Every write uses the signed-in user's client (D37).
-  - **Retire `public.pages`** (body, title, SEO) and the Admin → Pages "Save and publish" screen (`components/admin/settings.tsx` `Pages`, `savePage`). Their text is in `site_copy` now. Drop the table in the same migration, which is safe because it holds no data yet. `site_settings` stays for structured settings (contact email, social links, coaching link).
-  - **Acceptance:**
-    - With an empty `site_copy`, every page renders exactly as today and `tests/verbatim.test.ts` passes.
-    - An assistant's draft never appears on the public page, and their `publish_page` call is refused by the database.
-    - The owner's publish shows on the public page within seconds and expires only that page's tag.
-    - pgTAP proves:
-      - anon reads published values only
-      - members can't write
-      - an assistant can't publish
-      - the owner can
-      - every publish writes revisions
-      - a restore creates a draft and doesn't go live
-- **Split rule:** split into "content (tiers, modules, lessons, site copy)" and "people and settings (members, team, activity, messages, settings)". If it is still too big, give site copy a sprint of its own: 5.5c.
+  - Retire the Admin → Pages "Save and publish" screen (`components/admin/settings.tsx` `Pages`, `savePage`) and `getPublishedPage` (`lib/services/pages.ts`).
+- **Acceptance:**
+  - With an empty `site_copy`, every page renders exactly as today and `tests/verbatim.test.ts` passes.
+  - An assistant's draft never appears on the public page, and their `publish_page` call is refused by the database.
+  - The owner's publish shows on the public page within seconds and expires only that page's tag.
+  - pgTAP proves:
+    - anon reads published values only
+    - members can't write
+    - an assistant can't publish
+    - the owner can
+    - every publish writes revisions
+    - a restore creates a draft and doesn't go live
+  - The updated 0001–0005 test files still pass after 0006.
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
 - **Goal:** the A1 mock is swapped for the real backend.
@@ -812,7 +824,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
 
 #### Sprint 5.7a — Visual site editor (D39)
 - **Goal:** the owner and assistants edit every editable text and image on the real page, in the site's own look, and the owner publishes page by page.
-- **Depends on:** 5.4 (verified staff sign-in), 5.5 (`site_copy`, `publish_page`, per-page reads) and 5.7 (image slots with draft and publish).
+- **Depends on:** 5.4 (verified staff sign-in), 5.5b (`site_copy`, `publish_page`, per-page reads) and 5.7 (image slots with draft and publish).
 - **Preview route and draft mode:**
   - `POST /api/preview` (Route Handler) verifies the staff session (role read from `profiles.role`, D33) before calling `draftMode().enable()`. Exit is a Server Action that calls `disable()`. Neither runs inside a cache scope.
   - The iframe loads `/preview/<path>`. `proxy.ts` re-checks the staff role on **every** request and rewrites to the public page with an internal "preview" request header.
@@ -856,7 +868,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Messages are typed. Unknown types are ignored.
   - No message carries a session token or HTML. Values are text, and the frame renders them through the same sanitising components.
 - **Scope (D39):**
-  - Inline: page content, SEO and legal pages. Legal fields are read-only for assistants.
+  - Inline: page content, SEO and legal pages. Assistants edit drafts of any field; only the owner publishes.
   - The "Site labels" list view: nav labels, buttons and form labels.
   - Not editable: error and system messages, auth emails, admin UI text and logos.
   - `library.*` and `admin.hero` images stay in Admin → Images.
@@ -1022,7 +1034,7 @@ Sprint 0.1 (version docs) ──► 4.3 docs/admin-flow.md is committable
 Sprint 0.2 (build guard) ──► every production deploy
 Sprint 4.4 (F-09, F-12, F-13) ──► next client demo
 Sprint 4.5 (independent re-read) ══HARD══► Phase 5
-Sprint 5.5 tier controls ──► the client managing tiers herself
+Sprint 5.5a tier controls ──► the client managing tiers herself
 Sprint 0.3 (send Q1, 8, 9, 10, 12) ──► her originals (C1), images (V1), accounts (5.2, 5.6, 5.11, 5.13), D3 (5.4), D5 (A1, B2)
 
 C1 task 1 (named keys) ══HARD══► C1 task 5 (paste her originals)
@@ -1042,12 +1054,14 @@ R1 ──► (after V1/V2 visuals settle) ; R2 ──► B1 profile.text_size (m
 A1 contracts ──► B2 ; A2 doc (4.3) ──► B5
 5.1 Foundations ──► 5.2 DB/RLS ──► 5.3 B1a auth ──► 5.4 B1b (D3 settled: option 3, D33)
                                      │
-                                     ├─► 5.5 CMS persistence ──► 5.8 B3a ──► 5.9a manual transcripts ──► 5.10 B3c ──► 5.14 B5
+                                     ├─► 5.5a content persistence ──► 5.8 B3a ──► 5.9a manual transcripts ──► 5.10 B3c ──► 5.14 B5
                                      │                                  └──► 5.9b auto drafts (blocked by D4, post-launch)
                                      ├─► 5.6/5.7 B2 (needs R2 account, D5)
                                      └─► 5.11/5.12 B4 Stripe (needs her account, VAT answer) ; 5.13 Cal.com (her account)
 Q6 (assistant approves transcripts) ──► 5.9a approval setting (default owner-only until answered)
-5.4 B1b + 5.5 site_copy/publish_page + 5.7 image drafts ──► 5.7a Visual site editor (D39) ──► 5.14 B5 (editing section)
+5.5b step 1 registry cleanup ══HARD══► 5.5b step 2 (no copy editable before keys are final)
+5.4 B1b ──► 5.5b site copy (draft writes need staff sign-in)
+5.4 B1b + 5.5b site_copy/publish_page + 5.7 image drafts ──► 5.7a Visual site editor (D39) ──► 5.14 B5 (editing section)
 Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache handler for updateTag
 ```
 
@@ -1078,7 +1092,7 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 - [ ] (Done for live items in the mock, `tests/admin-fields.test.ts`; see DQ2. RLS still to do.) Transcript approval is **owner-only by default**, because approving a transcript on live audio effectively publishes it (open question 6). Assistant approval only if she enables it, enforced in RLS, not only in the UI.
 - [ ] (Done in the mock, `tests/public-reads.test.ts`; RLS still to do.) Transcript bodies visible publicly only when `approved` and the parent is published (and entitlement for lessons).
 - [ ] Image slot writes per D5. Asset hard delete only by the service role.
-- [ ] **Site copy and image drafts (D39).** anon reads `published_value`/`published_*` only (column grant). Staff write drafts, and only the owner writes legal keys. Nobody writes published columns directly. `publish_page` is owner-only, runs in one transaction and writes revisions. A restore writes a draft. pgTAP covers each.
+- [ ] **Site copy and image drafts (D39).** anon reads `published_value`/`published_*` only (column grant). Staff write drafts of any key. Nobody writes published columns directly. `publish_page` is owner-only, runs in one transaction and writes revisions. A restore writes a draft. pgTAP covers each.
 - [ ] Service-role key used only in server code (`import 'server-only'`), never in client bundles.
 
 **Input validation**
@@ -1135,7 +1149,7 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 
 1. **[Send now] Your original texts.** Could you send your original wording for the welcome text, the philosophy (full piece), the philosophy introduction, the coaching card, About, the course tiers and anything else you wrote? We'll put them in exactly as written. We found places where your words were shortened, for example the line "It is meant to be read—until you notice, beneath the words, the quiet you came from" was cut short at the top of the Philosophy page.
 2. **[When relevant] Editing your own texts later.** Once your texts are in, should the admin let you edit them yourself, or should they be locked so they can't change by accident?
-   - **Answered (5 Dec 2026):** yes. She can edit every text and image except the logos, on the page itself. Changes stay as drafts until she publishes the page, and each published change can be restored. D39; Sprints 5.5 and 5.7a.
+   - **Answered (5 Dec 2026):** yes. She can edit every text and image except the logos, on the page itself. Changes stay as drafts until she publishes the page, and each published change can be restored. D39; Sprints 5.5b and 5.7a.
 3. **[When relevant] "Purchase" in the legal pages.** The privacy and refund drafts say "what you've bought" and "before you buy". Is it OK to change these to "purchased" and "purchase" too?
 4. **[When relevant] The name question.** Should the sign-up question read exactly "What would you prefer we call you?" It currently says "What should we call you?"
 5. **[When relevant] The "what brought you here" question.** Is "What brought you to Reset to Sovereignty?" the exact wording you want above the free-text box?

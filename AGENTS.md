@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Source of truth
+
+- Phase 5 work follows `PLAN.md` (§3 Phase 5, §5, §1a status). `docs/PRODUCTION_ROADMAP.md` is background only; where they differ, PLAN.md and `docs/DECISIONS.md` win.

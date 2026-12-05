@@ -1,6 +1,6 @@
-## Production roadmap
+## Source of truth
 
-- Work toward launch follows `docs/PRODUCTION_ROADMAP.md`: do one phase per session. Read §0 and the §1 status board first, then only your phase's section.
+- Phase 5 work follows `PLAN.md` (§3 Phase 5, §5, §1a status). `docs/PRODUCTION_ROADMAP.md` is background only; where they differ, PLAN.md and `docs/DECISIONS.md` win.
 
 ## graphify
 

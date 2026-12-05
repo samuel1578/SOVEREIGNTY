@@ -367,7 +367,7 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
    - `EditableText` and `EditableImage` do nothing outside draft mode.
    - The shell and the frame talk by `postMessage`, and both sides check the origin and the source window.
 5. **Scope.**
-   - Editable inline: page content, SEO, and the legal pages (legal is owner-only).
+   - Editable inline: page content, SEO, and the legal pages. Assistants may edit drafts of any key, legal included; only the owner publishes.
    - Editable in a "Site labels" list: repeated UI labels (nav, buttons, form labels).
    - Not editable at launch: error and system messages, auth emails, admin UI text and logos.
 6. **Validation.**
@@ -398,11 +398,11 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 - D23: a draft doesn't change the public site. Whether assistants may edit image *drafts* still follows D5, owner-only until she answers.
 
 **Supersedes:**
-- The `public.pages` body, title and SEO fields (0002) and the Admin → Pages "Save and publish" screen. Their content moves to `site_copy`, and 5.5 retires them.
+- The `public.pages` body, title and SEO fields (0002) and the Admin → Pages "Save and publish" screen. Their content moves to `site_copy`, and 5.5b retires them.
 - The `pages`, `images` and `slot:<key>` cache tags.
 - The `image_slots` seed in PLAN.md Sprint 5.6: a missing row now means the default.
 
-**Where:** PLAN.md Sprints 5.5, 5.6, 5.7, 5.7a and 5.14, and §4–§7.
+**Where:** PLAN.md Sprints 5.5b, 5.6, 5.7, 5.7a and 5.14, and §4–§7.
 
 ## Conflicts also resolved
 

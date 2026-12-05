@@ -1,5 +1,7 @@
 # Production Roadmap: Reset to Sovereignty
 
+> **Background only.** Phase 5 work follows `PLAN.md`; where they differ, PLAN.md and `docs/DECISIONS.md` win.
+
 **Written:** 23 November 2026
 **Starting point:** the v0 frontend is done. All 32 views, the audit findings F-001 to F-035 and decisions D1 to D12 are in place. Typecheck, lint, 32 unit tests, check-terms and build all pass. **The whole backend is mocked**: 81 `TODO(backend)` markers over an in-memory store (`lib/services/store.ts`).
 **Finish line:** a live site at `resettosovereignty.com` on Hostinger, running on Supabase, R2, Stripe and Cal.com. It must pass all 15 launch acceptance criteria in SRS §19, with CI green.
@@ -94,6 +96,8 @@ Status values: `todo` · `in-progress` · `partial` · `blocked` · `done`
 
 ### 1.2 Handoff log (newest first)
 
+> **Superseded by PLAN.md / D34:** there is no `supabase test db`; pgTAP files run by hand in the DEV SQL Editor.
+
 <!-- Template:
 #### S<n>.P<m>, <date>, <status>
 - Done: …
@@ -105,6 +109,8 @@ Status values: `todo` · `in-progress` · `partial` · `blocked` · `done`
 _(empty)_
 
 ### 1.3 Discovered work (out of scope when found)
+
+> **Superseded by PLAN.md / D39:** image slots and page text are not site settings; they are `image_slots` and `site_copy` with draft and publish (PLAN.md Sprints 5.5b, 5.6, 5.7, 5.7a).
 
 - **Image slots editable by the owner (D16–D21).** `lib/home-media.ts` hard-codes the Home chapter photos, the fallback audio art, the listen upsell photo, the courses hero, one photo per tier, the two library photos (D19) the admin greeting photo (D20) and the smaller-page photos `pageArt` (D21). Move them into site settings (R2 upload, url and alt, admin UI under Pages or Site settings), then remove `images.unsplash.com` and `images.pexels.com` from `next.config.mjs` (`remotePatterns` and CSP). Best fit: alongside S3.P4 (settings writes) and S4.P1 (R2 upload).
 - **Listening history for the member dashboard (D19).** "Time listened" and the "This week" chart were approved in the mockup but need per-day listening data, and free-audio progress needs saving too (D17 "Continue listening"). Best fit: alongside S3.P2 (member reads, progress).
@@ -190,6 +196,8 @@ Builds the SRS §7 and §8 data model, RLS and tests. No app code calls the DB y
 
 ### S1.P1 Supabase CLI and core schema migration
 
+> **Superseded by PLAN.md / D34:** no `supabase init`, no `config.toml`; step 1 does not apply.
+
 - **Needs:** a DEV Supabase project. **No Docker or local Supabase (D34):** migrations are `supabase/migrations/NNNN_name.sql`, run by hand in the SQL Editor in numeric order, each with a rollback in `supabase/rollback/`. No `supabase init` or `db reset`.
 - **Do:**
   1. `supabase init`. Commit `supabase/config.toml`. Set auth redirect URLs to localhost only for now.
@@ -243,6 +251,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 
 ### S2.P1 Supabase clients and `proxy.ts` session refresh
 
+> **Superseded by PLAN.md / D33:** no `aal` is read and there are no aal1/aal2 cases; the role comes from `profiles.role` (PLAN.md Sprints 5.3, 5.4).
+
 - **Do:**
   1. Add `@supabase/ssr` and `@supabase/supabase-js` (pinned). Create `lib/backend/supabase.ts` with four clients:
      - `serverClient()`: cookies, user-scoped, for actions and handlers.
@@ -269,10 +279,14 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 
 ### S2.P3 Identity, roles, `guard()` on real claims
 
+> **Superseded by PLAN.md / D33:** guards re-check the role from `profiles.role`, never aal2 (PLAN.md Sprint 5.4).
+
 - **Do:** in real mode, replace `identity()`, `session()`, `staff()` and `secure()` in `lib/services/store.ts` with claim-based versions in `lib/backend/auth.ts`. `requireRole`/`guard()` re-check role and aal2 on **every** action (SEC-03). The role switcher and the `rts-review` / `rts-mfa` cookies are mock-only. Make sure the real path never reads them.
 - **Exit gate:** `tests/permissions.test.ts` passes in mock mode. A new real-mode test with a mocked Supabase client covers role and aal combinations.
 
 ### S2.P4 TOTP MFA, profile, avatar, delete account
+
+> **Superseded by PLAN.md / D33:** no TOTP, no enrolment, no `/admin/security` factor screen (PLAN.md Sprint 5.4). D34: no `supabase test db`.
 
 - **Do:**
   - `/admin/security` handles enrolment (`mfa.enroll` with a QR code), challenge and verify. `getMfaStatus` reads the real factors. Enrolment is forced on the first admin visit (AUTH-03). The "any 6 digits" path stays mock-only.
@@ -288,6 +302,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 ## Sprint 3: Content and CMS on Supabase
 
 ### S3.P1 Public reads (cookie-less, cached)
+
+> **Superseded by PLAN.md / D39:** `getPublishedPage` is retired; page text is read per page with `getPageCopy(page)` (PLAN.md Sprint 5.5b).
 
 - **Do:**
   - Real implementations of `listCategories`, `listAudio`, `getAudio`, `listTiers`, `getTier`, `listModules`, `listLessons` (outline via `lessons_public`), `getCoachingSettings` and `getPublishedPage`, using `anonClient()` inside the existing `'use cache'` functions in `lib/services/public.ts` with tags `pages`, `audio`, `tiers` and `settings`.
@@ -305,10 +321,14 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 
 ### S3.P3 CMS writes: content, ordering, status
 
+> **Superseded by PLAN.md / D34:** no `supabase test db`; run the pgTAP files in the DEV SQL Editor (PLAN.md Sprint 5.5a).
+
 - **Do:** real `saveCategory`, `saveAudio`, `saveModule`, `saveLesson`, `setStatus` (owner, validates release requirements), `reorder` (one transaction via an RPC), `removeAudio` (the R2 delete arrives in S4.P2), `saveTranscript` and `approveTranscript` (owner **or** assistant, D2; copies draft → `transcript_md` and sets `approved_at/by`, TRN-04). All through `serverClient()` under RLS (CMS-03). Every mutation calls `updateTag(...)` on its tags (CMS-06).
 - **Exit gate:** baseline gate and `supabase test db` green. Tests check that saves keep `status` (D3) and that an assistant `setStatus` is rejected by both the action and the DB.
 
 ### S3.P4 CMS writes: pages, settings, members, team, activity
+
+> **Superseded by PLAN.md / D39:** `savePage` and `public.pages` are retired for `site_copy` draft and publish (PLAN.md Sprint 5.5b); the rest is PLAN.md Sprint 5.5a. D34: no `supabase test db`.
 
 - **Do:**
   - `savePage`, `saveSiteSettings` (owner), `saveCoachingSettings` (owner and assistant, key `coaching` only).
@@ -325,6 +345,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 ## Sprint 4: Audio pipeline (R2 and transcription)
 
 ### S4.P1 R2 client and upload presign
+
+> **Superseded by PLAN.md / D33:** "staff aal2" means a verified staff session with the role from `profiles.role`; there is no aal2.
 
 - **Needs:** 👤 R2 buckets `rts-audio-dev` and `rts-audio` (private, no r2.dev URL), an API token, CORS limited to the site origins (GET/HEAD with Range, PUT; expose `Content-Length`, `Content-Range`, `ETag`), and a lifecycle rule that aborts incomplete multipart uploads after 1 day.
 - **Do:**
@@ -372,6 +394,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 ## Sprint 5: Payments (Stripe)
 
 ### S5.P1 Stripe products, prices, `setTierPrice`
+
+> **Superseded by PLAN.md / D33:** "owner aal2" means the owner, role from `profiles.role`; there is no aal2.
 
 - **Needs:** 👤 Stripe test-mode keys. 👤 Stripe Tax enabled, origin address set, registrations added. Q5.
 - **Do:**
@@ -480,6 +504,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 
 ### S8.P1 Staging environment on Hostinger
 
+> **Superseded by PLAN.md / D34:** no `supabase link` / `db push`; apply the migrations by hand in the staging SQL Editor, in order.
+
 - **Needs:** 👤 Hostinger Cloud Node.js web app linked to the GitHub repo. 👤 Staging Supabase project. `rts-audio-dev`. Stripe test mode. Staging domain.
 - **Do:**
   - `supabase link` to staging, then `supabase db push --dry-run`, then `push`.
@@ -496,6 +522,8 @@ Replaces the review cookies with Supabase Auth. `REVIEW` still works when `USE_M
 - **Manual QA:** the full §1.4 backlog on real devices (iOS Safari, Android Chrome, desktop browsers, Samsung Internet).
 
 ### S8.P3 Production provisioning and DNS
+
+> **Superseded by PLAN.md / D33:** no TOTP to enrol. D34: migrations are applied by hand in the SQL Editor (no CLI dry run).
 
 - **Needs:** 👤 production Supabase (Pro), `rts-audio` bucket, Stripe **live** keys and live Tax, production SMTP, and Wix DNS access.
 - **Do:**
