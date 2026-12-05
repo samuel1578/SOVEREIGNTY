@@ -42,7 +42,8 @@ export const adminArgs={
   setStatus:z.tuple([id,status]),
   setTierStatus:z.tuple([id,status]),
   removeAudio:z.tuple([id]),
-  saveTranscript:z.tuple([id,text(200_000)]),
+  // D43 — the version (updated_at as loaded, a string) the draft is saved over; required with mocks off.
+  saveTranscript:z.tuple([id,text(200_000),z.string().max(64).optional()]),
   // R-05 — the version (updated_at as loaded) the reviewer approves; required with mocks off.
   approveTranscript:z.tuple([id,text(200_000),z.string().max(64).optional()]),
   regenerateTranscript:z.tuple([id]),

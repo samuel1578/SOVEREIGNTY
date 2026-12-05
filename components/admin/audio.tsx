@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {GripVertical,Plus} from 'lucide-react'
@@ -91,17 +91,20 @@ export function AudioAdmin({id}:{id?:string}){
 function Review({item}:{item:AudioItem|Lesson}){
   const {run,confirm,owner}=useAdmin(),locked=item.status==='published'&&!canChangeLiveTranscript(owner?'owner':'assistant'),[md,M]=useState(item.transcriptDraftMd??item.transcriptMd??''),[saving,S]=useState('')
   const kind='moduleId' in item?'lesson':'audio'
+  // D43 — the version this screen loaded (the raw database string) and the text stored at it. Every save is made over
+  // that version and moves it on; a draft someone else changed meanwhile is refused until the page is reloaded.
+  const at=useRef({version:item.version,saved:item.transcriptDraftMd??item.transcriptMd??''})
+  const saveDraft=async()=>{const text=md,r=await api.saveTranscript(item.id,text,at.current.version);if(r.ok)at.current={version:r.data??at.current.version,saved:text};return r}
   return <><div className="sticky-player"><Controls t={{id:item.id,kind,title:item.title,group:'Transcripts',duration:item.durationSeconds,getSourceUrl:source(item.id,kind)}}/></div>
-    <label className="form-stack">Transcript<textarea className="measure" rows={18} value={md} readOnly={locked} onChange={e=>{M(e.target.value);S('Saving…')}} onBlur={async()=>{if(saving==='Saving…'){if(await run(()=>api.saveTranscript(item.id,md)))S('Saved')}}}/></label>
+    <label className="form-stack">Transcript<textarea className="measure" rows={18} value={md} readOnly={locked} onChange={e=>{M(e.target.value);S('Saving…')}} onBlur={async()=>{if(saving==='Saving…'){if(await run(saveDraft))S('Saved')}}}/></label>
     <small role="status">{saving}</small>
     {item.status==='published'&&item.transcriptMd&&item.transcriptStatus!=='approved'&&<p className="fine">The site still shows the last approved transcript. Your changes appear once you approve them.</p>}
     {/* F-02 — on live content only the owner (or the flag) may change the transcript; on drafts both can approve. */}
-    {locked?<p>Only the owner can change the transcript of live content.</p>:<div className="filters"><button onClick={()=>run(()=>api.saveTranscript(item.id,md))}>Save draft</button><button onClick={()=>confirm('Approve this transcript? It will appear on the site with this audio.','Approve and publish transcript',()=>run(async()=>{
-      // R-05 — what is approved is the stored draft at the version this screen loaded. Edited here? Save first and approve
-      // the version that save returns.
-      let version=item.version
-      if(md!==(item.transcriptDraftMd??item.transcriptMd??'')){const r=await api.saveTranscript(item.id,md);if(!r.ok)return r;version=r.data??version}
-      return api.approveTranscript(item.id,md,version)
+    {locked?<p>Only the owner can change the transcript of live content.</p>:<div className="filters"><button onClick={()=>run(saveDraft)}>Save draft</button><button onClick={()=>confirm('Approve this transcript? It will appear on the site with this audio.','Approve and publish transcript',()=>run(async()=>{
+      // R-05 — what is approved is the stored draft at this screen's version. Unsaved edits are saved first (over that
+      // version, D43), then the version the save returned is approved.
+      if(md!==at.current.saved){const r=await saveDraft();if(!r.ok)return r}
+      return api.approveTranscript(item.id,md,at.current.version)
     }))}>Approve and publish transcript</button><button onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Regenerate</button></div>}
     {item.transcriptStatus==='failed'&&!locked&&<p>The transcript couldn&apos;t be created. <button className="textlink" onClick={()=>run(()=>api.regenerateTranscript(item.id))}>Try again</button></p>}</>
 }

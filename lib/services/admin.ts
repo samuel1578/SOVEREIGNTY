@@ -136,9 +136,10 @@ export const setTierStatus=(id:string,status:ContentStatus)=>result(async()=>{
 },LIVE)
 // TODO(backend): R2 — remove the audio file with its metadata (5.8). Until then no file is stored with mocks off.
 export const removeAudio=(id:string)=>result(async()=>{guard(true);const [audioId]=valid(args.removeAudio,[id]);if(live())return content.removeAudio(audioId);store.audio=store.audio.filter(a=>a.id!==audioId);log('Delete permanently',audioId)},LIVE)
-/** Saves draft text without publishing it; the approved text stays live (F-02). Mocks off it returns the item's new
- *  version, which approval needs (R-05). */
-export const saveTranscript=(id:string,md:string)=>result(async():Promise<string|undefined>=>{guard();const [itemId,text]=valid(args.saveTranscript,[id,md]);if(live())return content.saveTranscript(itemId,text);const a=guardTranscript(itemId);if(a){a.transcriptDraftMd=text;a.transcriptStatus='draft'}log('Save draft',itemId);return undefined},LIVE)
+/** Saves draft text without publishing it; the approved text stays live (F-02). Mocks off it saves only over `version`
+ *  (D43: a draft changed since is refused, RT409's message) and returns the new version, which the next save or the
+ *  approval needs (R-05). */
+export const saveTranscript=(id:string,md:string,version?:string)=>result(async():Promise<string|undefined>=>{guard();const [itemId,text,v]=valid(args.saveTranscript,[id,md,version]);if(live())return content.saveTranscript(itemId,text,v);const a=guardTranscript(itemId);if(a){a.transcriptDraftMd=text;a.transcriptStatus='draft'}log('Save draft',itemId);return undefined},LIVE)
 /** R-05 — mocks off, the STORED draft is approved at `version` (as loaded, or as returned by saveTranscript), and a draft
  *  that changed since is refused; `md` is not used. The mock keeps approving `md`. Owner, or assistant where F-02 allows. */
 export const approveTranscript=(id:string,md:string,version?:string)=>result(async()=>{

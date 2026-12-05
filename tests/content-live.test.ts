@@ -127,7 +127,7 @@ describe('tier controls (owner only)',()=>{
 describe('R-05 — approval approves the stored draft by version',()=>{
   beforeEach(()=>{fake.respond=answerBy({'select:lessons':op=>op.filters.some(f=>f[2]===L)?{data:{id:L,status:'draft'}}:{}})})
   it('without a version it is refused before the database is asked',async()=>{
-    expect(await as('assistant',()=>admin.approveTranscript(L,'text'))).toMatchObject({ok:false,error:'Reload the page and review the transcript again before approving it.'})
+    expect(await as('assistant',()=>admin.approveTranscript(L,'text'))).toMatchObject({ok:false,error:expect.stringContaining('Reload the page')})
     expect(fake.ops.filter(o=>o.rpc)).toEqual([])
   })
   it('calls approve_transcript with the version, never the text; a stale version gets a plain message',async()=>{
@@ -138,14 +138,35 @@ describe('R-05 — approval approves the stored draft by version',()=>{
     fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},'rpc:approve_transcript':{error:{code:'RT409',message:'This transcript changed since you opened it.'}}})
     expect(await as('assistant',()=>admin.approveTranscript(L,'x',V))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.'})
   })
-  it('saving a draft returns the new version for the approval',async()=>{
-    fake.respond=answerBy({'select:lessons':op=>op.cols==='updated_at'?{data:{updated_at:'2026-12-05T11:00:00.5+00:00'}}:{data:{id:L,status:'draft'}},'update:lessons':{data:[{id:L}]}})
-    expect(await as('assistant',()=>admin.saveTranscript(L,'draft'))).toEqual({ok:true,data:'2026-12-05T11:00:00.5+00:00'})
+  it('D43 — a save is made over the loaded version (the raw string) and returns the new one',async()=>{
+    const V='2026-12-05T10:00:00.123456+00:00'
+    fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},'update:lessons':{data:[{id:L,updated_at:'2026-12-05T11:00:00.654321+00:00'}]}})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'draft',V))).toEqual({ok:true,data:'2026-12-05T11:00:00.654321+00:00'})
     expect(writes()).toMatchObject([{table:'lessons',payload:{transcript_draft_md:'draft',transcript_status:'draft'}}])
+    expect(writes()[0].filters).toContainEqual(['eq','updated_at',V])
+  })
+  it('D43 — a stale save is refused, and nothing is stored',async()=>{
+    fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},'update:lessons':{data:[]}})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'mine','2026-12-05T10:00:00.123456+00:00'))).toEqual({ok:false,error:'This transcript changed since you opened it. Reload the page and review it again.'})
+  })
+  it('D43 — without a version (a screen that never loaded one) the save is refused before writing',async()=>{
+    fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}}})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'x'))).toMatchObject({ok:false,error:expect.stringContaining('Reload the page')})
+    expect(writes()).toEqual([])
+  })
+  it('D43 — after a reload (the current version) the save goes through, and the approval uses the version it returned',async()=>{
+    let stored='2026-12-05T12:00:00.000001+00:00'
+    fake.respond=answerBy({'select:lessons':{data:{id:L,status:'draft'}},
+      'update:lessons':op=>op.filters.some(f=>f[1]==='updated_at'&&f[2]===stored)?{data:[{id:L,updated_at:(stored='2026-12-05T12:00:01.000002+00:00')}]}:{data:[]}})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'old screen','2026-12-05T09:00:00+00:00'))).toMatchObject({ok:false})
+    const saved=await as('assistant',()=>admin.saveTranscript(L,'reloaded','2026-12-05T12:00:00.000001+00:00'))
+    expect(saved).toEqual({ok:true,data:'2026-12-05T12:00:01.000002+00:00'})
+    expect(await as('assistant',()=>admin.approveTranscript(L,'reloaded',saved.ok?saved.data:undefined))).toMatchObject({ok:true})
+    expect(fake.ops.find(o=>o.rpc==='approve_transcript')?.args).toMatchObject({version:'2026-12-05T12:00:01.000002+00:00'})
   })
   it('the assistant can\'t save the transcript of live content (F-02), checked before writing',async()=>{
     fake.respond=answerBy({'select:lessons':{data:{id:L,status:'published'}}})
-    expect(await as('assistant',()=>admin.saveTranscript(L,'x'))).toEqual({ok:false,error:'Only the owner can change the transcript of live content.'})
+    expect(await as('assistant',()=>admin.saveTranscript(L,'x','2026-12-05T10:00:00+00:00'))).toEqual({ok:false,error:'Only the owner can change the transcript of live content.'})
     expect(writes()).toEqual([])
   })
 })

@@ -185,23 +185,28 @@ async function transcriptItem(c:Db,id:string){
   throw new UserError(MISSING)
 }
 const LIVE_TRANSCRIPT='Only the owner can change the transcript of live content.'
+const RELOAD='Reload the page and review the transcript again before saving or approving it.'
+export const STALE_TRANSCRIPT='This transcript changed since you opened it. Reload the page and review it again.'
 
-/** Saves the draft; the approved text stays live (F-02). Returns the item's new version, for approval (R-05). */
-export async function saveTranscript(id:string,md:string):Promise<string>{
+/** Saves the draft; the approved text stays live (F-02). D43 — only if the item is still at `version` (updated_at as the
+ *  screen loaded it, the raw database string, never parsed): one conditional UPDATE, so a draft someone else changed in
+ *  between is refused with the same message as a stale approval, and nothing is stored. Returns the new version. */
+export async function saveTranscript(id:string,md:string,version:string|undefined):Promise<string>{
+  if(!version)throw new UserError(RELOAD)
   const c=await db(),item=await transcriptItem(c,id)
   if(item.status==='published'&&!isOwner())throw new UserError(LIVE_TRANSCRIPT)
-  touched(check(await c.from(item.table).update({transcript_draft_md:md,transcript_status:'draft'}).eq('id',id).select('id')))
-  const row=check(await c.from(item.table).select('updated_at').eq('id',id).maybeSingle<{updated_at:string}>())
-  if(!row)throw new UserError(MISSING)
-  return row.updated_at
+  const rows=list<{id:string;updated_at:string}>(await c.from(item.table).update({transcript_draft_md:md,transcript_status:'draft'})
+    .eq('id',id).eq('updated_at',version).select('id,updated_at'))
+  if(!rows.length)throw new UserError(STALE_TRANSCRIPT)
+  return rows[0].updated_at
 }
 
 /** R-05 — approves the STORED draft at `version` (updated_at as loaded); refused if it changed since. */
 export async function approveTranscript(id:string,version:string|undefined){
-  if(!version)throw new UserError('Reload the page and review the transcript again before approving it.')
+  if(!version)throw new UserError(RELOAD)
   const c=await db(),item=await transcriptItem(c,id)
   check(await c.rpc('approve_transcript',{kind:item.kind,item:id,version}),
-    {stale:'This transcript changed since you opened it. Reload the page and review it again.'})
+    {stale:STALE_TRANSCRIPT})
 }
 
 /** Dashboard: drafts waiting for review, lessons and audio together. */
