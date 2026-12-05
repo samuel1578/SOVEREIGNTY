@@ -2,7 +2,7 @@ import type {Metadata} from 'next'
 import {Suspense,type ReactNode} from 'react'
 import {notFound} from 'next/navigation'
 import {getPublicPage,getPublicCatalogue,getPublicTiers} from '@/lib/services/public'
-import {titles,legalNames,brand} from '@/lib/editorial'
+import {titles,brand,isLegalSlug,legalTitle} from '@/lib/editorial'
 import {isoDuration} from '@/lib/format'
 import {seo} from '@/lib/seo'
 import {AudioLibrary,Courses,TierLanding} from '@/components/catalog'
@@ -20,7 +20,6 @@ import {SkeletonPage} from '@/components/states'
 // prerender. `?mockError=1` is handled client-side (MockErrorGate / service actions).
 type RouteProps={params:Promise<Record<string,string>>}
 const resolve=(pattern:string,p:Record<string,string>)=>pattern.split('/').map(s=>s.startsWith('[')?p[s.slice(1,-1)]:s)
-const legal=Object.keys(legalNames)
 const PARAM_ROUTES=['listen/[category]','listen/[category]/[audio]','courses/[tier]']
 
 export function makeRoute(pattern:string){
@@ -58,7 +57,7 @@ async function metadataFor(pattern:string,[first,sub,id]:string[]):Promise<Metad
     const pub=['philosophy','about'].includes(first)?await getPublicPage(first):null
     return seo({title:(pub?.ok&&pub.data.seoTitle)||titles[first][0],description:(pub?.ok&&pub.data.seoDescription)||titles[first][1],path})
   }
-  if(legal.includes(first)){const pub=await getPublicPage(first);return seo({title:(pub.ok&&pub.data.seoTitle)||`${legalNames[first]} — ${brand}`,description:(pub.ok&&pub.data.seoDescription)||undefined,path})}
+  if(isLegalSlug(first)){const pub=await getPublicPage(first);return seo({title:(pub.ok&&pub.data.seoTitle)||`${legalTitle(first)} — ${brand}`,description:(pub.ok&&pub.data.seoDescription)||undefined,path})}
   const name=first==='sign-in'?'Sign in':first==='sign-up'?'Sign up':first==='admin'?'Dashboard':first==='account'?(sub?'My library':'Account'):first==='checkout'?'Welcome, member.':brand
   return {title:{absolute:name===brand?brand:`${name} — ${brand}`},robots:{index:false,follow:false}}
 }
@@ -89,7 +88,7 @@ async function Page({pattern,path}:{pattern:string;path:string[]}){
   if(area==='account'){if(path.length===1)return lazy(<Account/>);if(b==='library'&&path.length===2)return lazy(<Library/>,<SkeletonPage cards={3}/>)}
   if(area==='checkout'&&b==='success'&&path.length===2)return lazy(<Checkout/>)
   if(path.length===1){
-    if(['philosophy','about',...legal].includes(area)){const r=await getPublicPage(area);return <MockErrorGate><Reading slug={area} value={r.ok?r.data.body:undefined} heading={r.ok?r.data.title:undefined}/></MockErrorGate>}
+    if((area==='philosophy'||area==='about'||isLegalSlug(area))){const r=await getPublicPage(area);return <MockErrorGate><Reading slug={area} value={r.ok?r.data.body:undefined} heading={r.ok?r.data.title:undefined}/></MockErrorGate>}
     if(area==='coaching')return <Coaching/>
     if(area==='contact')return <Contact/>
     if(area==='sign-in')return lazy(<SignIn/>)

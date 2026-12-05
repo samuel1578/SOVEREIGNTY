@@ -50,7 +50,7 @@ export function Home({welcome=copy('home.welcome')}:{welcome?:string}){
         {/* C3 — her exact wording (verbatim keys), rendered as plain text. */}
         <small className="eyebrow">1:1 coaching</small><h2 id="coaching-h">{copy('coaching.card.heading')}</h2>
         <p>{copy('coaching.card.body')}</p>
-        <Action href="/coaching">Book a session</Action>
+        <Action href="/coaching">{copy('home.coaching.cta')}</Action>
       </Chapter>
     </div>
 

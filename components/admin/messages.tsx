@@ -10,10 +10,10 @@ import {useAdmin,Table} from './shared'
 
 // D14 — A12 Messages (owner and assistant). Copy: docs/content.md §10 (draft).
 const KEYS:MessageStatus[]=['new','read','archived']
-const TABS=copy('admin.messages.tabs').split(' · ')
-const COLS=copy('admin.messages.columns').split(' · ')
-const [MARK_READ,MARK_UNREAD]=copy('admin.messages.markRead').split(' · ')
-const [ARCHIVE,RESTORE]=copy('admin.messages.archive').split(' · ')
+const TABS=[copy('admin.messages.tab.new'),copy('admin.messages.tab.read'),copy('admin.messages.tab.archived')]
+const COLS=[copy('admin.messages.column.from'),copy('admin.messages.column.topic'),copy('admin.messages.column.received'),copy('admin.messages.column.status')]
+const MARK_READ=copy('admin.messages.markRead'),MARK_UNREAD=copy('admin.messages.markUnread')
+const ARCHIVE=copy('admin.messages.archive'),RESTORE=copy('admin.messages.restore')
 const label=(s:MessageStatus)=>TABS[KEYS.indexOf(s)]
 const when=(iso:string)=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(iso))
 const reply=(m:ContactMessage)=>`mailto:${m.email}?subject=${encodeURIComponent('Re: '+m.topic)}`

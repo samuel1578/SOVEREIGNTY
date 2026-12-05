@@ -1,5 +1,5 @@
 import {Intro,Article,Action,Copy,Plain,Wellbeing} from './editorial'
-import {legalNames,pages,headingId} from '@/lib/editorial'
+import {pages,headingId,isLegalSlug,legalTitle} from '@/lib/editorial'
 import {copy} from '@/lib/copy'
 import type {SlotKey} from '@/lib/home-media'
 import {SlotImage} from './slot-image'
@@ -46,5 +46,5 @@ export function Reading({slug,value,heading}:{slug:string;value?:string;heading?
       </div>
     </div>
   }
-  return <><Intro label={REVIEW?'Draft for review':undefined} title={heading||legalNames[slug]} body="Last updated: [DATE]"/><section className="section narrow"><Article value={body}/><p><Copy s="Questions? Email [CONTACT EMAIL]."/></p></section></>
+  return <><Intro label={REVIEW?'Draft for review':undefined} title={heading||(isLegalSlug(slug)?legalTitle(slug):'')} body={copy('legal.updated')}/><section className="section narrow"><Article value={body}/><p><Copy s={copy('legal.questions')}/></p></section></>
 }

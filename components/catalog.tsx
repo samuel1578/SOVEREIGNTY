@@ -190,9 +190,9 @@ export function Courses(){return <>
     <div className="photo-hero-bg"><SlotImage slot="courses.hero" fill priority sizes="100vw"/></div>
     <div className="wrap photo-hero-in"><small className="eyebrow">Courses</small><h1>{copy('courses.hero.heading')}</h1><p><Copy s={copy('courses.hero.body')}/></p></div>
   </section>
-  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{(['courses.step.1','courses.step.2','courses.step.3'] as const).map((k,i)=><div className="step" key={k}><span className="step-n" aria-hidden>{i+1}</span><h3>{copy(k).split('**')[1]}</h3><p>{copy(k).split('**')[2]}</p></div>)}</section></div>
+  <div className="surface"><section className="wrap section how-steps" aria-label="How it works">{([1,2,3] as const).map(n=><div className="step" key={n}><span className="step-n" aria-hidden>{n}</span><h3>{copy(`courses.step.${n}.label`)}</h3><p>{copy(`courses.step.${n}.body`)}</p></div>)}</section></div>
   <Section><TierGrid/><Refund/></Section>
-  <div className="surface"><Section title="FAQ">{(['courses.faq.1','courses.faq.2','courses.faq.3','courses.faq.4','courses.faq.5','courses.faq.6'] as const).map(k=><details key={k}><summary>{copy(k).split('**')[1]}</summary><p><Copy s={copy(k).split('**')[2]}/></p></details>)}</Section></div>
+  <div className="surface"><Section title="FAQ">{([1,2,3,4,5,6] as const).map(n=><details key={n}><summary>{copy(`courses.faq.${n}.question`)}</summary><p><Copy s={copy(`courses.faq.${n}.answer`)}/></p></details>)}</Section></div>
 </>}
 
 type Progress={positionSeconds:number;completedAt?:string|null}|null|undefined
