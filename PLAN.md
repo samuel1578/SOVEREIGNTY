@@ -812,7 +812,6 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Members' own data (library, progress, entitlements) stays outside the cache, read with their session client.
 - **Left over from 5.5b:**
   - Move the component literals that are still in components into the copy registry (`lib/copy.ts`), with label, page and limits. Examples: "Start listening — free", "Read the philosophy", "View the tiers", "Book a 1:1 session". This follows the step 1 rule: keys are settled before anyone edits them. `tests/copy-registry.test.ts` must keep passing, and every page must render as before.
-  - Update `docs/structure-and-sections.md`: `/admin/pages` and `savePage` are gone (D39, D44). Site copy is `getPageCopy`, `saveCopyDraft` and `publishPage`, and its editor arrives in 5.7a.
 - **Acceptance:** with mocks off, an owner's publish of a lesson, tier, price or category shows on the public page within seconds, a draft never does, and only the changed areas' tags expire. Members' own data is never cached.
 - **As built (6 Dec 2026, D46).**
   - Queries in `lib/backend/catalog.ts`; cached reads in `lib/services/catalog.ts` (both modes, same tags); a failed read is cached for a minute and shown as an error, never as sample data.
@@ -942,6 +941,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - The "Site labels" list view: nav labels, buttons and form labels.
   - Not editable: error and system messages, auth emails, admin UI text and logos.
   - `library.*` and `admin.hero` images stay in Admin → Images.
+- **Left over from 5.5c (D46 point 10):**
+  - Move the four remaining literals into the registry (`lib/copy.ts`), with label, page, section, kind and limits: the My library empty state, the home chapter labels, the calendar fallback messages, and "About N minutes to read" (the number stays a placeholder in the text, not part of it).
+  - Add a `members` copy page for the member pages (My library, Account). It needs a new migration that widens `site_copy`'s page check, with rollback and pgTAP. 0006 isn't edited (D45). Add `members` to `COPY_PAGES` and `routeCopyPage` in the same change.
 - **Accessibility and mobile:**
   - Every control is reachable by keyboard, with visible focus.
   - The panels are labelled regions, and save and publish results are announced in a live region.

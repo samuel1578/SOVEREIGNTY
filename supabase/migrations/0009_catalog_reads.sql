@@ -5,9 +5,9 @@
 --              The outline says "transcript available" without the text, as the mock catalogue did. The text itself
 --              stays behind public.lesson_transcript() (previews, owners and staff only).
 --           2. lessons_public gains has_transcript, appended at the end, so the view's other columns are unchanged.
-           3. public.tier_addresses(): the slugs of tiers anyone may visit at their address, published or archived
-              (an owner keeps an archived tier, D26), never drafts. The tier route answers 404 for anything else from
-              a cached read, without knowing who is asking. Only the slugs: names and content stay behind RLS.
+--           3. public.tier_addresses(): the slugs of tiers anyone may visit at their address, published or archived
+--              (an owner keeps an archived tier, D26), never drafts. The tier route answers 404 for anything else from
+--              a cached read, without knowing who is asking. Only the slugs: names and content stay behind RLS.
 --           Index check (5.5c): every public and member query is served by an index of 0003 (tiers slug unique,
 --           course_modules and lessons (tier_id, status), audio_tracks (category_id, status), entitlements_active_idx,
 --           the lesson_progress primary key, purchases_user_idx). None is added here.

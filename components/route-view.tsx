@@ -2,7 +2,7 @@ import type {Metadata} from 'next'
 import {Suspense,type ReactNode} from 'react'
 import {notFound} from 'next/navigation'
 import {getPageCopy,getPublicCatalogue,getPublicTiers} from '@/lib/services/public'
-import {catalogAudio,catalogTier,catalogTierAddresses} from '@/lib/services/catalog'
+import {catalogAudio,catalogTier,catalogTierAddresses,catalogTiers} from '@/lib/services/catalog'
 import {mocksOn} from '@/lib/runtime-target'
 import {brand,isLegalSlug,isSeoPage,legalTitleKey,routeCopyPage} from '@/lib/editorial'
 import {textOf} from '@/lib/copy'
@@ -58,7 +58,12 @@ async function metadataFor(pattern:string,[first,sub,id]:string[]):Promise<Metad
     if(id){const a=audio.find(x=>x.slug===id&&x.categoryId===cat?.id);return seo({title:`${a?.title||sample('[Audio title]','Listen')} — ${brand}`,description:a?.description,path,image:a?.coverUrl})}
     return seo({title:`${cat?.title||sample('[Category name]','Listen')} — ${brand}`,description:cat?.description,path})
   }
-  if(first==='courses'&&sub&&!id){const t=(await getPublicTiers()).find(t=>t.key===sub);return seo({title:`${t?.name||sample(`[TIER ${sub.slice(-1)} NAME]`,'Courses')} — ${brand}`,description:t?.tagline,path})}
+  if(first==='courses'&&sub&&!id){
+    // PLAN.md 5.5c — an address that isn't a public tier (archived: its owner still opens it, D26; a visitor sees the
+    // in-page "not found" with status 200) is never indexed. The page is the same for everyone, so this applies to all.
+    const read=await catalogTiers(),t=read.ok?read.data.find(t=>t.key===sub):undefined
+    return seo({title:`${t?.name||sample(`[TIER ${sub.slice(-1)} NAME]`,'Courses')} — ${brand}`,description:t?.tagline,path,noindex:read.ok&&!t})
+  }
   if(isSeoPage(first)&&!sub){const t=textOf(await getPageCopy(first));return seo({title:t(`${first}.seo.title`),description:t(`${first}.seo.description`),path})}
   if(isLegalSlug(first)){const t=textOf(await getPageCopy(first));return seo({title:`${t(legalTitleKey(first))} — ${brand}`,path})}
   const name=first==='sign-in'?'Sign in':first==='sign-up'?'Sign up':first==='admin'?'Dashboard':first==='account'?(sub?'My library':'Account'):first==='checkout'?'Welcome, member.':brand
