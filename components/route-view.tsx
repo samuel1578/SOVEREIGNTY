@@ -2,6 +2,8 @@ import type {Metadata} from 'next'
 import {Suspense,type ReactNode} from 'react'
 import {notFound} from 'next/navigation'
 import {getPageCopy,getPublicCatalogue,getPublicTiers} from '@/lib/services/public'
+import {catalogAudio,catalogTier,catalogTierAddresses} from '@/lib/services/catalog'
+import {mocksOn} from '@/lib/runtime-target'
 import {brand,isLegalSlug,isSeoPage,legalTitleKey,routeCopyPage} from '@/lib/editorial'
 import {textOf} from '@/lib/copy'
 import {CopyProvider} from '@/components/copy-context'
@@ -49,16 +51,34 @@ async function knownParams(pattern:string):Promise<Record<string,string>[]>{
 
 async function metadataFor(pattern:string,[first,sub,id]:string[]):Promise<Metadata>{
   const path='/'+pattern.split('/').map((s,i)=>[first,sub,id][i]??s).join('/')
+  // With mocks off a missing name (an outage, or an archived tier) falls back to the section name, never a sample one.
+  const sample=(placeholder:string,section:string)=>mocksOn()?placeholder:section
   if(first==='listen'&&sub){
     const {audio,categories}=await getPublicCatalogue(),cat=categories.find(c=>c.slug===sub)
-    if(id){const a=audio.find(x=>x.slug===id&&x.categoryId===cat?.id);return seo({title:`${a?.title||'[Audio title]'} — ${brand}`,description:a?.description,path,image:a?.coverUrl})}
-    return seo({title:`${cat?.title||'[Category name]'} — ${brand}`,description:cat?.description,path})
+    if(id){const a=audio.find(x=>x.slug===id&&x.categoryId===cat?.id);return seo({title:`${a?.title||sample('[Audio title]','Listen')} — ${brand}`,description:a?.description,path,image:a?.coverUrl})}
+    return seo({title:`${cat?.title||sample('[Category name]','Listen')} — ${brand}`,description:cat?.description,path})
   }
-  if(first==='courses'&&sub&&!id){const t=(await getPublicTiers()).find(t=>t.key===sub);return seo({title:`${t?.name||`[TIER ${sub.slice(-1)} NAME]`} — ${brand}`,description:t?.tagline,path})}
+  if(first==='courses'&&sub&&!id){const t=(await getPublicTiers()).find(t=>t.key===sub);return seo({title:`${t?.name||sample(`[TIER ${sub.slice(-1)} NAME]`,'Courses')} — ${brand}`,description:t?.tagline,path})}
   if(isSeoPage(first)&&!sub){const t=textOf(await getPageCopy(first));return seo({title:t(`${first}.seo.title`),description:t(`${first}.seo.description`),path})}
   if(isLegalSlug(first)){const t=textOf(await getPageCopy(first));return seo({title:`${t(legalTitleKey(first))} — ${brand}`,path})}
   const name=first==='sign-in'?'Sign in':first==='sign-up'?'Sign up':first==='admin'?'Dashboard':first==='account'?(sub?'My library':'Account'):first==='checkout'?'Welcome, member.':brand
   return {title:{absolute:name===brand?brand:`${name} — ${brand}`},robots:{index:false,follow:false}}
+}
+
+/** PLAN.md 5.5c — is this a tier address anyone may visit? With mocks on, the three sample tiers as before. With mocks
+ *  off, the published and archived slugs (an owner keeps an archived tier, D26; drafts are a 404). If they couldn't be
+ *  read, the page renders and shows its error state. */
+async function tierAddress(slug:string){
+  if(mocksOn())return /^tier-[123]$/.test(slug)
+  const r=await catalogTierAddresses()
+  return !r.ok||r.data.includes(slug)
+}
+/** A lesson address that a public tier doesn't have. Mocks on, and archived tiers (their outline is the owner's, read in
+ *  the page with their session), leave it to the page. */
+async function unknownLesson(tier:string,slug:string){
+  if(mocksOn())return false
+  const r=await catalogTier(tier)
+  return r.ok&&!!r.data&&!r.data.lessons.some(l=>l.slug===slug)
 }
 
 const lazy=(node:ReactNode,fallback:ReactNode=<SkeletonPage/>)=><Suspense fallback={fallback}>{node}</Suspense>
@@ -74,10 +94,12 @@ async function Route({pattern,path}:{pattern:string;path:string[]}){
   if(area==='admin'){if(path.length>3||c&&!['audio','courses','transcripts','messages','images'].includes(b))notFound();return lazy(<Workspace parts={path.slice(1)}/>)}
   if(area==='listen'&&path.length<=3){
     if(b){
-      const {audio,categories}=await getPublicCatalogue(),cat=categories.find(x=>x.slug===b)
-      if(!cat)notFound()
-      const a=c?audio.find(x=>x.slug===c&&x.categoryId===cat.id):undefined
-      if(c&&!a)notFound()
+      // PLAN.md 5.5c — an address the catalogue doesn't have is a 404. If the catalogue couldn't be read, the page
+      // renders and shows its error state with a retry (the failed read is cached for a minute, not as a 404).
+      const read=await catalogAudio(),{audio,categories}=read.ok?read.data:{audio:[],categories:[]},cat=categories.find(x=>x.slug===b)
+      if(read.ok&&!cat)notFound()
+      const a=c&&cat?audio.find(x=>x.slug===c&&x.categoryId===cat.id):undefined
+      if(read.ok&&c&&!a)notFound()
       // F-015 — AudioObject JSON-LD rendered on the server with real values.
       const ld=a&&{'@context':'https://schema.org','@type':'AudioObject',name:a.title,description:a.description,duration:isoDuration(a.durationSeconds),inLanguage:'en-GB',isAccessibleForFree:true}
       return <>{lazy(<AudioLibrary parts={path.slice(1)}/>,<SkeletonPage cards={c?0:6} player={!!c}/>)}{ld&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(ld).replace(/</g,'\\u003c')}}/>}</>
@@ -86,9 +108,9 @@ async function Route({pattern,path}:{pattern:string;path:string[]}){
   }
   if(area==='courses'){
     if(!b)return <Courses/>
-    if(!/^tier-[123]$/.test(b))notFound()
+    if(!await tierAddress(b))notFound()
     if(!c)return lazy(<TierLanding id={b}/>)
-    if(c==='learn'&&e&&path.length===4)return lazy(<Learn key={e} id={b} slug={e}/>,<SkeletonPage player/>)
+    if(c==='learn'&&e&&path.length===4&&!await unknownLesson(b,e))return lazy(<Learn key={e} id={b} slug={e}/>,<SkeletonPage player/>)
   }
   if(area==='account'){if(path.length===1)return lazy(<Account/>);if(b==='library'&&path.length===2)return lazy(<Library/>,<SkeletonPage cards={3}/>)}
   if(area==='checkout'&&b==='success'&&path.length===2)return lazy(<Checkout/>)

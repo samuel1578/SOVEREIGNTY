@@ -82,6 +82,20 @@ export const COPY={
   'home.coaching.cta':e('home','coaching','text','Coaching button','Book a session',{required:true,maxLength:60}),
   // Rewords her welcome sentence (PLAN.md Sprint 1.1 row 3).
   'home.closing':e('home','closing','longtext','Closing line',text(141),{verbatim:true,pending:AWAITING_ORIGINAL}),
+  // PLAN.md Sprint 5.5c — the home page's buttons, eyebrows and notes, moved from components/home.tsx (same text).
+  // Button addresses are fixed in the component; only the label is copy.
+  'home.welcome.primary':e('home','welcome','text','Welcome: main button','Start listening — free',{required:true,maxLength:40}),
+  'home.welcome.secondary':e('home','welcome','text','Welcome: second button','Read the philosophy',{required:true,maxLength:40}),
+  'home.listen.eyebrow':e('home','listen','text','Free audio: small heading','Listen now · free',{maxLength:40}),
+  'home.listen.all':e('home','listen','text','Free audio: button','See all free audio',{required:true,maxLength:40}),
+  'home.philosophy.eyebrow':e('home','philosophy','text','Philosophy: small heading','The philosophy',{maxLength:40}),
+  'home.philosophy.cta':e('home','philosophy','text','Philosophy: button','Read the full philosophy',{required:true,maxLength:40}),
+  'home.courses.eyebrow':e('home','courses','text','Courses: small heading','Courses',{maxLength:40}),
+  'home.courses.cta':e('home','courses','text','Courses: button','View the tiers',{required:true,maxLength:40}),
+  'home.courses.note':e('home','courses','text','Courses: price note','Prices in GBP. Tax is calculated at checkout.',{maxLength:120}),
+  'home.coaching.eyebrow':e('home','coaching','text','Coaching: small heading','1:1 coaching',{maxLength:40}),
+  'home.closing.heading':e('home','closing','text','Closing heading (each word on its own)','Unplug. Remember. Return.',{required:true,maxLength:60}),
+  'home.closing.cta':e('home','closing','text','Closing button','Start listening — free',{required:true,maxLength:40}),
 
   // --- Philosophy -----------------------------------------------------------
   'philosophy.seo.title':e('philosophy','seo','seo','Search title',text(148)),
@@ -91,12 +105,22 @@ export const COPY={
   'philosophy.hero.sub':e('philosophy','hero','longtext','Subheading',text(152),{verbatim:true,pending:AWAITING_ORIGINAL}),
   'philosophy.body':e('philosophy','body','markdown','Article',article(156,188),{verbatim:true,pending:AWAITING_ORIGINAL,required:true}),
   'philosophy.closing.heading':e('philosophy','closing','text','Closing heading','Explore the Audio Sessions'),
+  // PLAN.md Sprint 5.5c — moved from components/reading.tsx (same text).
+  'philosophy.hero.eyebrow':e('philosophy','hero','text','Small heading','The philosophy',{maxLength:40}),
+  'philosophy.contents':e('philosophy','contents','text','Contents heading','In this piece',{maxLength:40}),
+  'philosophy.closing.primary':e('philosophy','closing','text','Closing: main button','Start listening — free',{required:true,maxLength:40}),
+  'philosophy.closing.secondary':e('philosophy','closing','text','Closing: second button','View the course tiers',{required:true,maxLength:40}),
 
   // --- About ----------------------------------------------------------------
   'about.seo.title':e('about','seo','seo','Search title',text(200)),
   'about.seo.description':e('about','seo','seo','Search description',text(201)),
   'about.hero.sub':e('about','hero','longtext','Subheading',text(204)),
   'about.body':e('about','body','markdown','Article',article(207,209),{verbatim:true,pending:AWAITING_ORIGINAL,required:true}),
+  // PLAN.md Sprint 5.5c — moved from components/reading.tsx (same text).
+  'about.hero.eyebrow':e('about','hero','text','Small heading','About',{maxLength:40}),
+  'about.hero.heading':e('about','hero','text','Heading','About',{required:true,maxLength:80}),
+  'about.cta.primary':e('about','buttons','text','Main button','Book a 1:1 session',{required:true,maxLength:40}),
+  'about.cta.secondary':e('about','buttons','text','Second button','Start listening — free',{required:true,maxLength:40}),
 
   // --- Listen ---------------------------------------------------------------
   'listen.seo.title':e('listen','seo','seo','Search title',text(216)),
@@ -135,6 +159,17 @@ export const COPY={
   'coaching.hero.heading':e('coaching','hero','text','Heading',text(135),{required:true}),
   'coaching.intro':e('coaching','intro','markdown','Introduction',text(302)),
   'coaching.booking.body':e('coaching','booking','longtext','Booking text',text(309)),
+  // PLAN.md Sprint 5.5c — moved from components/coaching.tsx (same text). The booking link itself is a coaching setting.
+  'coaching.hero.eyebrow':e('coaching','hero','text','Small heading','1:1 coaching',{maxLength:40}),
+  'coaching.hero.cta':e('coaching','hero','text','Button','Choose a time',{required:true,maxLength:40}),
+  'coaching.step.1.label':e('coaching','steps','text','Step 1 title','Choose a time',{maxLength:40}),
+  'coaching.step.1.body':e('coaching','steps','text','Step 1 text','Times show in your own time zone.',{maxLength:120}),
+  'coaching.step.2.label':e('coaching','steps','text','Step 2 title','Pay securely',{maxLength:40}),
+  'coaching.step.2.body':e('coaching','steps','text','Step 2 text','In GBP, when you book.',{maxLength:120}),
+  'coaching.step.3.label':e('coaching','steps','text','Step 3 title','Meet',{maxLength:40}),
+  'coaching.step.3.body':e('coaching','steps','text','Step 3 text','Confirmation and reminders by email.',{maxLength:120}),
+  'coaching.booking.eyebrow':e('coaching','booking','text','Booking: small heading','Booking',{maxLength:40}),
+  'coaching.booking.heading':e('coaching','booking','text','Booking: heading','Choose a time',{required:true,maxLength:80}),
 
   // --- Sign-in / sign-up --------------------------------------------------------
   'signIn.intro':e('sign-in','intro','longtext','Sign-in introduction',text(320)),

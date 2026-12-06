@@ -1,31 +1,71 @@
 import 'server-only'
 import {UserError} from './errors'
-import {result,store,identity,session,progressFor,setCookie,role} from './store'
+import {result,store,identity,session,progressFor,setCookie,role,actor} from './store'
 import {isStaffRole} from '../staff-session'
 import {summarise} from './courses'
-import type {OwnedTier,ContinueListening} from '../types'
+import type {OwnedTier,ContinueListening,LessonProgress} from '../types'
 import {lessonVisible,ownsTier as owned,tierVisible} from './visibility'
 import {valid} from './fields'
 import {publicArgs as args} from '../schemas/public'
 import {limit} from '../rate-limit'
-// TODO(backend): Supabase — join active entitlements to tiers, with lesson progress per tier.
-export const getLibrary=()=>result(():OwnedTier[]=>store.tiers.filter(t=>owned(t.id)&&tierVisible(t)).map(t=>{
+import {mocksOn} from '../runtime-target'
+import {price} from '../editorial'
+import * as backend from '../backend/catalog'
+// PLAN.md Sprint 5.5c (D6, D26, D37, D46) — with mocks off, a member's own rows (entitlements, owned tiers, progress,
+// purchases) are read with their own session and never cached. Signed out, they have none. With mocks on, the store.
+const LIVE={live:true}
+const live=()=>!mocksOn()
+const me=()=>actor()?.member.id
+/** The member's library with mocks off: owned tiers (archived included, D26), their visible lessons and progress. */
+async function liveLibrary(uid:string):Promise<OwnedTier[]>{
+  const owned=await backend.ownedTiers(uid)
+  if(!owned.length)return []
+  const {lessons}=await backend.memberTierContent(owned.map(o=>o.tier.id))
+  const progress=new Map((await backend.progressFor(uid,lessons.map(l=>l.id))).map(p=>[p.lessonId,p]))
+  return owned.map(({tier:row},i)=>{
+    const tier=backend.toTier(row,i),published=lessons.filter(l=>l.tierId===row.id)
+    const total=published.reduce((n,l)=>n+l.durationSeconds,0)
+    const heard=published.reduce((n,l)=>{const p=progress.get(l.id);return n+(p?.completedAt?l.durationSeconds:Math.min(l.durationSeconds,p?.positionSeconds||0))},0)
+    return {...tier,lessonCount:published.length,totalSeconds:total,samplePrice:false,publishedCount:published.length,
+      completedCount:published.filter(l=>progress.get(l.id)?.completedAt).length,percent:total?Math.round(heard/total*100):0}
+  })
+}
+export const getLibrary=()=>result(async():Promise<OwnedTier[]>=>{
+  if(live()){const uid=me();return uid?liveLibrary(uid):[]}
+  return store.tiers.filter(t=>owned(t.id)&&tierVisible(t)).map(t=>{
   const published=store.lessons.filter(l=>l.tierId===t.id&&lessonVisible(l))
   const key=(id:string)=>`${identity()}:${id}`
   const total=published.reduce((n,l)=>n+l.durationSeconds,0)
   const heard=published.reduce((n,l)=>n+(store.completed[key(l.id)]?l.durationSeconds:Math.min(l.durationSeconds,store.progress[key(l.id)]||0)),0)
   return {...summarise(store,t),publishedCount:published.length,completedCount:published.filter(l=>store.completed[key(l.id)]).length,percent:total?Math.round(heard/total*100):0}
-}))
-// TODO(backend): Supabase — latest in-progress lesson across owned tiers.
-export const getContinueListening=()=>result(():ContinueListening|null=>{
+})},LIVE)
+export const getContinueListening=()=>result(async():Promise<ContinueListening|null>=>{
+  if(live()){const uid=me();return uid?backend.lastUnfinished(uid):null}
   const l=store.lessons.find(l=>lessonVisible(l)&&owned(l.tierId)&&(store.progress[`${identity()}:${l.id}`]||0)>0&&!store.completed[`${identity()}:${l.id}`])
   const t=l&&store.tiers.find(t=>t.id===l.tierId)
   return l&&t?{lessonTitle:l.title,lessonSlug:l.slug,tierKey:t.key,tierName:t.name,positionSeconds:store.progress[`${identity()}:${l.id}`]||0,durationSeconds:l.durationSeconds}:null
-})
-// TODO(backend): Supabase — query non-revoked entitlement for this member.
-export const getEntitlement=(id:string)=>result(()=>{const [tierId]=valid(args.getEntitlement,[id]);return owned(tierId)})
-// TODO(backend): Supabase — get resume position.
-export const getProgress=(id:string)=>result(()=>{const [lessonId]=valid(args.getProgress,[id]);return progressFor(lessonId)})
+},LIVE)
+/** `id` is the tier's address (slug). */
+export const getEntitlement=(id:string)=>result(async()=>{const [tierId]=valid(args.getEntitlement,[id]);if(live()){const uid=me();return uid?backend.ownsTierSlug(uid,tierId):false}return owned(tierId)},LIVE)
+export const getProgress=(id:string)=>result(async():Promise<LessonProgress>=>{
+  const [lessonId]=valid(args.getProgress,[id])
+  if(live()){
+    const uid=me(),none={memberId:uid??'',lessonId,positionSeconds:0,updatedAt:new Date().toISOString()}
+    return uid?(await backend.progressFor(uid,[lessonId]))[0]??none:none
+  }
+  return progressFor(lessonId)
+},LIVE)
+/** PLAN.md 5.5c — progress on several lessons (a tier's outline) in one call: with mocks off, one query, not one per
+ *  lesson. In the order asked; a lesson with no row is at 0. */
+export const listProgress=(ids:string[])=>result(async():Promise<LessonProgress[]>=>{
+  const [lessonIds]=valid(args.listProgress,[ids])
+  if(live()){
+    const uid=me(),now=new Date().toISOString()
+    const rows=uid?new Map((await backend.progressFor(uid,lessonIds)).map(p=>[p.lessonId,p])):new Map<string,LessonProgress>()
+    return lessonIds.map(lessonId=>rows.get(lessonId)??{memberId:uid??'',lessonId,positionSeconds:0,updatedAt:now})
+  }
+  return lessonIds.map(progressFor)
+},LIVE)
 // TODO(backend): Supabase — upsert member-scoped progress (also reached via `navigator.sendBeacon` on pagehide).
 // F-14 — session first, then shape, then the lesson: it must exist, be visible, and be a preview or owned. Else nothing is stored.
 export const saveProgress=(id:string,pos:number,complete:boolean)=>result(async()=>{
@@ -36,8 +76,7 @@ export const saveProgress=(id:string,pos:number,complete:boolean)=>result(async(
   await limit('progress',[identity()])
   const k=`${identity()}:${l.id}`;store.progress[k]=position;if(done)store.completed[k]=true
 })
-// TODO(backend): Supabase — read immutable purchase history.
-export const listPurchases=()=>result(()=>store.purchaseHistory[identity()]||[])
+export const listPurchases=()=>result(async()=>{if(live()){const uid=me();return uid?backend.purchaseLines(uid,price):[]}return store.purchaseHistory[identity()]||[]},LIVE)
 // TODO(backend): Supabase — update own profile only.
 export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
 // TODO(backend): server-only — anonymise purchases and erase account data.

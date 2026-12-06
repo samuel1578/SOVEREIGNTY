@@ -35,6 +35,7 @@ export const publicArgs={
   // member
   getEntitlement:z.tuple([lookup]),
   getProgress:z.tuple([lookup]),
+  listProgress:z.tuple([z.array(lookup).max(500)]),
   saveProgress:z.tuple([lookup,z.number().finite().min(0).max(86_400),z.boolean()]),
   updateProfile:z.tuple([text(500)]),
   // contact

@@ -2,15 +2,13 @@ import 'server-only'
 import {cacheLife,cacheTag} from 'next/cache'
 import {publishedCopy} from './copy'
 import {defaultPageCopy,type CopyMap,type CopyPage} from '../copy'
-import {listAudio,listCategories} from './audio'
-import {listTiers} from './courses'
+import {catalogAudio,catalogTiers} from './catalog'
 import {store} from './store'
 import {publicSlotImages} from './media'
 import {slotDefs} from '../home-media'
 import {logError} from '../log'
 // D7 — cookie-less public reads, cached in the static shell and invalidated by tag from save actions.
 // Called from Server Components, metadata, sitemap and generateStaticParams. No request context → Visitor.
-// TODO(backend): Supabase — use the cookie-less anonymous client here so pages stay cacheable.
 
 /** PLAN.md Sprint 5.5b (D39 §3) — one page's copy: the code defaults with its published edits on top. One query per page,
  *  with the anon client (mocks off), tagged `copy:<page>`; `global` is the header, footer and nav. A publish of the page
@@ -30,16 +28,15 @@ export async function getPageCopy(page:CopyPage):Promise<CopyMap>{
     return defaultPageCopy(page)
   }
 }
+/** PLAN.md Sprint 5.5c — the public catalogue for Server Components, metadata, the sitemap and static params. Not
+ *  cached here: catalogAudio / catalogTiers are, for as long as their read succeeded (a failed read is kept a minute).
+ *  A failure reads as empty: static params keep their placeholder and the pages show their own error state. */
 export async function getPublicCatalogue(){
-  'use cache'
-  cacheLife('max');cacheTag('audio')
-  const [audio,categories]=await Promise.all([listAudio(),listCategories()])
-  return {audio:audio.ok?audio.data:[],categories:categories.ok?categories.data:[]}
+  const r=await catalogAudio()
+  return r.ok?r.data:{audio:[],categories:[]}
 }
 export async function getPublicTiers(){
-  'use cache'
-  cacheLife('max');cacheTag('tiers')
-  const r=await listTiers()
+  const r=await catalogTiers()
   return r.ok?r.data:[]
 }
 /** Uploaded images by slot key. Empty slots are absent and fall back to their default in `getImage`. */

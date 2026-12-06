@@ -8,7 +8,7 @@ import {useState,useRef,useEffect,type ReactNode,type CSSProperties} from 'react
 import {Headphones,Play,Pause,LockKeyhole,Check,ArrowRight,ArrowLeft,RotateCcw,RotateCw,Infinity as InfinityIcon,FileText,History} from 'lucide-react'
 import {listAudio,listCategories,getPlaybackUrl} from '@/app/actions/audio'
 import {getTier,listTiers,listLessons,listModules} from '@/app/actions/courses'
-import {getLibrary,getEntitlement,getContinueListening,getProgress} from '@/app/actions/member'
+import {getLibrary,getEntitlement,getContinueListening,listProgress} from '@/app/actions/member'
 import {startCheckout} from '@/app/actions/checkout'
 import {read} from '@/lib/client'
 import type {AudioItem,AudioCategory,TierSummary,OwnedTier,TierKey} from '@/lib/types'
@@ -183,7 +183,7 @@ export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:b
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonCard count={exclude?2:3} tier/>
   const [all,library]=data
-  return <div className={'grid3 door-grid'+(exclude?' two':'')}>{all.filter(t=>t.id!==exclude&&(!ownedOnly||library.some(l=>l.id===t.id))).map(t=>{const own=library.find(l=>l.id===t.id);return <TierCard key={t.id} tier={own||t} owned={!!own}/>})}</div>
+  return <div className={'grid3 door-grid'+(exclude?' two':'')}>{all.filter(t=>t.key!==exclude&&(!ownedOnly||library.some(l=>l.id===t.id))).map(t=>{const own=library.find(l=>l.id===t.id);return <TierCard key={t.id} tier={own||t} owned={!!own}/>})}</div>
 }
 
 export function Courses(){
@@ -207,7 +207,7 @@ export function LessonDot({p,current=false}:{p:Progress;current?:boolean}){
 /** Per-lesson progress for a member who owns the tier. TODO(backend): one batched read per tier instead of one per lesson. */
 export function useTierProgress(tierId:string,lessonIds:string[],on:boolean){
   const role=useRole()
-  return useSWR(on&&lessonIds.length?['tier-progress',role,tierId,lessonIds.join()]:null,()=>Promise.all(lessonIds.map(id=>read(getProgress(id))))).data
+  return useSWR(on&&lessonIds.length?['tier-progress',role,tierId,lessonIds.join()]:null,()=>read(listProgress(lessonIds))).data
 }
 export const lessonTrack=(l:{id:string;title:string;slug:string;durationSeconds:number},t:{name:string;key:TierKey},images:GetImage):Track=>{const c=images(tierSlot(t.key));return {id:l.id,title:l.title,group:t.name,kind:'lesson',duration:l.durationSeconds,getSourceUrl:source(l.id,'lesson'),cover:c.src,focal:c.focal,href:`/courses/${t.key}/learn/${l.slug}`}}
 

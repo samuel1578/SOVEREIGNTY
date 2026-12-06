@@ -38,6 +38,7 @@ const rows:Record<keyof typeof publicArgs,Row>={
   updateAvatar:{fn:onboarding.updateAvatar,who:'member',ok:[null],wrongType:[42],oversized:['data:image/png;base64,'+'A'.repeat(500_001)]},
   getEntitlement:{fn:member.getEntitlement,who:'member',ok:['tier-1'],wrongType:[1],oversized:[long(201)]},
   getProgress:{fn:member.getProgress,who:'member',ok:['l1'],wrongType:[{id:'l1'}],oversized:[long(201)]},
+  listProgress:{fn:member.listProgress,who:'member',ok:[['l1','l2']],wrongType:['l1'],oversized:[Array(501).fill('l1')]},
   saveProgress:{fn:member.saveProgress,who:'member',ok:['l1',10,false],wrongType:['l1','10',false],oversized:['l1',1e9,false]},
   updateProfile:{fn:member.updateProfile,who:'member',ok:['Sam'],wrongType:[{name:'Sam'}],oversized:[long(501)]},
   sendContactMessage:{fn:contact.sendContactMessage,ok:[message],wrongType:[{...message,message:5}],oversized:[{...message,message:long(20_001)}],unknownField:[{...message,status:'read'}]},

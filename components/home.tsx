@@ -26,40 +26,40 @@ export function Home({copy:m={}}:{copy?:CopyMap}){
 
     <section id="welcome" className="story-welcome">
       {welcome.split(/\n{2,}/).map((s,i)=><Words key={i} s={s}/>)}
-      <div className="actions"><Action href="/listen">Start listening — free</Action><Action quiet href="/philosophy">Read the philosophy</Action></div>
+      <div className="actions"><Action href="/listen">{t('home.welcome.primary')}</Action><Action quiet href="/philosophy">{t('home.welcome.secondary')}</Action></div>
     </section>
 
     <section id="listen-now" className="story-listen" aria-labelledby="listen-now-h">
-      <div className="wrap story-listen-top"><div><small className="eyebrow">Listen now · free</small><h2 id="listen-now-h">{t('home.listen.heading')}</h2><p className="lead">{t('home.listen.body')}</p></div></div>
+      <div className="wrap story-listen-top"><div><small className="eyebrow">{t('home.listen.eyebrow')}</small><h2 id="listen-now-h">{t('home.listen.heading')}</h2><p className="lead">{t('home.listen.body')}</p></div></div>
       <AudioRail/>
-      <div className="wrap"><Action quiet href="/listen">See all free audio</Action></div>
+      <div className="wrap"><Action quiet href="/listen">{t('home.listen.all')}</Action></div>
     </section>
 
     <div className="chapters">
       <Chapter id="philosophy" img="home.chapter.philosophy" n={1}>
-        <small className="eyebrow">The philosophy</small><h2 id="philosophy-h">{t('home.philosophy.heading')}</h2>
+        <small className="eyebrow">{t('home.philosophy.eyebrow')}</small><h2 id="philosophy-h">{t('home.philosophy.heading')}</h2>
         {teaser&&<p><Copy s={teaser}/></p>}
         <blockquote>{t('home.philosophy.quote')}</blockquote>
-        <Action href="/philosophy">Read the full philosophy</Action>
+        <Action href="/philosophy">{t('home.philosophy.cta')}</Action>
       </Chapter>
       <Chapter id="courses" img="home.chapter.courses" n={2}>
-        <small className="eyebrow">Courses</small><h2 id="courses-h">{t('home.courses.heading')}</h2>
+        <small className="eyebrow">{t('home.courses.eyebrow')}</small><h2 id="courses-h">{t('home.courses.heading')}</h2>
         <p><Copy s={t('home.courses.body')}/></p><TierChips/>
-        <Action href="/courses">View the tiers</Action>
-        <p className="chap-fine">Prices in GBP. Tax is calculated at checkout.</p>
+        <Action href="/courses">{t('home.courses.cta')}</Action>
+        <p className="chap-fine">{t('home.courses.note')}</p>
       </Chapter>
       <Chapter id="coaching" img="home.chapter.coaching" n={3}>
         {/* C3 — her exact wording (verbatim keys), rendered as plain text. */}
-        <small className="eyebrow">1:1 coaching</small><h2 id="coaching-h">{t('coaching.card.heading')}</h2>
+        <small className="eyebrow">{t('home.coaching.eyebrow')}</small><h2 id="coaching-h">{t('coaching.card.heading')}</h2>
         <p>{t('coaching.card.body')}</p>
         <Action href="/coaching">{t('home.coaching.cta')}</Action>
       </Chapter>
     </div>
 
     <section id="return" className="story-close reveal">
-      <h2>{['Unplug.','Remember.','Return.'].map((w,i)=><Fragment key={w}>{i>0&&' '}<span>{w}</span></Fragment>)}</h2>
+      <h2>{t('home.closing.heading').split(/\s+/).filter(Boolean).map((w,i)=><Fragment key={w}>{i>0&&' '}<span>{w}</span></Fragment>)}</h2>
       <p className="lead">{t('home.closing')}</p>
-      <Action href="/listen">Start listening — free</Action>
+      <Action href="/listen">{t('home.closing.cta')}</Action>
     </section>
   </ScrollStory>
 }

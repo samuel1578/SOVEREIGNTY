@@ -18,6 +18,8 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    9. `supabase/migrations/0006_site_copy.sql` (Sprint 5.5b): site copy drafts, publishing and history; drops
       `public.pages`. It needs only 0000–0005 and is independent of 0007 and 0008; it runs last because it was written
       last. It stops with an error, changing nothing, if `public.pages` holds any row.
+   10. `supabase/migrations/0009_catalog_reads.sql` (Sprint 5.5c): the transcript flag of the public lesson outline and
+      `public.tier_addresses()`. It needs only 0000–0005.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.
@@ -31,6 +33,7 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    6. `0007_staff_sessions.test.sql`: 18 tests (needs 0007)
    7. `0008_cms.test.sql`: 50 tests (needs 0007 and 0008)
    8. `0006_site_copy.test.sql`: 53 tests (needs 0006)
+   9. `0009_catalog_reads.test.sql`: 14 tests (needs 0009)
 
 ## What "all pass" looks like
 
@@ -43,7 +46,7 @@ and the pgtap extension, if the file had to create it.
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
 - **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008;
-  0006's expects 0006. Check `select * from private.schema_migrations`.
+  0006's expects 0006; 0009's expects 0009. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 
