@@ -484,6 +484,18 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** Each choice keeps one rule in one place: the role is checked by the database for every write (1), a stale save never overwrites (2), a migration re-run can't undo a later one (3), and the published record can't be rewritten (4).
 **Where:** `supabase/migrations/0006_site_copy.sql` (and its rollback and pgTAP file), `supabase/migrations/0002`–`0004` (pages removed), `lib/copy.ts` (registry, `copyValueError`, `textOf`), `lib/services/{copy,public}.ts`, `lib/backend/copy.ts`, `lib/supabase/anon.ts`, `app/actions/copy.ts`, `components/copy-context.tsx`; tests `copy-registry`, `copy-live`, `copy-mock`, `admin-guards`. **Amends:** D39 §2 (writes go through functions, not table grants; the reason is in point 1), D39 §5 (contact topics), D43 item 2 (now Sprint 5.5c).
 
+## D45 — Applied migrations are frozen once production exists; her originals become the code defaults (6 December 2026)
+
+**Decision.**
+1. **Applied migrations are frozen once the production Supabase project exists.** From then on, every schema change is a new migration file, with its own rollback and pgTAP tests. An applied file is never edited. The 0002–0004 edits in Sprint 5.5b (removing `public.pages`, D44 point 3) were a one-time exception, made while only DEV existed.
+2. **When the client's original texts arrive (PLAN.md C1, Sprint 1.1 task 5), they also become the code defaults in `lib/copy.ts`**, and their `verbatim` entries are updated in `lib/copy.verbatim.json`. They are not only published as `site_copy` overrides. That way the fallback used when the database can't be read (D44 point 6) shows her words, not the earlier draft.
+
+**Reason.**
+1. Production can't be rebuilt from scratch the way DEV can. An edited file that has already run there would no longer describe that database, and a re-run could behave differently from the first run.
+2. The defaults are what visitors see during an outage, on a fresh database and in every build. They should be her text.
+
+**Where:** `supabase/migrations/`, `supabase/tests/README.md`, `lib/copy.ts`, `lib/copy.verbatim.json`; PLAN.md Sprint 1.1 task 5. **Amends:** D34 (how migrations are applied), D44 point 3 (an exception, not a precedent).
+
 ## Conflicts also resolved
 
 | ID | Decision |

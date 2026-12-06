@@ -810,6 +810,9 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Tags per area: `tiers`, `tier:<slug>`, `audio`, `category:<slug>`.
   - Each admin action calls `updateTag` for exactly the areas it changes (a lesson save: its tier; a category publish: `audio` and its category; a price: `tiers` and the tier).
   - Members' own data (library, progress, entitlements) stays outside the cache, read with their session client.
+- **Left over from 5.5b:**
+  - Move the component literals that are still in components into the copy registry (`lib/copy.ts`), with label, page and limits. Examples: "Start listening — free", "Read the philosophy", "View the tiers", "Book a 1:1 session". This follows the step 1 rule: keys are settled before anyone edits them. `tests/copy-registry.test.ts` must keep passing, and every page must render as before.
+  - Update `docs/structure-and-sections.md`: `/admin/pages` and `savePage` are gone (D39, D44). Site copy is `getPageCopy`, `saveCopyDraft` and `publishPage`, and its editor arrives in 5.7a.
 - **Acceptance:** with mocks off, an owner's publish of a lesson, tier, price or category shows on the public page within seconds, a draft never does, and only the changed areas' tags expire. Members' own data is never cached.
 
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
