@@ -4,6 +4,7 @@ import {UserError} from '../services/errors'
 import {actor} from '../services/store'
 import {PROFILE_COLUMNS,toMember,type ProfileRow} from '../services/live-auth'
 import {check,list,MISSING} from './errors'
+import type {Cols,FunctionRow,IdRow} from './rows'
 import type {ActivityEntry,MemberProfile} from '../types'
 
 // PLAN.md Sprint 5.5a (D37, D41, D42, F-15) — members, access, the team and the activity log with mocks off. Every call
@@ -22,7 +23,7 @@ export async function loadPeople():Promise<MemberProfile[]>{
 /** Active entitlements as member id → tier ids. */
 export async function loadAccess():Promise<Record<string,string[]>>{
   const c=await db()
-  const rows=list<{user_id:string;tier_id:string}>(await c.from('entitlements').select('user_id,tier_id').is('revoked_at',null))
+  const rows=list<Cols<'entitlements','user_id'|'tier_id'>>(await c.from('entitlements').select('user_id,tier_id').is('revoked_at',null))
   const out:Record<string,string[]>=Object.create(null)
   for(const r of rows)(out[r.user_id]??=[]).push(r.tier_id)
   return out
@@ -31,7 +32,7 @@ export async function loadAccess():Promise<Record<string,string[]>>{
 /** Listening positions as "member:lesson" → seconds. RLS gives the owner everyone's and anyone else only their own. */
 export async function loadProgress():Promise<Record<string,number>>{
   const c=await db()
-  const rows=list<{user_id:string;lesson_id:string;position_seconds:number}>(await c.from('lesson_progress').select('user_id,lesson_id,position_seconds'))
+  const rows=list<Cols<'lesson_progress','user_id'|'lesson_id'|'position_seconds'>>(await c.from('lesson_progress').select('user_id,lesson_id,position_seconds'))
   const out:Record<string,number>=Object.create(null)
   for(const r of rows)out[`${r.user_id}:${r.lesson_id}`]=r.position_seconds
   return out
@@ -48,7 +49,7 @@ export async function searchMembers(q:string):Promise<MemberProfile[]>{
 /** A manual grant. A revoked entitlement is restored as it was (a purchase stays a purchase). */
 export async function grantAccess(memberId:string,tierId:string){
   const c=await db()
-  const row=check(await c.from('entitlements').select('user_id,revoked_at').eq('user_id',memberId).eq('tier_id',tierId).maybeSingle<{user_id:string;revoked_at:string|null}>())
+  const row=check(await c.from('entitlements').select('user_id,revoked_at').eq('user_id',memberId).eq('tier_id',tierId).maybeSingle<Cols<'entitlements','user_id'|'revoked_at'>>())
   if(row){
     if(row.revoked_at)check(await c.from('entitlements').update({revoked_at:null}).eq('user_id',memberId).eq('tier_id',tierId))
     return
@@ -66,7 +67,7 @@ export async function removeAccess(memberId:string,tierId:string){
  *  the owner adds them here and their role changes through public.set_role. */
 export async function addAssistant(email:string){
   const c=await db()
-  const row=check(await c.from('profiles').select('id,role').ilike('email',email.replace(/[\\%_]/g,'\\$&')).maybeSingle<{id:string;role:string}>())
+  const row=check(await c.from('profiles').select('id,role').ilike('email',email.replace(/[\\%_]/g,'\\$&')).maybeSingle<Cols<'profiles','id'|'role'>>())
   if(!row)throw new UserError('There is no account with this email yet. Ask them to sign up on the website first, then add them again.')
   if(row.role==='assistant'||row.role==='owner')throw new UserError('They are already on the team.')
   check(await c.rpc('set_role',{target:row.id,new_role:'assistant'}))
@@ -79,13 +80,13 @@ export const NOT_YOURSELF='You can\'t remove yourself from the team.'
 export async function removeStaff(id:string){
   if(id===me())throw new UserError(NOT_YOURSELF)
   const c=await db()
-  const owners=list<{id:string}>(await c.from('profiles').select('id').eq('role','owner'))
+  const owners=list<IdRow>(await c.from('profiles').select('id').eq('role','owner'))
   if(owners.some(o=>o.id===id)&&owners.length<=1)throw new UserError(LAST_OWNER)
   check(await c.rpc('remove_staff',{target:id}),{missing:MISSING})
 }
 
 // ---------- Activity (owner only) -----------------------------------------------------------------------------
-type AuditRow={id:number;actor:string|null;action:string;table_name:string;row_id:string|null;fields:string[];created_at:string}
+type AuditRow=FunctionRow<'admin_activity'>
 const TABLES:Record<string,string>={audio_categories:'Category',audio_tracks:'Audio',tiers:'Tier',tier_prices:'Price',course_modules:'Module',lessons:'Lesson',
   entitlements:'Access',pages:'Page',site_settings:'Settings',profiles:'Team'}
 /** A plain "what" for a row: status changes, prices, access and team changes are named; other edits are "Saved". */

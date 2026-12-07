@@ -2,15 +2,17 @@ import 'server-only'
 import {userClient} from '../supabase/server'
 import {anonClient} from '../supabase/anon'
 import {check,list} from './errors'
+import type {Cols} from './rows'
 
 // PLAN.md Sprint 5.5b (D39) — site copy with mocks off. Writes use the signed-in user's client (D37); the functions in
 // 0006 check the role. Public reads use the anon client and see published values only.
 
 export const STALE_COPY='This text changed since you opened it. Reload the page and review it again.'
-export type DraftRow={key:string;page:string;draft_value:string|null;published_value:string|null;updated_at:string;published_at:string|null}
+export type DraftRow=Cols<'site_copy','key'|'page'|'draft_value'|'published_value'|'updated_at'|'published_at'>
+type PublishedRow=Cols<'site_copy','key'|'published_value'>
 
 /** Published values of one page (anon; cacheable). */
-export async function loadPublished(page:string):Promise<{key:string;published_value:string|null}[]>{
+export async function loadPublished(page:string):Promise<PublishedRow[]>{
   return list(await anonClient().from('site_copy').select('key,published_value').eq('page',page))
 }
 /** Every stored row of one page, drafts included (staff only, through public.admin_site_copy). */

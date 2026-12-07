@@ -1,6 +1,8 @@
 import 'server-only'
 import {userClient} from '../supabase/server'
 import {check,list} from './errors'
+import type {Cols} from './rows'
+import type {Json} from '../database.types'
 import type {CoachingSettings} from '../types'
 
 // PLAN.md Sprint 5.5a (R-04, D37) — site settings and coaching settings with mocks off. Saves go through
@@ -16,7 +18,9 @@ export const SETTING_FIELDS={
 } as const satisfies Record<string,readonly ['contact'|'social'|'seo_defaults',string]>
 type Field=keyof typeof SETTING_FIELDS
 
-type SettingRow={key:string;value:Record<string,unknown>}
+type SettingRow=Cols<'site_settings','key'|'value'>
+/** A stored setting: the jsonb object, or an empty one when the value is not an object. */
+const object=(v:Json|undefined):Record<string,Json|undefined>=>v&&typeof v==='object'&&!Array.isArray(v)?v:{}
 async function rows(keys:string[]):Promise<SettingRow[]>{
   const c=await userClient()
   return list<SettingRow>(await c.from('site_settings').select('key,value').in('key',keys))
@@ -24,7 +28,7 @@ async function rows(keys:string[]):Promise<SettingRow[]>{
 
 /** The site settings as the admin form shows them. */
 export async function loadSiteSettings():Promise<Record<string,string>>{
-  const byKey=new Map((await rows(['contact','social','seo_defaults'])).map(r=>[r.key,r.value??{}]))
+  const byKey=new Map((await rows(['contact','social','seo_defaults'])).map(r=>[r.key,object(r.value)]))
   const out:Record<string,string>={}
   for(const [field,[key,prop]] of Object.entries(SETTING_FIELDS)){
     const v=byKey.get(key)?.[prop]
@@ -48,7 +52,7 @@ export async function saveSiteSettings(input:Partial<Record<Field,string>>){
 const COACHING_KEYS=['calLink','introMd','sessionLength','pricePence','location','cancellationPolicy'] as const
 /** Stored coaching settings over `defaults`; a stored value of the wrong type is ignored. */
 export async function loadCoaching(defaults:CoachingSettings):Promise<CoachingSettings>{
-  const value=(await rows(['coaching']))[0]?.value??{}
+  const value=object((await rows(['coaching']))[0]?.value)
   const out={...defaults}
   for(const k of COACHING_KEYS){
     const v=value[k]
