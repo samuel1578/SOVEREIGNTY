@@ -15,5 +15,5 @@ export function Table({cols,children}:{cols:string[];children:ReactNode}){
   const rows=Children.toArray(children).map(tr=>isValidElement(tr)?cloneElement(tr as ReactElement<{children?:ReactNode}>,undefined,Children.toArray((tr as ReactElement<{children?:ReactNode}>).props.children).map((td,i)=>isValidElement(td)?cloneElement(td as ReactElement<Record<string,unknown>>,{'data-label':cols[i]||undefined}):td)):tr)
   return <div className="table-wrap"><table className="cards"><thead><tr>{cols.map((s,i)=><th key={i}>{s}</th>)}</tr></thead><tbody>{rows}</tbody></table></div>
 }
-export const statuses:Record<string,string>={draft:'Draft',published:'Published',archived:'Archived',processing:'Processing',approved:'Approved',failed:'Failed — retry',none:'—'}
+export const statuses:Record<string,string>={draft:'Draft',published:'Published',archived:'Archived',processing:'Processing',approved:'Approved',failed:'Failed — retry',none:'No transcript yet'}
 export const ts=(s:string)=>s==='draft'?'Ready to review':statuses[s]

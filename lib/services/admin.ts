@@ -5,8 +5,10 @@ import {checkFields,checkLive,valid} from './fields'
 import {adminArgs as args,type AudioInput,type CategoryInput,type LessonInput,type ModuleInput,type TierInput} from '../schemas/admin'
 import {canChangeLiveTranscript} from '../permissions'
 import {validateUpload,type UploadFile} from '../upload'
+import {decodeTranscript,transcriptFileProblem,transcriptTextProblem} from '../transcript'
 import {mocksOn} from '../runtime-target'
 import * as content from '../backend/content'
+import * as uploads from '../backend/uploads'
 import * as people from '../backend/people'
 import * as settings from '../backend/settings'
 import * as inbox from '../backend/messages'
@@ -16,6 +18,8 @@ import type {ActivityEntry,AudioCategory,AudioItem,CoachingSettings,ContactMessa
 // goes to lib/backend/* through the signed-in user's client, where RLS and the guard triggers check it again. With mocks
 // on (tests, review) the in-memory store below is unchanged. Site copy is lib/services/copy.ts (5.5b).
 const MISSING='Nothing here yet.'
+const TRANSCRIPT_EMPTY='Add the transcript text before approving.'
+const TRANSCRIPT_FILE_ERROR='Choose a .txt or .md file.'
 const LIVE={live:true}
 const live=()=>!mocksOn()
 const item=(id:string):AudioItem|Lesson|undefined=>store.audio.find(a=>a.id===id)||store.lessons.find(l=>l.id===id)
@@ -46,17 +50,28 @@ export const getWorkspace=()=>result(async():Promise<Workspace>=>{
   const owner=isOwner()
   return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
 },LIVE)
-// TODO(backend): R2 — issue scoped single-use upload URLs after file validation (`POST /api/uploads/presign`), Sprint 5.8.
-// D6 — receives the file's name/type/size only; bytes go straight to R2, never through this action.
-const NO_UPLOADS='Audio files can\'t be uploaded yet. Save the details without a file for now.'
-export const requestUpload=(file:UploadFile)=>result(()=>{guard();const [f]=valid(args.requestUpload,[file]);const error=validateUpload(f);if(error)throw new UserError(error);if(live())throw new UserError(NO_UPLOADS);return {uploadUrl:'',key:crypto.randomUUID() as string}},LIVE)
-// TODO(backend): server-only — verify the uploaded object (HEAD), read its duration and queue transcription (5.8).
-export const confirmUpload=(key:string,meta:{title:string;durationSeconds?:number})=>result(()=>{
+// Sprint 5.8 (F-10) — with mocks off the server issues a single-use ticket and returns its one presigned PUT.
+// D6 — receives the file's name/type/size only; the bytes go straight to R2, never through this action.
+// Mock mode keeps the empty URL, so the demo's simulated progress still runs.
+export const requestUpload=(file:UploadFile)=>result(async()=>{
+  guard();const [f]=valid(args.requestUpload,[file]);const error=validateUpload(f);if(error)throw new UserError(error)
+  if(live())return uploads.createTicket(f)
+  return {uploadUrl:'',key:crypto.randomUUID() as string,size:f.size}
+},LIVE)
+// Sprint 5.8 — server-only: claim the ticket, HEAD the stored object, sniff its real type and probe its duration.
+// Transcription is Sprint 5.9b; until then the new item is simply "No transcript yet".
+export const confirmUpload=(key:string,meta:{title:string;categoryId:string;durationSeconds?:number})=>result(async()=>{
   guard();checkFields('saveAudio',Object.fromEntries(Object.entries(meta??{}).filter(([k])=>k!=='durationSeconds')))
   const [id,m]=valid(args.confirmUpload,[key,meta])
-  if(live())throw new UserError(NO_UPLOADS)
+  if(live()){
+    const upload=await uploads.verifyUpload(id)
+    await content.addAudioFromUpload(id,{title:m.title,categoryId:m.categoryId,upload})
+    return id
+  }
   if(item(id))throw new UserError(MISSING)
-  const a:AudioItem={id,slug:id,categoryId:store.categories[0].id,title:m.title,description:'[Short description — client]',durationSeconds:Math.max(0,Math.round(m.durationSeconds||0)),status:'draft',transcriptStatus:'processing',sortOrder:store.audio.length}
+  // The chosen category must exist here too; the live path checks it against the database in addAudioFromUpload.
+  if(!store.categories.some(c=>c.id===m.categoryId))throw new UserError('Choose a category for this audio.')
+  const a:AudioItem={id,slug:id,categoryId:m.categoryId,title:m.title,description:'[Short description — client]',durationSeconds:Math.max(0,Math.round(m.durationSeconds||0)),status:'draft',transcriptStatus:'none',sortOrder:store.audio.length}
   store.audio.push(a);log('Uploaded',a.title);return a.id
 },LIVE)
 // Publish state is never changed here (D3). F-03 — covers are not part of this save: images change only through media.ts.
@@ -106,8 +121,8 @@ export const saveLesson=(input:LessonInput)=>result(async()=>{
   if(store.lessons.some(x=>x.id!==id&&x.tierId===tierId&&x.slug===slug))throw new UserError('Another lesson in this tier already uses this address.')
   if(l){
     checkLive(l.status==='published',l,{tierId,moduleId,uploadKey,durationSeconds},['tierId','moduleId','uploadKey','durationSeconds'])
-    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptStatus:'processing'})})
-  }else store.lessons.push({id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:uploadKey?'processing':'none',status:'draft',sortOrder:sortOrder??store.lessons.length})
+    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptMd:undefined,transcriptDraftMd:undefined,transcriptStatus:'none'})})
+  }else store.lessons.push({id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:'none',status:'draft',sortOrder:sortOrder??store.lessons.length})
   log('Saved',title)
 },LIVE)
 /** D3, R-07 — the owner's status action for audio, lessons, modules and categories. Audio and lessons need a title and an
@@ -116,7 +131,14 @@ export const setStatus=(id:string,status:ContentStatus)=>result(async()=>{
   guard(true);const [itemId,next]=valid(args.setStatus,[id,status])
   if(live())return content.setStatus(itemId,next)
   const a=item(itemId)
-  if(a){if(next==='published'&&(!a.title||a.transcriptStatus!=='approved'))throw new UserError(content.PUBLISH_RULE);a.status=next;log(next,a.title);return}
+  if(a){
+    if(next==='published'){
+      const lesson='moduleId' in a
+      if(!a.title||a.transcriptStatus!=='approved'||(lesson&&a.durationSeconds<=0))
+        throw new UserError(lesson?content.PUBLISH_RULE:content.AUDIO_PUBLISH_RULE)
+    }
+    a.status=next;log(next,a.title);return
+  }
   const other=store.modules.find(m=>m.id===itemId)??store.categories.find(c=>c.id===itemId)
   if(!other)throw new UserError(MISSING)
   other.status=next;log(next,other.title)
@@ -131,18 +153,47 @@ export const setTierStatus=(id:string,status:ContentStatus)=>result(async()=>{
   if(next==='published'&&(t.pricePence===null||!store.lessons.some(l=>l.tierId===t.id&&l.status==='published')))throw new UserError(content.TIER_RULE)
   t.status=next;log(next,t.label)
 },LIVE)
-// TODO(backend): R2 — remove the audio file with its metadata (5.8). Until then no file is stored with mocks off.
+// Sprint 5.8 — the row goes first (RLS decides), then its R2 object is deleted best-effort.
 export const removeAudio=(id:string)=>result(async()=>{guard(true);const [audioId]=valid(args.removeAudio,[id]);if(live())return content.removeAudio(audioId);store.audio=store.audio.filter(a=>a.id!==audioId);log('Delete permanently',audioId)},LIVE)
 /** Saves draft text without publishing it; the approved text stays live (F-02). Mocks off it saves only over `version`
  *  (D43: a draft changed since is refused, RT409's message) and returns the new version, which the next save or the
  *  approval needs (R-05). */
-export const saveTranscript=(id:string,md:string,version?:string)=>result(async():Promise<string|undefined>=>{guard();const [itemId,text,v]=valid(args.saveTranscript,[id,md,version]);if(live())return content.saveTranscript(itemId,text,v);const a=guardTranscript(itemId);if(a){a.transcriptDraftMd=text;a.transcriptStatus='draft'}log('Save draft',itemId);return undefined},LIVE)
+export const saveTranscript=(id:string,md:string,version?:string)=>result(async():Promise<string|undefined>=>{
+  guard();const [itemId,text,v]=valid(args.saveTranscript,[id,md,version])
+  const problem=transcriptTextProblem(text);if(problem)throw new UserError(problem)
+  if(live())return content.saveTranscript(itemId,text,v)
+  const a=guardTranscript(itemId);if(a){a.transcriptDraftMd=text;a.transcriptStatus='draft'}log('Save draft',itemId);return undefined
+},LIVE)
+/** Sprint 5.9a - read a `.txt`/`.md` upload as strict UTF-8 text. The browser cannot be trusted to decode it, so
+ *  the bytes are checked here before the text reaches the editor. */
+export const readTranscriptFile=(form:FormData)=>result(async():Promise<string>=>{
+  guard();const [data]=valid(args.readTranscriptFile,[form])
+  const file=data.get('file') as {name?:string;size?:number;arrayBuffer?:()=>Promise<ArrayBuffer>}|null
+  if(!file||typeof file.arrayBuffer!=='function')throw new UserError(TRANSCRIPT_FILE_ERROR)
+  const problem=transcriptFileProblem(file);if(problem)throw new UserError(problem)
+  const decoded=decodeTranscript(new Uint8Array(await file.arrayBuffer()))
+  if('error' in decoded)throw new UserError(decoded.error)
+  return decoded.text
+},LIVE)
 /** R-05 — mocks off, the STORED draft is approved at `version` (as loaded, or as returned by saveTranscript), and a draft
  *  that changed since is refused; `md` is not used. The mock keeps approving `md`. Owner, or assistant where F-02 allows. */
 export const approveTranscript=(id:string,md:string,version?:string)=>result(async()=>{
   guard();const [itemId,text,v]=valid(args.approveTranscript,[id,md,version])
+  if(!text.trim())throw new UserError(TRANSCRIPT_EMPTY)
   if(live())return content.approveTranscript(itemId,v)
-  const a=guardTranscript(itemId);if(!text.trim())throw new UserError('Ready to review');if(a){a.transcriptMd=text;delete a.transcriptDraftMd;a.transcriptStatus='approved'}log('approved a transcript',itemId)
+  const a=guardTranscript(itemId);if(a){a.transcriptMd=text;delete a.transcriptDraftMd;a.transcriptStatus='approved'}log('approved a transcript',itemId)
+},LIVE)
+/** Sprint 5.9a - owner only: throw away a pending draft without touching the approved text. The version is the one the
+ *  screen loaded, so a stale screen cannot discard someone else's newer draft. */
+export const discardTranscript=(id:string,version?:string)=>result(async()=>{
+  guard(true);const [itemId,v]=valid(args.discardTranscript,[id,version])
+  if(live())return content.discardTranscript(itemId,v)
+  const a=guardTranscript(itemId);if(!a)throw new UserError(MISSING)
+  if(a.transcriptDraftMd==null)throw new UserError('There is no draft to discard.')
+  delete a.transcriptDraftMd
+  a.transcriptStatus=a.transcriptMd?.trim()?'approved':'none'
+  log('Discarded a transcript draft',itemId)
+  return undefined
 },LIVE)
 // TODO(backend): transcription provider — create a new review-only draft (5.9b).
 export const regenerateTranscript=(id:string)=>result(()=>{guard();const [itemId]=valid(args.regenerateTranscript,[id]);if(live())throw new UserError('Automatic transcripts aren\'t switched on yet. Type or paste the transcript and save it as a draft.');const a=guardTranscript(itemId);if(a){a.transcriptStatus='processing';setTimeout(()=>{if(a.transcriptStatus==='processing')a.transcriptStatus='draft'},1200)}log('Regenerate',itemId)},LIVE)

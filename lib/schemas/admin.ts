@@ -33,7 +33,7 @@ const focal=z.strictObject({x:z.number(),y:z.number()})
 /** Argument lists, by action name. */
 export const adminArgs={
   requestUpload:z.tuple([upload]),
-  confirmUpload:z.tuple([z.uuid(),z.strictObject({title,durationSeconds:z.number().finite().max(86_400).optional()})]),
+  confirmUpload:z.tuple([z.uuid(),z.strictObject({title,categoryId:id,durationSeconds:z.number().finite().max(86_400).optional()})]),
   saveAudio:z.tuple([id,saveInput.saveAudio]),
   saveCategory:z.tuple([saveInput.saveCategory]),
   saveModule:z.tuple([saveInput.saveModule]),
@@ -43,8 +43,11 @@ export const adminArgs={
   removeAudio:z.tuple([id]),
   // D43 — the version (updated_at as loaded, a string) the draft is saved over; required with mocks off.
   saveTranscript:z.tuple([id,text(200_000),z.string().max(64).optional()]),
+  // Sprint 5.9a - the browser sends the file in FormData; the service checks its type, size and UTF-8 bytes.
+  readTranscriptFile:z.tuple([z.instanceof(FormData)]),
   // R-05 — the version (updated_at as loaded) the reviewer approves; required with mocks off.
   approveTranscript:z.tuple([id,text(200_000),z.string().max(64).optional()]),
+  discardTranscript:z.tuple([id,z.string().max(64).optional()]),
   regenerateTranscript:z.tuple([id]),
   setTierPrice:z.tuple([id,z.number().nullable(),saveInput.setTierPrice]),
   grantAccess:z.tuple([id,id]),

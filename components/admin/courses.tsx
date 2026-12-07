@@ -3,11 +3,12 @@ import {useState} from 'react'
 import Link from 'next/link'
 import {useAdmin,values,Field,MoneyField,statuses} from './shared'
 import * as api from '@/app/actions/admin'
-import {validateUpload} from '@/lib/upload'
+import {validateUpload,UPLOAD_ERRORS} from '@/lib/upload'
+import {putFile} from '@/lib/upload-client'
 import {formatDuration} from '@/lib/format'
 import {Plain} from '../editorial'
 import {Dialog,Missing} from '../states'
-import {fileDuration} from './audio'
+import {fileDuration,PublishBlockers} from './audio'
 import {price} from '@/lib/editorial'
 import type {ContentStatus} from '@/lib/types'
 
@@ -22,7 +23,17 @@ export function CourseAdmin({id:asked}:{id?:string}){
     const f=(form.elements.namedItem('file') as HTMLInputElement).files?.[0]
     if(f){const bad=validateUpload(f);if(bad){setErr(bad);return}}
     let uploadKey:string|undefined
-    if(f&&!(await run(async()=>{const r=await api.requestUpload({name:f.name,type:f.type,size:f.size});if(r.ok)uploadKey=r.data.key;return r})))return
+    if(f){
+      let url='',size=f.size
+      // Sprint 5.8 — issue the single-use ticket, then PUT the bytes straight to R2 (never through the action).
+      const issued=await run(async()=>{const r=await api.requestUpload({name:f.name,type:f.type,size:f.size});if(r.ok){uploadKey=r.data.key;url=r.data.uploadUrl;size=r.data.size}return r})
+      if(!issued)return
+      if(url){
+        try{await putFile(url,f,p=>setErr(`Uploading… ${p}%`),size)}
+        catch{setErr(UPLOAD_ERRORS.stopped);return}
+        setErr('')
+      }
+    }
     const seconds=f?Math.round(await fileDuration(f)):undefined
     const k=lesson?.id||crypto.randomUUID()
     // D3 — status is never part of a save; owners change it with setStatus below.
@@ -56,7 +67,7 @@ export function CourseAdmin({id:asked}:{id?:string}){
           {lesson&&<Link href={'/admin/transcripts/'+lesson.id}>Transcript</Link>}
           {/* F-020 — Status is visible while editing; only the owner can change it. */}
           <label>Status{owner&&lesson?<select name="Status" defaultValue={lesson.status}>{(['draft','published','archived'] as const).map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select>:<input readOnly value={statuses[lesson?.status||'draft']}/>}</label>
-          <p className="fine">A lesson needs a title, audio and an approved transcript before it can be published.</p>
+          {lesson?<PublishBlockers item={lesson}/>:<p className="fine">A lesson needs a title, audio and an approved transcript before it can be published.</p>}
         </>}
         {err&&<p role="alert">{err}</p>}
         <button className="pill">Save draft</button>

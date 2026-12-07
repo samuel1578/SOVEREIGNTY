@@ -34,7 +34,7 @@ export const expiry:Actions={
   setTierStatus:{refs:id=>[{kind:'tier',id}]},
   removeAudio:{refs:id=>[{kind:'audio',id}]},
   // A draft is never public (the outline shows only whether an approved text exists).
-  saveTranscript:NONE,regenerateTranscript:NONE,
+  saveTranscript:NONE,readTranscriptFile:NONE,discardTranscript:NONE,regenerateTranscript:NONE,
   approveTranscript:{refs:id=>[{kind:'item',id}]},
   setTierPrice:{refs:id=>[{kind:'tier',id}]},
   reorder:{refs:(kind,from,to)=>{const k=kind==='audio'?'audio':kind==='modules'?'module':'lesson';return [{kind:k,id:from},{kind:k,id:to}]}},

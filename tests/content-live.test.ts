@@ -103,7 +103,7 @@ describe('R-07 — status is never part of a save',()=>{
     let approved=false
     fake.respond=answerBy({
       'select:lessons':op=>op.filters.some(f=>f[2]===L)?{data:{id:L}}:{},
-      'rpc:admin_lessons':()=>({data:{title:'Lesson',transcript_status:approved?'approved':'draft'}}),
+      'rpc:admin_lessons':()=>({data:{title:'Lesson',r2_key:'audio/x.mp3',transcript_status:approved?'approved':'draft'}}),
       'update:lessons':{data:[{id:L}]},
     })
     expect(await as('owner',()=>admin.setStatus(L,'published'))).toEqual({ok:false,error:'A lesson needs a title, audio and an approved transcript before it can be published.'})

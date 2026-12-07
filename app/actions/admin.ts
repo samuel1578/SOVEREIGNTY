@@ -32,6 +32,8 @@ export async function setTierStatus(...args:Parameters<typeof svc.setTierStatus>
 export async function removeAudio(...args:Parameters<typeof svc.removeAudio>){return run('removeAudio',args)}
 export async function saveTranscript(...args:Parameters<typeof svc.saveTranscript>){return run('saveTranscript',args)}
 export async function approveTranscript(...args:Parameters<typeof svc.approveTranscript>){return run('approveTranscript',args)}
+export async function readTranscriptFile(...args:Parameters<typeof svc.readTranscriptFile>){return run('readTranscriptFile',args)}
+export async function discardTranscript(...args:Parameters<typeof svc.discardTranscript>){return run('discardTranscript',args)}
 export async function regenerateTranscript(...args:Parameters<typeof svc.regenerateTranscript>){return run('regenerateTranscript',args)}
 export async function setTierPrice(...args:Parameters<typeof svc.setTierPrice>){return run('setTierPrice',args)}
 export async function grantAccess(...args:Parameters<typeof svc.grantAccess>){return run('grantAccess',args)}

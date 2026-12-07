@@ -23,6 +23,8 @@ const OWN=new Set([
   'Only the owner can change roles.',
   'Only the owner can see the activity log.',
   'There is no draft to approve.',
+  'There is no draft to discard.',
+  'Only the owner can discard a transcript draft.',
   'A price must be at least 1p.',
 ])
 
@@ -54,7 +56,7 @@ export function check<T>(r:{data:T;error:DbError|null},m?:Meaning):T{
   return r.data
 }
 
-/** Rows of a read, typed by the caller (no generated types until `pnpm db:types` runs against 0008, 👤). */
+/** Rows of a read, typed by the caller from the generated schema (./rows, lib/database.types.ts). */
 export function list<T>(r:{data:unknown;error:DbError|null},m?:Meaning):T[]{
   if(r.error)throw dbError(r.error,m)
   return (Array.isArray(r.data)?r.data:[]) as T[]
