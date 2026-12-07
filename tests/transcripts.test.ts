@@ -58,8 +58,21 @@ describe('Sprint 5.9a - no lesson is stuck at "No transcript yet"',()=>{
     expect(audio(id).transcriptStatus).toBe('none')
     const l=lesson('l2');l.status='draft';l.transcriptMd='OLD';l.transcriptDraftMd='OLD DRAFT';l.transcriptStatus='approved';delete l.version
     expect((await as('assistant',()=>admin.saveLesson({id:'l2',tierId:l.tierId,moduleId:l.moduleId,title:l.title,summary:l.summary,uploadKey:crypto.randomUUID(),durationSeconds:70}))).ok).toBe(true)
-    expect(l.transcriptStatus).toBe('none')
-    expect(l.transcriptMd).toBeUndefined()
+    // D24 (kept by D47): the old approved text stays public; it is no longer approved for the new file, and the
+    // pending draft is kept for the reviewer, so the status describes that draft.
+    expect(l.transcriptStatus).toBe('draft')
+    expect(l).toMatchObject({transcriptMd:'OLD',transcriptDraftMd:'OLD DRAFT',transcriptReplaced:true})
+  })
+  it('D47: after a replaced file, discarding the draft never re-approves the old text',async()=>{
+    const l=lesson('l2');l.status='draft';l.transcriptMd='OLD';l.transcriptDraftMd='DRAFT';l.transcriptStatus='draft';delete l.version
+    expect((await as('owner',()=>admin.saveLesson({id:'l2',tierId:l.tierId,moduleId:l.moduleId,title:l.title,summary:l.summary,uploadKey:crypto.randomUUID(),durationSeconds:70}))).ok).toBe(true)
+    expect((await as('owner',()=>admin.discardTranscript('l2'))).ok).toBe(true)
+    expect(lesson('l2')).toMatchObject({transcriptMd:'OLD',transcriptStatus:'none'})
+    expect((await as('owner',()=>admin.setStatus('l2','published'))).ok).toBe(false)
+    // Approving a new text clears the mark, and the lesson can be published again.
+    expect((await as('owner',()=>admin.approveTranscript('l2','NEW'))).ok).toBe(true)
+    expect(lesson('l2').transcriptReplaced).toBeUndefined()
+    expect((await as('owner',()=>admin.setStatus('l2','published'))).ok).toBe(true)
   })
 })
 

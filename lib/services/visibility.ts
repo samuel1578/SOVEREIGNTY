@@ -14,5 +14,6 @@ export const lessonVisible=(l:Lesson|undefined):l is Lesson=>l?.status==='publis
 export function publicTranscript<T extends AudioItem|Lesson>(row:T,showText:boolean):T{
   const out={...row,transcriptMd:showText?row.transcriptMd:undefined,transcriptStatus:row.transcriptMd?'approved':'none'}
   delete out.transcriptDraftMd
+  if('transcriptReplaced' in out)delete out.transcriptReplaced
   return out
 }

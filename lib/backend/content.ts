@@ -141,14 +141,18 @@ export async function saveLesson(v:{id:string;tierId:string;moduleId:string;titl
   // a refused role never consumes the ticket or touches R2.
   const upload=v.uploadKey?await verifyUpload(v.uploadKey):undefined
   try{
-    let previous:string|undefined
+    let previous:string|undefined,hasDraft=false
     if(upload){
-      const old=check(await c.rpc('admin_lessons').select('id,r2_key').eq('id',v.id).maybeSingle<Cols<'lessons','id'|'r2_key'>>())
+      const old=check(await c.rpc('admin_lessons').select('id,r2_key,transcript_draft_md').eq('id',v.id)
+        .maybeSingle<Cols<'lessons','id'|'r2_key'|'transcript_draft_md'>>())
       previous=old?.r2_key??undefined
+      hasDraft=!!old?.transcript_draft_md
     }
-    // A replaced file resets the transcript: old text must never look approved for new audio (5.9a).
+    // D24 (kept by D47): a replaced file keeps the approved text public until a new one is approved, but its approval
+    // stamp is cleared, so the status no longer says "approved" and a discard (0011) can't re-approve old text for new
+    // audio (PLAN.md 5.9a). The draft, if any, is left for the reviewer.
     const audio=upload?{r2_key:upload.r2Key,mime:upload.mime,size_bytes:upload.sizeBytes,duration_seconds:upload.durationSeconds,
-      transcript_md:null,transcript_draft_md:null,transcript_status:'none',transcript_approved_at:null,transcript_approved_by:null}:{}
+      ...(row&&{transcript_status:hasDraft?'draft':'none',transcript_approved_at:null,transcript_approved_by:null})}:{}
     const fields={module_id:v.moduleId,tier_id:v.tierId,title:v.title,summary:v.summary,
       ...(v.sortOrder!==undefined&&{sort_order:Math.round(v.sortOrder)}),...(v.isPreview!==undefined&&{is_preview:v.isPreview}),
       ...(!upload&&v.durationSeconds!==undefined&&{duration_seconds:Math.round(v.durationSeconds)}),...audio}

@@ -9,7 +9,18 @@
 -- Re-run  : safe (create or replace; idempotent grants).
 -- Rollback: supabase/rollback/0011_manual_transcripts.down.sql
 -- D45     : 0000-0010 are not edited; this file changes them forward.
+-- D47     : approved text keeps its approval stamp. When a lesson's file is replaced the app keeps the approved text
+--           public (D24) and clears only the stamp, so "approved text, no stamp" means "not approved for this
+--           audio". Discarding a draft then returns to 'none', never 'approved' (PLAN.md 5.9a). Approved text written
+--           before stamps existed (the DEV seed) is stamped once below so it is not mistaken for that state.
 -- ============================================================================================================
+
+-- ---------- Legacy approved text gets its stamp (once; safe to re-run) ------------------------------------------
+-- Runs as the database owner, so guard_content does not apply. Rows with a stamp are untouched.
+update public.lessons set transcript_approved_at = updated_at
+ where transcript_md is not null and transcript_approved_at is null and r2_key is null;
+update public.audio_tracks set transcript_approved_at = updated_at
+ where transcript_md is not null and transcript_approved_at is null;
 
 -- ---------- Discard the stored draft by version ---------------------------------------------------------------
 -- Security definer because the draft column is not granted to the API roles; the checks guard_content would make
@@ -19,6 +30,7 @@ create or replace function public.discard_transcript(kind text, item uuid, versi
 returns timestamptz language plpgsql volatile security definer set search_path = '' as $$
 declare
   approved text;
+  approved_at timestamptz;
   draft text;
   stored timestamptz;
   next_status public.transcript_status;
@@ -27,10 +39,10 @@ begin
     raise exception 'Only the owner can discard a transcript draft.' using errcode = '42501';
   end if;
   if kind = 'lessons' then
-    select l.transcript_md, l.transcript_draft_md, l.updated_at into approved, draft, stored
+    select l.transcript_md, l.transcript_approved_at, l.transcript_draft_md, l.updated_at into approved, approved_at, draft, stored
       from public.lessons l where l.id = item for update;
   elsif kind = 'audio' then
-    select t.transcript_md, t.transcript_draft_md, t.updated_at into approved, draft, stored
+    select t.transcript_md, t.transcript_approved_at, t.transcript_draft_md, t.updated_at into approved, approved_at, draft, stored
       from public.audio_tracks t where t.id = item for update;
   else
     raise exception 'Nothing here yet.' using errcode = '22023';
@@ -44,9 +56,10 @@ begin
   if draft is null or btrim(draft) = '' then
     raise exception 'There is no draft to discard.' using errcode = '22023';
   end if;
-  -- Approved text that belongs to the current audio keeps the item republishable. A replaced file is reset to
-  -- `none` by the 5.8 save (transcript_md null), so discarding cannot make old text look approved for new audio.
-  next_status := case when approved is not null and btrim(approved) <> '' then 'approved' else 'none' end;
+  -- Approved text that belongs to the current audio keeps the item republishable. A replaced file keeps its old text
+  -- public (D24) but without a stamp (D47), so discarding cannot make old text look approved for new audio.
+  next_status := case when approved is not null and btrim(approved) <> '' and approved_at is not null
+                      then 'approved' else 'none' end;
   if kind = 'lessons' then
     update public.lessons l set transcript_draft_md = null, transcript_status = next_status
       where l.id = item returning l.updated_at into stored;

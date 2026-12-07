@@ -3,9 +3,10 @@
 -- Purpose : signed playback and free-audio progress (PLAN.md Sprint 5.10, B3c; roadmap S4.P3/S3.P2; D35/D36).
 --           1. private.can_play_audio(track): staff, or a published track in a published category that has a file.
 --              A published track in a draft category is not playable (D36 point 2).
---           2. public.playback_allowed(kind, item): the database's answer to "may this caller receive a GET URL?"
---              Lessons use private.can_play_lesson (preview or owned; staff always). Audio uses can_play_audio.
---              The app signs the R2 URL only after this returns true; r2_key never leaves the service role.
+--           2. public.playback_key(kind, item): one call that asks "may this caller receive a GET URL?" and, only
+--              when the answer is yes, returns the object key to sign. Lessons use private.can_play_lesson (preview
+--              or owned; staff always). Audio uses can_play_audio. It runs with the caller's own session, so no
+--              service-role read is needed (SECURITY-REVIEW.md §8 S-05, D47). A refused caller gets no key.
 --           3. public.audio_progress: a member's free-audio position, own rows only, written only for playable
 --              audio (the same rule as playback). It mirrors lesson_progress so /api/progress keeps one shape.
 -- Requires: 0000-0005 (private.is_staff/is_owner, private.set_updated_at, the content tables).
@@ -31,19 +32,31 @@ $$;
 revoke all on function private.can_play_audio(uuid) from public;
 grant execute on function private.can_play_audio(uuid) to anon, authenticated, service_role;
 
--- ---------- The one question the app asks before signing ----------------------------------------------------
--- A wrapper because PostgREST exposes only the public schema. It checks the caller's own session/entitlement,
--- never a value sent by the browser. An unknown kind or id is false, not an error.
-create or replace function public.playback_allowed(kind text, item uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select case kind
-    when 'lesson' then private.can_play_lesson(item)
-    when 'audio'  then private.can_play_audio(item)
-    else false
-  end
+-- ---------- The one question the app asks before signing, and the key it signs --------------------------------
+-- A wrapper because PostgREST exposes only the public schema. It checks the caller's own session/entitlement, never a
+-- value sent by the browser. Always one row: (false, null) for a refusal, an unknown kind or an unknown id;
+-- (true, null) when the item may be played but has no file yet; (true, key) otherwise. Returning the key to a caller
+-- who may play the item reveals nothing new: the presigned URL the app gives them contains the same key in its path.
+-- r2_key stays ungranted on the tables (D35); this is the only way an API role reads it outside the staff functions.
+drop function if exists public.playback_allowed(text, uuid);
+create or replace function public.playback_key(kind text, item uuid)
+returns table (allowed boolean, object_key text) language sql stable security definer set search_path = '' as $$
+  with permission as (
+    select coalesce(case kind
+      when 'lesson' then private.can_play_lesson(item)
+      when 'audio'  then private.can_play_audio(item)
+      else false
+    end, false) as ok
+  )
+  select p.ok,
+         case when not p.ok then null
+              when kind = 'lesson' then (select l.r2_key from public.lessons l where l.id = item)
+              else (select t.r2_key from public.audio_tracks t where t.id = item)
+         end
+    from permission p
 $$;
-revoke all on function public.playback_allowed(text, uuid) from public;
-grant execute on function public.playback_allowed(text, uuid) to anon, authenticated, service_role;
+revoke all on function public.playback_key(text, uuid) from public;
+grant execute on function public.playback_key(text, uuid) to anon, authenticated, service_role;
 
 -- ---------- Free-audio progress -----------------------------------------------------------------------------
 create table if not exists public.audio_progress (

@@ -3,10 +3,11 @@ import {beforeEach,describe,expect,it,vi} from 'vitest'
 // already-used keys all get the same plain refusal. The stored object is measured and sniffed before it is kept.
 const state = vi.hoisted(() => ({
   claim: {data: [] as unknown, error: null as null | {code: string; message: string}},
-  head: null as null | {size: number},
+  head: null as null | {size: number; etag?: string},
   bytes: null as Uint8Array | null,
   tail: null as Uint8Array | null,
   copyError: false,
+  copied: [] as {etag: string; contentType: string}[],
   calls: [] as string[],
   inserted: [] as {table: string; row: Record<string, unknown>}[],
 }))
@@ -32,7 +33,8 @@ vi.mock('@/lib/r2', () => ({
   },
   headObject: async (key: string) => {
     state.calls.push(`head:${key}`)
-    return state.head
+    // R2 always answers a HEAD with an ETag; a test may set its own.
+    return state.head && {etag: '"etag-of-checked-bytes"', ...state.head}
   },
   readHead: async (key: string) => {
     state.calls.push(`read-head:${key}`)
@@ -42,8 +44,9 @@ vi.mock('@/lib/r2', () => ({
     state.calls.push(`read-tail:${key}`)
     return state.tail
   },
-  copyObject: async (from: string, to: string) => {
+  copyObject: async (from: string, to: string, verified: {etag: string; contentType: string}) => {
     state.calls.push(`copy:${from}->${to}`)
+    state.copied.push(verified)
     if (state.copyError) throw new Error('copy failed')
   },
   deleteObject: async (key: string) => {
@@ -69,6 +72,7 @@ beforeEach(() => {
   state.bytes = frame()
   state.tail = null
   state.copyError = false
+  state.copied = []
   state.calls = []
   state.inserted = []
 })
@@ -114,6 +118,13 @@ describe('F-10 — only an issued, current, unused ticket of your own works', ()
     state.bytes = new TextEncoder().encode('%PDF-1.7')
     await expect(verifyUpload(ID)).rejects.toThrow(UPLOAD_ERRORS.type)
     expect(state.calls).toContain(`delete:${STAGING}`)
+  })
+
+  it('S-02: copies only the bytes it checked, stored with their sniffed type', async () => {
+    state.head = {size: 417, etag: '"abc123"'}
+    await verifyUpload(ID)
+    // The browser's Content-Type is never kept; a swap after the check fails the copy's If-Match.
+    expect(state.copied).toEqual([{etag: '"abc123"', contentType: 'audio/mpeg'}])
   })
 
   it('clears the staging key when the copy fails', async () => {

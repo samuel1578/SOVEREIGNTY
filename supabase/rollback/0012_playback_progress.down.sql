@@ -7,6 +7,7 @@
 
 drop table if exists public.audio_progress;
 
+drop function if exists public.playback_key(text, uuid);
 drop function if exists public.playback_allowed(text, uuid);
 drop function if exists private.can_play_audio(uuid);
 

@@ -150,11 +150,14 @@ export async function lastUnfinishedAudio(userId:string){
   const a=hit.audio_tracks,c=hit.audio_tracks.audio_categories
   return {kind:'audio' as const,audioTitle:a.title,audioSlug:a.slug,categorySlug:c.slug,categoryTitle:c.title,positionSeconds:hit.position_seconds,durationSeconds:a.duration_seconds}
 }
+/** SECURITY-REVIEW.md §8 S-06 — only a finished listen writes `completed_at`. A later position (a replay) leaves an
+ *  earlier completion in place: the upsert updates only the columns it sends, as the mock never un-completes. */
+const completion=(complete:boolean)=>complete?{completed_at:new Date().toISOString()}:{}
 /** Upsert a lesson position as the member's own client, so RLS re-checks private.can_play_lesson (F-14). */
 export async function saveLessonProgress(userId:string,lessonId:string,position:number,complete:boolean):Promise<void>{
   const at=Math.max(0,Math.min(86_400,Math.round(position)))
   const r=await (await db()).from('lesson_progress').upsert({
-    user_id:userId,lesson_id:lessonId,position_seconds:at,completed_at:complete?new Date().toISOString():null,
+    user_id:userId,lesson_id:lessonId,position_seconds:at,...completion(complete),
   },{onConflict:'user_id,lesson_id'})
   if(r.error?.code==='42501')throw new UserError('Nothing here yet.')
   check(r)
@@ -163,7 +166,7 @@ export async function saveLessonProgress(userId:string,lessonId:string,position:
 export async function saveAudioProgress(userId:string,trackId:string,position:number,complete:boolean):Promise<void>{
   const at=Math.max(0,Math.min(86_400,Math.round(position)))
   const r=await (await db()).from('audio_progress').upsert({
-    user_id:userId,track_id:trackId,position_seconds:at,completed_at:complete?new Date().toISOString():null,
+    user_id:userId,track_id:trackId,position_seconds:at,...completion(complete),
   },{onConflict:'user_id,track_id'})
   if(r.error?.code==='42501')throw new UserError('Nothing here yet.')
   check(r)

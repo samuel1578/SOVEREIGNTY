@@ -2,7 +2,8 @@
 -- supabase/tests/0012_playback_progress.test.sql
 -- Migration 0012: signed playback and free-audio progress (PLAN.md Sprint 5.10, B3c; D35/D36).
 -- Proves:
---   playback_allowed() is security definer with an empty search_path; anon and authenticated may call it;
+--   playback_key() is security definer with an empty search_path; anon and authenticated may call it; it returns
+--   the object key only to a caller who may play the item (SECURITY-REVIEW.md §8 S-05);
 --   a preview lesson is playable by anyone, a paid lesson only by an owner of its tier or staff;
 --   free audio is playable only when the track and its category are published and a file exists;
 --   an unknown kind or id is false;
@@ -15,7 +16,7 @@
 -- ============================================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(33);
 
 -- ---------- Fixture (as the database owner; everything is rolled back) -----------------------------------------
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
@@ -50,9 +51,11 @@ select ok(to_regprocedure('private.can_play_audio(uuid)') is not null, 'can_play
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc
   where oid = 'private.can_play_audio(uuid)'::regprocedure), 'can_play_audio runs as its owner with an empty search_path');
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc
-  where oid = 'public.playback_allowed(text, uuid)'::regprocedure), 'playback_allowed runs as its owner with an empty search_path');
-select ok(has_function_privilege('anon', 'public.playback_allowed(text, uuid)', 'execute')
-  and has_function_privilege('authenticated', 'public.playback_allowed(text, uuid)', 'execute'),
+  where oid = 'public.playback_key(text, uuid)'::regprocedure), 'playback_key runs as its owner with an empty search_path');
+select ok(to_regprocedure('public.playback_allowed(text, uuid)') is null,
+  'there is one playback function: the permission and the key come from the same call');
+select ok(has_function_privilege('anon', 'public.playback_key(text, uuid)', 'execute')
+  and has_function_privilege('authenticated', 'public.playback_key(text, uuid)', 'execute'),
   'anon and authenticated may ask the playback question');
 select ok(has_function_privilege('authenticated', 'private.can_play_audio(uuid)', 'execute'),
   'authenticated may execute the RLS helper (the policy calls it)');
@@ -66,45 +69,49 @@ select ok(has_table_privilege('authenticated', 'public.audio_progress', 'select,
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000041'), true,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000041')), true,
   'a preview lesson is playable by anyone');
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000042'), false,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000042')), false,
   'a paid lesson is not playable by anon');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000011'), true,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000011')), true,
   'a published track in a published category is playable');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000013'), false,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000013')), false,
   'a draft track is not playable');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000012'), false,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000012')), false,
   'a published track in a draft category is not playable');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000014'), false,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000014')), false,
   'a published track with no file is not playable');
-select is(public.playback_allowed('video', '00000000-0000-4000-b000-000000000011'), false,
+select is((select object_key from public.playback_key('lesson', '00000000-0000-4000-b000-000000000041')), 'test/preview-0012.mp3',
+  'an allowed caller receives the key to sign');
+select is((select object_key from public.playback_key('lesson', '00000000-0000-4000-b000-000000000042')), null::text,
+  'a refused caller receives no key');
+select is((select allowed from public.playback_key('video', '00000000-0000-4000-b000-000000000011')), false,
   'an unknown kind is false');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000099'), false,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000099')), false,
   'an unknown id is false');
 
 -- ---------- A member: paid lessons follow the entitlement -----------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000003', 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000042'), true,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000042')), true,
   'the owner of the tier may play its paid lesson');
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000043'), false,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000043')), false,
   'a member cannot play a draft lesson');
 
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000004', 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000042'), false,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000042')), false,
   'another member cannot play the paid lesson');
 
 -- ---------- Staff preview drafts ------------------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000002', 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(public.playback_allowed('lesson', '00000000-0000-4000-b000-000000000043'), true,
+select is((select allowed from public.playback_key('lesson', '00000000-0000-4000-b000-000000000043')), true,
   'staff may preview a draft lesson');
-select is(public.playback_allowed('audio', '00000000-0000-4000-b000-000000000013'), true,
+select is((select allowed from public.playback_key('audio', '00000000-0000-4000-b000-000000000013')), true,
   'staff may preview a draft audio track');
 
 -- ---------- Progress: own rows, playable audio only -----------------------------------------------------------

@@ -7,14 +7,16 @@
 --   key shapes are in the table; a fresh ticket lives six hours (the URL lives 15 minutes), so a claim after the
 --   URL's expiry but inside the ticket's window succeeds; claiming is one atomic, security-definer function that
 --   works once, and a key that was never issued, was issued to someone else, has expired or was already used is
---   refused with the same plain message; anon and members can neither create nor claim; the migration is recorded.
+--   refused with the same plain message; anon and members can neither create nor claim; a content row's r2_key is
+--   unique and can be set through the Data API only to a key the caller claimed and no other row uses
+--   (SECURITY-REVIEW.md §8 S-01); the migration is recorded.
 -- Run   : in the SQL Editor of the DEV project, after migrations 0000-0005 and 0010 (the seed is optional).
 --         Self-contained; everything it creates is rolled back. "All pass" = the run ends with no error. A
 --         failure raises "N test(s) failed" (finish(true)); see supabase/tests/README.md.
 -- ============================================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(30);
 
 -- ---------- Fixture (as the database owner; everything is rolled back) -----------------------------------------
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
@@ -24,6 +26,20 @@ insert into auth.users (id, email, aud, role, raw_user_meta_data) values
   ('00000000-0000-4000-a000-000000000004', 'rts-test-assistant2-0010@example.test','authenticated', 'authenticated', '{}');
 update public.profiles set role = 'owner'     where id = '00000000-0000-4000-a000-000000000001';
 update public.profiles set role = 'assistant' where id in ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-a000-000000000004');
+-- A live paid lesson with its file, and a draft audio item with none (S-01).
+insert into public.audio_categories (id, slug, title, status) values
+  ('00000000-0000-4000-b000-000000000001', 'rts-test-cat-0010', 'Category', 'draft');
+insert into public.audio_tracks (id, category_id, slug, title, status) values
+  ('00000000-0000-4000-b000-000000000011', '00000000-0000-4000-b000-000000000001', 'rts-test-track-0010', 'Draft audio', 'draft');
+insert into public.tiers (id, slug, name, theme_key, status) values
+  ('00000000-0000-4000-b000-000000000021', 'rts-test-tier-0010', 'Tier', 'brown', 'published');
+insert into public.course_modules (id, tier_id, title, status) values
+  ('00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000021', 'Module', 'published');
+insert into public.lessons (id, module_id, tier_id, slug, title, status, r2_key, mime) values
+  ('00000000-0000-4000-b000-000000000041', '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000021',
+   'live-0010', 'Live lesson', 'published', 'audio/00000000-0000-4000-d000-0000000000b1.mp3', 'audio/mpeg'),
+  ('00000000-0000-4000-b000-000000000042', '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000021',
+   'draft-0010', 'Draft lesson', 'draft', null, null);
 
 -- ---------- Structure -------------------------------------------------------------------------------------------
 select ok(to_regclass('public.upload_tickets') is not null, 'the upload_tickets table exists');
@@ -127,6 +143,33 @@ select throws_ok($sql$ select public.claim_upload_ticket('00000000-0000-4000-d00
 select throws_ok($sql$ select public.claim_upload_ticket('00000000-0000-4000-d000-0000000000ff') $sql$,
   'RT410', null, 'a key that was never issued is refused');
 
+-- ---------- S-01: an object key on a content row ----------------------------------------------------------------
+select throws_ok($sql$
+  update public.lessons set r2_key = 'audio/00000000-0000-4000-d000-0000000000b1.mp3'
+   where id = '00000000-0000-4000-b000-000000000042'
+  $sql$, '42501', 'This upload link has expired or was already used. Please upload the file again.',
+  'an assistant cannot point a draft lesson at a live lesson''s file (its clean-up would delete that file)');
+select throws_ok($sql$
+  insert into public.audio_tracks (id, category_id, slug, title, r2_key)
+  values ('00000000-0000-4000-b000-000000000012', '00000000-0000-4000-b000-000000000001', 'rts-test-made-up-0010',
+          'Made up', 'audio/00000000-0000-4000-d000-0000000000c9.mp3')
+  $sql$, '42501', 'This upload link has expired or was already used. Please upload the file again.',
+  'a new audio row cannot name a key that no ticket issued');
+select throws_ok($sql$
+  update public.audio_tracks set r2_key = 'audio/00000000-0000-4000-d000-0000000000a3.mp3'
+   where id = '00000000-0000-4000-b000-000000000011'
+  $sql$, '42501', 'This upload link has expired or was already used. Please upload the file again.',
+  'a ticket that was never claimed (never verified) cannot be attached');
+select lives_ok($sql$
+  update public.audio_tracks set r2_key = 'audio/00000000-0000-4000-d000-0000000000a1.mp3'
+   where id = '00000000-0000-4000-b000-000000000011'
+  $sql$, 'the person who claimed a ticket may attach its key to a row');
+select throws_ok($sql$
+  update public.lessons set r2_key = 'audio/00000000-0000-4000-d000-0000000000a1.mp3'
+   where id = '00000000-0000-4000-b000-000000000042'
+  $sql$, '42501', 'This upload link has expired or was already used. Please upload the file again.',
+  'one object belongs to one row: a key in use elsewhere cannot be attached again');
+
 -- ---------- Somebody else's ticket ------------------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000004', 'role', 'authenticated')::text, true);
@@ -134,9 +177,16 @@ set local role authenticated;
 select is((select count(*)::int from public.upload_tickets), 0, 'another staff member cannot even read the ticket');
 select throws_ok($sql$ select public.claim_upload_ticket('00000000-0000-4000-d000-0000000000a3') $sql$,
   'RT410', null, 'a key issued to someone else is refused');
+select throws_ok($sql$
+  update public.lessons set r2_key = 'audio/00000000-0000-4000-d000-0000000000a6.mp3'
+   where id = '00000000-0000-4000-b000-000000000042'
+  $sql$, '42501', 'This upload link has expired or was already used. Please upload the file again.',
+  'a key claimed by someone else cannot be attached');
 
 -- ---------- Recorded --------------------------------------------------------------------------------------------
 reset role;
+select ok(to_regclass('public.lessons_r2_key_unique') is not null and to_regclass('public.audio_tracks_r2_key_unique') is not null,
+  'r2_key is unique on lessons and on audio_tracks');
 select ok(exists (select 1 from private.schema_migrations where version = '0010'), 'migration 0010 is recorded');
 
 select * from finish(true);

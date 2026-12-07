@@ -5,7 +5,8 @@
 --   the function is security definer with an empty search_path; anon cannot call it; members and assistants are
 --   refused (owner only); a stale or missing version is refused with RT409; an item with no draft is refused; the
 --   owner discards a lesson or audio draft without changing the approved text or its approval stamp, and the status
---   returns to approved only when approved text exists; with no approved text it returns to none; the version moves;
+--   returns to approved only when approved text with its approval stamp exists; with no approved text, or text whose
+--   stamp was cleared by a replaced file (D47), it returns to none; the version moves;
 --   the migration is recorded.
 -- Run   : in the SQL Editor of the DEV project, after migrations 0000-0005, 0008 and 0011 (the seed is optional).
 --         Self-contained; everything it creates is rolled back. "All pass" = the run ends with no error. A failure
@@ -13,7 +14,7 @@
 -- ============================================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 -- ---------- Fixture (as the database owner; everything is rolled back) -----------------------------------------
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
@@ -38,13 +39,16 @@ insert into public.lessons (id, module_id, tier_id, slug, title, status, sort_or
    'two', 'Lesson two', 'draft', 1, null, 'draft two', 'draft', null, null),
   ('00000000-0000-4000-b000-000000000043', '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000021',
    'three', 'Lesson three', 'draft', 2, 'approved three', null, 'approved', '2026-01-01 10:00:00+00',
-   '00000000-0000-4000-a000-000000000001');
+   '00000000-0000-4000-a000-000000000001'),
+  -- D47: the file was replaced after approval, so the text is still public (D24) but has no stamp.
+  ('00000000-0000-4000-b000-000000000044', '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-b000-000000000021',
+   'four', 'Lesson four', 'draft', 3, 'approved for the old file', 'draft four', 'draft', null, null);
 insert into public.audio_tracks (id, category_id, slug, title, status, sort_order,
-  transcript_md, transcript_draft_md, transcript_status) values
+  transcript_md, transcript_draft_md, transcript_status, transcript_approved_at) values
   ('00000000-0000-4000-b000-000000000051', '00000000-0000-4000-b000-000000000001', 'audio-one', 'Audio one', 'draft', 0,
-   'audio approved', 'audio draft', 'draft'),
+   'audio approved', 'audio draft', 'draft', '2026-01-01 10:00:00+00'),
   ('00000000-0000-4000-b000-000000000052', '00000000-0000-4000-b000-000000000001', 'audio-two', 'Audio two', 'draft', 1,
-   null, 'audio draft only', 'draft');
+   null, 'audio draft only', 'draft', null);
 
 -- ---------- Structure and grants -------------------------------------------------------------------------------
 select ok(to_regprocedure('public.discard_transcript(text,uuid,timestamptz)') is not null,
@@ -107,7 +111,18 @@ select lives_ok($sql$ select public.discard_transcript('lessons', '00000000-0000
 reset role;
 select is((select coalesce(transcript_draft_md, '<null>') || '|' || transcript_status::text
   from public.lessons where id = '00000000-0000-4000-b000-000000000042'), '<null>|none',
-  'with no approved text the item goes back to none';
+  'with no approved text the item goes back to none');
+
+-- ---------- D47: replaced audio, then a discard: the old text stays public but is not approved -----------------
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000001', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select lives_ok($sql$ select public.discard_transcript('lessons', '00000000-0000-4000-b000-000000000044',
+  (select updated_at from public.lessons where id = '00000000-0000-4000-b000-000000000044')) $sql$,
+  'the owner discards a draft on a lesson whose file was replaced after approval');
+reset role;
+select is((select transcript_md || '|' || coalesce(transcript_draft_md, '<null>') || '|' || transcript_status::text
+  from public.lessons where id = '00000000-0000-4000-b000-000000000044'), 'approved for the old file|<null>|none',
+  'old text stays public (D24) but is never re-approved for new audio (PLAN.md 5.9a): the status is none');
 
 -- ---------- Audio follows the same rule -----------------------------------------------------------------------
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000001', 'role', 'authenticated')::text, true);

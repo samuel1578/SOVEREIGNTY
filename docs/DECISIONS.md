@@ -523,6 +523,18 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** One query per area keeps a cold page cheap; tags per area keep an admin save from re-rendering pages it didn't touch; a short-lived failure keeps an outage from being cached as "nothing published" or as a 404.
 **Where:** `lib/backend/catalog.ts`, `lib/services/{catalog,expiry,courses,audio,member,public}.ts`, `app/actions/{admin,member}.ts`, `components/route-view.tsx`, `components/{catalog,home,reading,coaching}.tsx`, `lib/copy.ts`, `lib/schemas/public.ts`, `supabase/migrations/0009_catalog_reads.sql` (+ rollback, pgTAP 14 tests); tests `catalog-live`, `expiry`, `public-args`. **Amends:** D7 (tags per area, not one `tiers`/`audio` tag), D26 (how an archived tier is reached with mocks off).
 
+## D47 — Audio files, transcripts and playback as built in 5.8–5.10, after review (7 December 2026)
+
+**Decision.**
+1. **D24 stands when a file is replaced.** Replacing a lesson's file keeps its approved text public until a new one is approved. Only the approval stamp (`transcript_approved_at`/`_by`) is cleared, and the status becomes `draft` if a draft exists, otherwise `none`. Approved text without a stamp therefore means "not approved for this audio": it can't be republished, and discarding a draft (`discard_transcript`, 0011) returns it to `none`, never `approved` (PLAN.md 5.9a). 0011 stamps approved text written before stamps existed, and the seed stamps its own rows. The mock mirrors this with `transcriptReplaced`, which public reads strip.
+2. **One object, one row.** An API role may set `r2_key` on a lesson or audio row only to the key of a ticket it claimed itself that no other row uses (`trg_20_r2_key`, 0010). The keys are unique, so deleting a row's object can never delete another item's audio.
+3. **Playback asks the database once.** `public.playback_key(kind, item)` (0012, security definer) returns whether the caller may play the item and, only if so, the object key. It is called with the caller's own client. The service role is not used for playback. **Amends D35's last sentence:** audio files are signed by the server after the database's check, without a service-role read.
+4. **The copy out of `uploads/` is bound to the checked bytes** (`x-amz-copy-source-if-match` on the HEAD's ETag) and stores the sniffed `Content-Type`.
+5. **Accepted deviations from PLAN.md.** Playback keeps the Server Action seam (`getPlaybackUrl`) instead of `/api/audio/url`. Manual transcripts use the existing columns and `approve_transcript` (versioned by `updated_at`) instead of a `transcripts` table, so there is one approval path; past approved texts are not kept. The playback URL lives 300 seconds, and the player refreshes it 30 seconds early.
+
+**Reason.** The owner chose D24 over clearing the text, which had taken live transcripts down and was found in review (SECURITY-REVIEW.md §8 S-07). Points 2–4 close S-01, S-05 and S-02 of the same review.
+**Where:** `supabase/migrations/0010`–`0012`, `supabase/seed.sql`, `lib/backend/{content,playback,uploads}.ts`, `lib/r2.ts`, `lib/services/{admin,audio,visibility}.ts`, `lib/types.ts`; tests `lesson-upload-live`, `playback-progress-live`, `r2-copy`, `upload-tickets`, `transcripts`, `public-reads`, pgTAP 0010–0012. **Amends:** D35. **Keeps:** D24, D37.
+
 ## Conflicts also resolved
 
 | ID | Decision |

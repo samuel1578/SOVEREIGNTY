@@ -104,14 +104,14 @@ async function send(method: 'HEAD' | 'GET' | 'PUT' | 'DELETE', key: string, extr
   })
 }
 
-export type StoredObject = {size: number}
-/** The object's real size, or null when it isn't there. */
+export type StoredObject = {size: number; etag: string}
+/** The object's real size and ETag, or null when it isn't there. */
 export async function headObject(key: string): Promise<StoredObject | null> {
   const r = await send('HEAD', key)
   if (r.status === 404) return null
   if (!r.ok) throw new Error(`R2 HEAD ${r.status}`)
   const size = Number(r.headers.get('content-length'))
-  return {size: Number.isFinite(size) ? size : 0}
+  return {size: Number.isFinite(size) ? size : 0, etag: r.headers.get('etag') ?? ''}
 }
 
 /** At most `max` bytes; `needPartial` refuses a server that ignored the Range header instead of buffering the file. */
@@ -153,11 +153,22 @@ export const readHead = (key: string, max = 64 * 1024) => ranged(key, `bytes=0-$
 /** The last bytes of an object (an MP4 `moov`/`mvhd` is usually at the end). */
 export const readTail = (key: string, max = 128 * 1024) => ranged(key, `bytes=-${max}`, max, true)
 
-/** Server-side copy, used to move a verified object out of the staging prefix. */
-export async function copyObject(source: string, destination: string): Promise<void> {
+/**
+ * Server-side copy, used to move a verified object out of the staging prefix.
+ * SECURITY-REVIEW.md §8 S-02: the presigned PUT can be replayed until it expires, so the copy is bound to the ETag of
+ * the bytes that were checked (`x-amz-copy-source-if-match`): a swap after verification makes R2 refuse the copy (412).
+ * The stored Content-Type is replaced with the sniffed type, never the one the uploading browser sent.
+ */
+export async function copyObject(source: string, destination: string, verified: {etag: string; contentType: string}): Promise<void> {
+  if (!verified.etag) throw new Error('R2 COPY without an ETag')
   const c = r2()
   const from = `/${c.bucket}/${encodeKey(source)}`
-  const r = await send('PUT', destination, {'x-amz-copy-source': from})
+  const r = await send('PUT', destination, {
+    'x-amz-copy-source': from,
+    'x-amz-copy-source-if-match': verified.etag,
+    'x-amz-metadata-directive': 'REPLACE',
+    'content-type': verified.contentType,
+  })
   if (!r.ok) throw new Error(`R2 COPY ${r.status}`)
 }
 

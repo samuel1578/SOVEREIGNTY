@@ -121,7 +121,7 @@ export const saveLesson=(input:LessonInput)=>result(async()=>{
   if(store.lessons.some(x=>x.id!==id&&x.tierId===tierId&&x.slug===slug))throw new UserError('Another lesson in this tier already uses this address.')
   if(l){
     checkLive(l.status==='published',l,{tierId,moduleId,uploadKey,durationSeconds},['tierId','moduleId','uploadKey','durationSeconds'])
-    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptMd:undefined,transcriptDraftMd:undefined,transcriptStatus:'none'})})
+    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptStatus:l.transcriptDraftMd!=null?'draft':'none',...(l.transcriptMd!=null&&{transcriptReplaced:true})})})
   }else store.lessons.push({id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:'none',status:'draft',sortOrder:sortOrder??store.lessons.length})
   log('Saved',title)
 },LIVE)
@@ -181,7 +181,7 @@ export const approveTranscript=(id:string,md:string,version?:string)=>result(asy
   guard();const [itemId,text,v]=valid(args.approveTranscript,[id,md,version])
   if(!text.trim())throw new UserError(TRANSCRIPT_EMPTY)
   if(live())return content.approveTranscript(itemId,v)
-  const a=guardTranscript(itemId);if(a){a.transcriptMd=text;delete a.transcriptDraftMd;a.transcriptStatus='approved'}log('approved a transcript',itemId)
+  const a=guardTranscript(itemId);if(a){a.transcriptMd=text;delete a.transcriptDraftMd;a.transcriptStatus='approved';if('transcriptReplaced' in a)delete a.transcriptReplaced}log('approved a transcript',itemId)
 },LIVE)
 /** Sprint 5.9a - owner only: throw away a pending draft without touching the approved text. The version is the one the
  *  screen loaded, so a stale screen cannot discard someone else's newer draft. */
@@ -191,7 +191,8 @@ export const discardTranscript=(id:string,version?:string)=>result(async()=>{
   const a=guardTranscript(itemId);if(!a)throw new UserError(MISSING)
   if(a.transcriptDraftMd==null)throw new UserError('There is no draft to discard.')
   delete a.transcriptDraftMd
-  a.transcriptStatus=a.transcriptMd?.trim()?'approved':'none'
+  // D47: approved text survives a replaced file (D24) but is not approved for the new audio.
+  a.transcriptStatus=a.transcriptMd?.trim()&&!('transcriptReplaced' in a&&a.transcriptReplaced)?'approved':'none'
   log('Discarded a transcript draft',itemId)
   return undefined
 },LIVE)

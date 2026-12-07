@@ -48,6 +48,46 @@ export type Database = {
         }
         Relationships: []
       }
+      audio_progress: {
+        Row: {
+          completed_at: string | null
+          position_seconds: number
+          track_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          position_seconds?: number
+          track_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          position_seconds?: number
+          track_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audio_progress_track_id_fkey"
+            columns: ["track_id"]
+            isOneToOne: false
+            referencedRelation: "audio_tracks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audio_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audio_tracks: {
         Row: {
           category_id: string
@@ -768,6 +808,54 @@ export type Database = {
           },
         ]
       }
+      upload_tickets: {
+        Row: {
+          created_at: string
+          created_by: string
+          declared_mime: string
+          declared_size: number
+          expires_at: string
+          id: string
+          original_name: string
+          r2_key: string
+          upload_key: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          declared_mime: string
+          declared_size: number
+          expires_at?: string
+          id?: string
+          original_name: string
+          r2_key: string
+          upload_key: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          declared_mime?: string
+          declared_size?: number
+          expires_at?: string
+          id?: string
+          original_name?: string
+          r2_key?: string
+          upload_key?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_tickets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       lessons_public: {
@@ -927,7 +1015,20 @@ export type Database = {
         Args: { item: string; kind: string; version: string }
         Returns: string
       }
+      claim_upload_ticket: {
+        Args: { ticket: string }
+        Returns: {
+          declared_mime: string
+          declared_size: number
+          original_name: string
+          r2_key: string
+        }[]
+      }
       discard_page: { Args: { copy_page: string }; Returns: string[] }
+      discard_transcript: {
+        Args: { item: string; kind: string; version: string }
+        Returns: string
+      }
       end_sessions: { Args: { target: string }; Returns: number }
       lesson_transcript: { Args: { lesson: string }; Returns: string }
       merge_site_setting: {
@@ -935,6 +1036,13 @@ export type Database = {
         Returns: undefined
       }
       note_staff_device: { Args: { fingerprint: string }; Returns: string }
+      playback_key: {
+        Args: { item: string; kind: string }
+        Returns: {
+          allowed: boolean
+          object_key: string
+        }[]
+      }
       publish_page: { Args: { copy_page: string }; Returns: string[] }
       rate_limit_hit: {
         Args: { key: string; max: number; window_seconds: number }

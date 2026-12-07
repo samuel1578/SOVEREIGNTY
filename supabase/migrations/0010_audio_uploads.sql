@@ -6,7 +6,9 @@
 --           checks the stored object (HEAD + magic bytes), copies it to its final `audio/` key and deletes the
 --           staging object. A key that was never issued, was issued to someone else, expired or was already
 --           used is refused.
--- Requires: 0000-0005 (private.is_staff, profiles). Independent of 0006-0009.
+-- Requires: 0000-0005 (private.is_staff, profiles, lessons, audio_tracks). Independent of 0006-0009.
+-- Content : lessons.r2_key and audio_tracks.r2_key become unique, and an API role may set one only to the key of a
+--           ticket it claimed itself that no other row uses (trg_20_r2_key, SECURITY-REVIEW.md §8 S-01).
 -- Re-run  : safe (create table if not exists, create or replace function, drop policy if exists, idempotent
 --           grants/indexes).
 -- Rollback: supabase/rollback/0010_audio_uploads.down.sql
@@ -96,5 +98,57 @@ end
 $$;
 revoke all on function public.claim_upload_ticket(uuid) from public, anon;
 grant execute on function public.claim_upload_ticket(uuid) to authenticated;
+
+-- ---------- An object key on a content row comes only from the caller's own claimed ticket ------------------
+-- SECURITY-REVIEW.md §8 S-01. `authenticated` has INSERT/UPDATE on lessons and audio_tracks (0004), and guard_content
+-- protects r2_key only on live rows. Without this, staff could point a draft row at another item's object through the
+-- Data API, and the app's clean-up (removeAudio, a replaced lesson file) would then delete that object. So: one object
+-- belongs to one row, and only the person who claimed its ticket may attach it. The service role and the database owner
+-- (fixtures, jobs) are not checked, as in guard_content.
+create unique index if not exists lessons_r2_key_unique on public.lessons (r2_key) where r2_key is not null;
+create unique index if not exists audio_tracks_r2_key_unique on public.audio_tracks (r2_key) where r2_key is not null;
+
+-- Security definer: the caller may not read r2_key on either table (D35), and must not see other people's tickets.
+create or replace function private.r2_key_attachable(object_key text, row_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+      select 1 from public.upload_tickets t
+      where t.r2_key = object_key and t.created_by = (select auth.uid()) and t.used_at is not null)
+    and not exists (select 1 from public.lessons l where l.r2_key = object_key and l.id <> row_id)
+    and not exists (select 1 from public.audio_tracks a where a.r2_key = object_key and a.id <> row_id)
+$$;
+revoke all on function private.r2_key_attachable(text, uuid) from public, anon;
+grant execute on function private.r2_key_attachable(text, uuid) to authenticated;
+
+-- Security invoker on purpose (like guard_content): current_user is the caller's role.
+create or replace function private.guard_r2_key()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if current_user not in ('anon', 'authenticated') then
+    return new;
+  end if;
+  if new.r2_key is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.r2_key is not distinct from old.r2_key then
+      return new;
+    end if;
+  end if;
+  if not private.r2_key_attachable(new.r2_key, new.id) then
+    raise exception 'This upload link has expired or was already used. Please upload the file again.'
+      using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+revoke all on function private.guard_r2_key() from public, anon, authenticated;
+
+drop trigger if exists trg_20_r2_key on public.lessons;
+create trigger trg_20_r2_key before insert or update of r2_key on public.lessons
+  for each row execute function private.guard_r2_key();
+drop trigger if exists trg_20_r2_key on public.audio_tracks;
+create trigger trg_20_r2_key before insert or update of r2_key on public.audio_tracks
+  for each row execute function private.guard_r2_key();
 
 insert into private.schema_migrations (version) values ('0010') on conflict (version) do nothing;

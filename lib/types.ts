@@ -29,6 +29,9 @@ export interface CourseModule { id: string; tierId: string; title: string; descr
 export interface Lesson {
   id: string; slug: string; tierId: string; moduleId: string; title: string; summary: string
   durationSeconds: number; isPreview: boolean; transcriptMd?: string; transcriptDraftMd?: string; transcriptStatus: TranscriptStatus
+  /** Staff only. The audio was replaced after `transcriptMd` was approved: the text stays public (D24) but must be
+   *  approved again before the lesson can be republished, and discarding a draft can't re-approve it (D47). */
+  transcriptReplaced?: boolean
   status: ContentStatus; sortOrder: number
   /** Staff only, mocks off: updated_at as stored, for approving the transcript by version (R-05). */
   version?: string

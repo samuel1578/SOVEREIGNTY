@@ -8,7 +8,7 @@ import {mocksOn} from '../runtime-target'
 import {catalogAudio,need} from './catalog'
 import {limit} from '../rate-limit'
 import {presignGet} from '../r2'
-import {playbackAllowed,playbackKey} from '../backend/playback'
+import {playbackKey} from '../backend/playback'
 // PLAN.md Sprint 5.5c (D6, D46) — with mocks on, the sample store as before. With mocks off, the cached public catalogue:
 // published categories and tracks, approved transcripts only. Drafts are the admin's (getWorkspace), so `includeDrafts`
 // has no effect with mocks off.
@@ -34,19 +34,19 @@ export const getAudio=(slug:string)=>result(async()=>{
   if(live())return need(await catalogAudio()).audio.find(a=>a.slug===slug)??null
   const a=store.audio.find(a=>a.slug===slug&&a.status==='published');return a?publicTranscript(a,true):null
 },LIVE)
-// Sprint 5.10 (B3c; S4.P3; D35/D37) — a playback URL is a short-lived presigned R2 GET. The database answers
-// `playback_allowed()` for this caller first (preview or owned lesson, staff, or published free audio); only then does
-// the service role read `r2_key` and sign. The URL is never cached, logged or stored; the browser holds it for about
+// Sprint 5.10 (B3c; S4.P3; D35/D37/D47) — a playback URL is a short-lived presigned R2 GET. One database call,
+// `playback_key()` as this caller, says whether they may play the item (preview or owned lesson, staff, or published
+// free audio) and, only if so, which object to sign. No service-role read (SECURITY-REVIEW.md §8 S-05). The URL is never cached, logged or stored; the browser holds it for about
 // five minutes and the player asks again before it lapses. With mocks on, the sample file as before.
 export const getPlaybackUrl=(input:{kind:'audio'|'lesson';id:string})=>result(async()=>{
   const [{kind,id}]=valid(args.getPlaybackUrl,[input])
   const who=mocksOn()?identity():(actor()?.member.id??clientIp()??'anonymous')
   await limit('playback',[who])
   if(live()){
-    if(!(await playbackAllowed(kind,id)))throw new UserError('Members only')
-    const key=await playbackKey(kind,id)
-    if(!key)throw new UserError('This audio isn’t ready yet.')
-    return presignGet(key)
+    const p=await playbackKey(kind,id)
+    if(!p.allowed)throw new UserError('Members only')
+    if(!p.key)throw new UserError('This audio isn’t ready yet.')
+    return presignGet(p.key)
   }
   const a=kind==='audio'?store.audio.find(x=>x.id===id):store.lessons.find(x=>x.id===id)
   const open=!!a&&('tierId' in a?lessonVisible(a)&&(a.isPreview||ownsTier(a.tierId)):a.status==='published')

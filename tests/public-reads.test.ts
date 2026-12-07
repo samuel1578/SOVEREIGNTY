@@ -136,11 +136,11 @@ describe('F-02 a live transcript stays live while it is edited', ()=>{
     expect(await list('assistant')).toContain('DRAFT-TEXT')
     for(const id of ['visitor','member'] as const)expect(await list(id)).not.toContain('DRAFT-TEXT')
   })
-  it('replacing the audio resets the transcript; old text is never approved for new audio',async()=>{
+  it('replacing the audio of a live lesson keeps the approved text until a new one is approved',async()=>{
     const {id,tierId,moduleId,title,summary}=lesson()
     ok(await as('owner',()=>admin.saveLesson({id,tierId,moduleId,title,summary,uploadKey:crypto.randomUUID(),durationSeconds:70})))
     const read=async()=>ok(await as('visitor',()=>courses.getLesson('tier-1','trial-lesson')))
-    expect(lesson().transcriptStatus).toBe('none');expect((await read())?.transcriptMd).toBeUndefined()
+    expect(lesson().transcriptStatus).toBe('none');expect((await read())?.transcriptMd).toBe('APPROVED')
     ok(await as('owner',()=>admin.approveTranscript('l1','NEW')));expect((await read())?.transcriptMd).toBe('NEW')
   })
   it('paid text stays behind the entitlement',async()=>{

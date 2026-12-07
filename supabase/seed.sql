@@ -44,3 +44,10 @@ insert into public.lessons (id, module_id, tier_id, slug, title, summary, durati
   ('5eed0000-0000-4000-8000-1e5500000003', '5eed0000-0000-4000-8000-30d000000002', '5eed0000-0000-4000-8000-7e7100000001', 'lesson-3',     'Coming soon',    '[Summary]', 1200, false, 'published', 'none',     null,           2),
   ('5eed0000-0000-4000-8000-1e5500000004', '5eed0000-0000-4000-8000-30d000000002', '5eed0000-0000-4000-8000-7e7100000001', 'lesson-4',     'Coming soon',    '[Summary]', 780,  false, 'draft',     'none',     null,           3)
 on conflict (id) do nothing;
+
+-- D47: approved text carries its approval stamp; approved text with no stamp means "audio replaced since approval".
+-- Only the seed's own rows (fixed ids), only where the stamp is missing; re-running changes nothing further.
+update public.audio_tracks set transcript_approved_at = created_at
+ where id::text like '5eed0000-%' and transcript_md is not null and transcript_approved_at is null;
+update public.lessons set transcript_approved_at = created_at
+ where id::text like '5eed0000-%' and transcript_md is not null and transcript_approved_at is null;

@@ -74,9 +74,11 @@ export async function verifyUpload(id: string): Promise<VerifiedUpload> {
   let mime: AudioMime
   let sizeBytes: number
   let durationSeconds: number
+  let etag: string
   try {
     const head = await headObject(staging)
     if (!head) throw new UserError(UPLOAD_GONE)
+    etag = head.etag
     if (head.size < 1 || head.size > MAX_UPLOAD_BYTES) throw new UserError(UPLOAD_ERRORS.size)
     const start = await readHead(staging)
     if (!start) throw new UserError(UPLOAD_GONE)
@@ -93,7 +95,8 @@ export async function verifyUpload(id: string): Promise<VerifiedUpload> {
   }
 
   try {
-    await copyObject(staging, ticket.r2_key)
+    // Bound to the bytes just checked, and stored with their real type (SECURITY-REVIEW.md §8 S-02).
+    await copyObject(staging, ticket.r2_key, {etag, contentType: mime})
   } catch (e) {
     await deleteObject(staging).catch(() => {})
     throw e

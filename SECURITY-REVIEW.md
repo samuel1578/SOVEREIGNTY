@@ -2,7 +2,7 @@
 
 **Date:** 30 November 2026. **Reviewed:** working tree on `main` @ `219c220`, including the uncommitted Phase 3 and Phase 4 changes.
 
-**Update, 30 November 2026.** F-01 to F-09, F-12, F-13 and F-18 are fixed; see the Status column in section 2. Verdicts (a) and (b) below describe the code before the fixes. The independent re-read (PLAN.md Sprint 4.5) was done on 4 December 2026; see section 7. Its one High finding (R-01) is fixed and tested.
+**Update, 30 November 2026.** F-01 to F-09, F-12, F-13 and F-18 are fixed; see the Status column in section 2. Verdicts (a) and (b) below describe the code before the fixes. The independent re-read (PLAN.md Sprint 4.5) was done on 4 December 2026; see section 7. Its one High finding (R-01) is fixed and tested. The review of Sprints 5.8–5.10 (7 December 2026) is section 8.
 
 **Independence.** The reviewer wrote the Sprint 4.1–4.3 code (media service, upload contract, mock image route, Images screens) in the same session. That part is a self-review, and three findings below (F-05, F-06, F-11) are the reviewer's own mistakes. Have someone else re-read `lib/services/media.ts` before Phase 5.
 
@@ -636,3 +636,97 @@ Before any Supabase, R2 or Stripe code is written:
 ### 7.3 Gate result
 
 PLAN.md Sprint 4.5 acceptance: findings are written down with attack paths, and **every High finding (R-01) is fixed and has a regression test.** The gate is **passed** for starting Phase 5. Most of the items still open in section 6 are scheduled inside Phase 5 itself (5.1, 5.2, 5.4, 5.5, 5.6, 5.11), and each phase must close its own before it is marked done.
+
+## 8. Review of Sprints 5.8, 5.9a and 5.10 (and the generated-types chore), 7 December 2026
+
+**Reviewer and scope.** A fresh session that did not write the code. It reviewed the uncommitted work on `main` after `ea18590`: the generated row types in `lib/backend/*`, then 5.8 (R2 upload), 5.9a (manual transcripts) and 5.10 (signed playback and progress), checked against PLAN.md §3 and §5 and DECISIONS D24–D46. It read in full: migrations 0010–0012 with their rollbacks and pgTAP files, `lib/sigv4.ts`, `lib/r2.ts`, `lib/backend/{uploads,playback,content,catalog}.ts`, `lib/services/{admin,audio,member}.ts`, `lib/transcript.ts`, `lib/upload-client.ts`, `app/api/progress/route.ts` and the changes to existing tests. It skimmed the UI changes in `components/`. The SQL has **not** been run yet (👤 DEV). The pgTAP results below are as written, not as executed.
+
+**Method.** *Read* means confirmed from the code. *Tested* means a vitest or pgTAP regression now covers it. For the vitest regressions, each fix was undone on purpose: the new test failed on its own assertion, then passed with the fix restored (§8.4).
+
+### 8.1 Findings
+
+| ID | Severity | Task | File | Issue | Status |
+|---|---|---|---|---|---|
+| S-01 | **Medium** | 5.8 | `supabase/migrations/0010_audio_uploads.sql`, `lib/backend/content.ts` | Staff can point a content row at another item's object, and the app's clean-up then deletes that object | **Fixed.** `trg_20_r2_key` and unique `r2_key`; pgTAP 0010 (+7) |
+| S-02 | **Medium** | 5.8 | `lib/r2.ts`, `lib/backend/uploads.ts` | The verified bytes can be swapped before the copy, and the stored Content-Type is whatever the browser sent | **Fixed.** `tests/r2-copy.test.ts`, `tests/upload-tickets.test.ts` ("S-02") |
+| S-03 | Low | 5.8 | `0010` (`upload_tickets` insert policy) | A ticket inserted directly through the Data API sets its own `created_at`, `used_at` and key pair | Open |
+| S-04 | Low | 5.8 | `lib/services/admin.ts` (`requestUpload`) | No rate limit on issuing upload tickets (§5 "Presign endpoints") | Open |
+| S-05 | Low | 5.10 | `lib/backend/playback.ts` | Permission came from one RPC, then the key from a separate service-role read | **Fixed** (owner's instruction): `public.playback_key()`; `tests/playback-progress-live.test.ts`, pgTAP 0012 (+3) |
+| S-06 | **Medium** (integrity) | 5.10 | `lib/backend/catalog.ts` | Every progress save that wasn't the last one cleared `completed_at`, so replaying a finished lesson un-finished it | **Fixed.** `tests/playback-progress-live.test.ts` ("S-06") |
+| S-07 | **Medium** (decision) | 5.9a | `lib/backend/content.ts`, `lib/services/admin.ts`, `tests/public-reads.test.ts` | Replacing a live lesson's file deleted its public approved transcript, against D24, and the F-02 test was rewritten to match | **Fixed** per the owner's decision (D47). Tests: `tests/lesson-upload-live.test.ts`, `tests/transcripts.test.ts` ("D47"), F-02 test restored, pgTAP 0011 (+2) |
+| S-08 | **Medium** (assurance) | 5.9a | `supabase/tests/0011_manual_transcripts.test.sql` | A missing `)` made the file a syntax error, so none of its 19 assertions (owner-only discard included) could ever have run | **Fixed** |
+| S-09 | Low | 5.10 | `lib/services/audio.ts` (`getPlaybackUrl`) | With no client address, the playback limit falls back to one shared `anonymous` key, which D36 rules out | Open |
+| S-10 | Low | 5.8 | `lib/env.ts` | `BACKEND_SPRINT` 5.8 also makes `R2_BUCKET_IMAGES` required, but 5.6 (images) is still mock-only | Open |
+| S-11 | Info | 5.9a | `lib/transcript.ts:1` | The header comment has a mis-encoded dash (`�?"`) | Open |
+| S-12 | Info | 5.8, 5.9a | `components/admin/audio.tsx`, `lib/services/admin.ts` | Mock-only leftovers: the demo still says "Creating transcript…", and the mock `regenerateTranscript` still passes through `processing` (5.9b) | Open |
+| S-13 | Info | 5.8 | R2 dashboard (👤) | Upload needs CORS on the audio bucket (PUT with `content-length` from the site's origin, GET for playback) and a lifecycle rule deleting `uploads/` after one day. Neither is in code | 👤 before testing 5.8 in DEV |
+
+**S-01. One object, one row (Medium). Read; tested in pgTAP.**
+- *Cause.* `authenticated` has INSERT and UPDATE on every column of `lessons` and `audio_tracks` (0004). `guard_content` protects `r2_key` only on **live** rows. 5.8 added clean-up that deletes R2 objects by the key stored on a row: `removeAudio` deletes the row's object, and `saveLesson` with a new file deletes the "previous" object.
+- *Attack path (assistant alone).* An assistant reads a live paid lesson's `r2_key` through `admin_lessons()` (staff may). Through the Data API with their own session, they set a **draft** lesson's `r2_key` to that key; the guard allows it because the row is not live. They then upload any file to the draft lesson in Admin → Courses. `saveLesson` reads `previous` = the live lesson's key and deletes it after the write. The paid lesson's audio is gone, though only the owner may change live audio. A variant: a draft audio row pointing at the key, deleted later by the owner, does the same.
+- *Fix.* 0010 adds unique partial indexes on `r2_key` in both tables. The trigger `trg_20_r2_key` (insert, or update of `r2_key`) lets an API role set a key only when the caller claimed the matching ticket themselves and no other row uses it. The check is the security-definer `private.r2_key_attachable`. The service role and the database owner are exempt, as in `guard_content`. The upload flow already satisfies the rule, so the app is unchanged.
+- *Tests.* pgTAP 0010 adds 7 cases: pointing a draft lesson at a live lesson's key is refused; a key no ticket issued is refused; an unclaimed ticket is refused; one's own claimed ticket is allowed; a key already in use is refused; someone else's claimed ticket is refused; and the indexes exist.
+
+**S-02. Copy what was checked, with the type that was sniffed (Medium). Read; tested.**
+- *Cause.* The presigned PUT can be replayed until it expires (15 minutes). `verifyUpload` HEADs and sniffs `uploads/<id>`, then copies it to `audio/<id>` in a separate request. `Content-Type` is not signed, so the object keeps whatever type the browser sent.
+- *Attack path (staff).* Upload a valid MP3 of N bytes. While the server is checking it, PUT N bytes of anything else (HTML, for example) to the same URL. `content-length` only fixes the size. The copy then takes the new bytes, and the object can carry `Content-Type: text/html`. Playback URLs are served by R2's own host, not the site's, so this is not script on the site. But it breaks the "only sniffed audio is stored" rule. This is the same class as F-05.
+- *Fix.* `headObject` returns the ETag. `copyObject` now requires it and sends `x-amz-copy-source-if-match`, so a swap makes R2 answer 412 and the staging object is deleted. It also sends `x-amz-metadata-directive: REPLACE` with the sniffed `content-type`. All of these headers are signed.
+- *Needs verification (👤 DEV).* Cloudflare lists both copy headers as supported. The first real upload in DEV confirms it. A 4xx on "confirm" would point here.
+
+**S-03. Tickets made by hand (Low). Read.** The insert policy checks only `created_by` and the staff role. A staff member calling the Data API directly can set `created_at` far in the future, which makes the six-hour cap meaningless. They can also pre-set `used_at` and pick the key pair; the 0010 pgTAP file itself inserts a past `created_at`. There is little impact once S-01 is fixed. Only `createTicket` mints a presigned URL, at insert time, valid 15 minutes. A hand-made ticket can't attach a key already used by another row. *Fix later:* insert through a security-definer `create_upload_ticket(name, mime, size)`, or a BEFORE INSERT trigger that sets `created_at = now()`, `used_at = null`, and keys derived from `id`.
+
+**S-04. Ticket issuing is unlimited (Low). Read.** `requestUpload` is staff-only, but every call inserts a row and signs a URL. PLAN.md §5 lists presign endpoints under rate limiting. Add a `limit('upload', [staffId])` when 5.6 adds the image presign limit.
+
+**S-05. Permission and key in one call (Low). Read; tested.** Before the fix, `getPlaybackUrl` asked `playback_allowed()` as the caller, then read `r2_key` with the service role. That put RLS-bypassing credentials on every visitor's playback request, and the two calls could disagree. Nothing was exploitable, because the gate ran first. But D37 keeps the service role for work no signed-in person does. *Fix:* 0012's `public.playback_key(kind, item)` (security definer, `search_path = ''`) returns `(allowed, object_key)` in one call as the caller. The key is null unless allowed. `playback_allowed` is dropped, and `lib/backend/playback.ts` no longer imports the service client. Returning the key to a caller who may play the item adds nothing, because the presigned URL path contains the same key. Recorded in D47 (amends D35's last sentence).
+
+**S-06. Replays un-finished lessons (Medium, integrity). Read; tested.** `saveLessonProgress` and `saveAudioProgress` upserted `completed_at: null` on every position save. A member who finished a lesson and played it again lost the completion: My library's counts dropped, and "continue listening" offered it again. The mock never clears a completion. *Fix:* `completed_at` is sent only when the listen ends; the upsert updates only the columns it sends.
+
+**S-07. D24 and the replaced file (Medium, decision). Read; tested.** 5.9a cleared `transcript_md` when a lesson's file was replaced. That took a live lesson's public transcript down at once, left a published lesson without one, and rewrote the F-02 test in `tests/public-reads.test.ts` to expect it. D24 says the old approved text stays until a new one is approved. PLAN.md 5.9a only says that discarding a draft must not re-approve old text for new audio. The owner chose D24 (D47). *Fix:* a replaced file keeps `transcript_md` and the draft, and clears only `transcript_approved_at`/`_by`. The status becomes `draft` if a draft exists, else `none`. `discard_transcript` (0011) returns to `approved` only when approved text **and** its stamp exist. 0011 stamps legacy approved text once, and the seed stamps its own rows, so "text without a stamp" means only "replaced since approval". The mock mirrors this with `transcriptReplaced`, which `publicTranscript` strips.
+
+**S-08. The 0011 pgTAP file could not run (Medium, assurance). Read.** `'with no approved text the item goes back to none';` closed the line without closing `is(`. The worklog reported 19 passing pgTAP assertions, but this file had never been run. That is expected, since there was no DEV project, but it means no owner-only discard check had ever executed.
+
+**S-09. A shared bucket for callers with no address (Low). Read.** `getPlaybackUrl` limits by member id, else client address, else the literal `'anonymous'`. D36 removed exactly that shared "unknown" count, because one caller can use it up for everyone else without an address. In production, the address comes from `TRUSTED_PROXY_HOPS`, so this matters only if the proxy setup is wrong. Fix: with no address and no session, skip the limit (as D36 does for sign-up) or refuse.
+
+**S-10. Images bucket required early (Low). Read.** D31 makes a variable required once `BACKEND_SPRINT` reaches its sprint. Raising it to 5.8 also crosses 5.6, so production must set `R2_BUCKET_IMAGES` before any image code uses it. Harmless, but the owner should know when setting up the host.
+
+### 8.2 Plan and decision deviations (beyond S-07)
+
+- **`/api/audio/url` → Server Action.** PLAN.md 5.10 names a route. The existing `app/actions/audio.ts` → `getPlaybackUrl` seam is kept, with the same check, limit and expiry. A second public path would duplicate the gate. Accepted; recorded in D47.
+- **No `transcripts` version table.** PLAN.md 5.9a asks for one. The existing columns (`transcript_md`, `transcript_draft_md`, stamps, `updated_at` as the version) and `approve_transcript` (0008) already give draft/approved separation and approval by version. A table would add a second approval path. Accepted; recorded in D47. History of past approved texts is not kept; add it if she asks.
+- **`.docx` left out.** Allowed by PLAN.md 5.9a.
+- **Playback URL 300 s.** "About 5 minutes", as PLAN.md 5.10 says. It supersedes the roadmap's 10/30 minutes.
+
+### 8.3 Rules that held
+
+- **SigV4.** `lib/sigv4.ts` reproduces both published AWS vectors: the S3 query-string presign example (`aeeed9bb…f604d404`) and the AWS4 test-suite `get-vanilla` Authorization line (`5fa00fa3…763fbf31`). Both signature values match the published ones. The secret is never in a URL or an error. Signed requests use `redirect: 'manual'`. A missing variable is named, never printed.
+- **Ticket window.** The URL lives 15 minutes; S3 and R2 check expiry when a request starts, so a long upload that began in time finishes. The ticket lives 6 hours, capped by a check constraint. `content-length` is signed into the PUT, and the HEAD check is still the source of truth.
+- **Claim.** One atomic UPDATE in a security-definer function with `search_path = ''` and a staff check first. Never-issued, someone else's, expired and used tickets all get the same `RT410` refusal. There is no UPDATE or DELETE grant on tickets.
+- **Clean-up on every failure path.** A failed HEAD, size check, sniff, probe or copy deletes the staging object. A refused category or insert (`addAudioFromUpload`) and a refused lesson write (`saveLesson`) delete the new final object. The previous object is deleted only after the row points at the new one. A failed final staging delete is left to the lifecycle rule (S-13).
+- **Category picker.** The chosen id is checked to exist with the uploader's own client, and the insert still needs `write_content` through RLS. A refused category removes the verified object.
+- **Security-definer functions.** `claim_upload_ticket`, `discard_transcript`, `can_play_audio`, `playback_key` and `r2_key_attachable` all set `search_path = ''`, check the role first where one applies, and revoke `execute` from `public` (and `anon` where it isn't needed). `guard_r2_key` is security invoker on purpose, like `guard_content`.
+- **Discard is owner-only** in three places: the service (`guard(true)`), the SQL (`private.is_owner()`) and the action table (`tests/admin-guards.test.ts`). An assistant is refused even on unpublished items.
+- **UTF-8.** `TextDecoder('utf-8', {fatal: true})` refuses invalid bytes and never substitutes U+FFFD. Pasted text with an unpaired surrogate or a NUL is refused. Size caps are 1 MB and 200,000 characters. The file is read on the server, not trusted from the browser.
+- **Transcript rendering.** Public text still goes through `Article` → `react-markdown` + `rehype-sanitize`. Raw HTML is never rendered.
+- **Progress** is written with the member's own client (D37). RLS re-checks `can_play_lesson` / `can_play_audio` on insert and update. `/api/progress` accepts exactly one of `lessonId` or `audioId` and keeps its 1 KB cap and session-first order.
+- **D37.** After S-05, nothing in 5.8–5.10 uses the service role.
+- **Generated types.** A type-only change: no query, filter or write changed. `settings.ts`'s `object()` keeps the old "not an object → empty" behaviour.
+
+### 8.4 Changes to test files
+
+**Existing test files (in HEAD) changed by 5.8–5.10:**
+
+| File | Task | Change | Justified? |
+|---|---|---|---|
+| `tests/env.test.ts` | 5.8 | **ADDED**: the six R2 names join the required list, and their made-up values join the complete-environment call. Nothing removed or loosened | Yes. D31, `BACKEND_SPRINT` 5.8 |
+| `tests/health.test.ts` | 5.8 | **ADDED**: six R2 stubs before the 200 check | Yes. Same contract |
+| `tests/admin-guards.test.ts` | 5.9a | **ADDED**: `readTranscriptFile: 'staff'` and `discardTranscript: 'owner'` in the existing role-map line. No classification changed | Yes. F-22: the table must cover every action |
+| `tests/content-live.test.ts` | 5.9a | **MODIFIED** fixture: the `admin_lessons` row gains `r2_key` | Yes. Publishing now also needs the audio file (PLAN.md 5.9a publish blockers) |
+| `tests/public-reads.test.ts` | 5.9a | **MODIFIED**: (a) `processing` → `none` on two lines; (b) the D24 assertion was inverted (text gone after replacement) and the test renamed | (a) yes, PLAN.md 5.9a "never Processing". (b) **no**: it removed a decision's test without a decision. **Reverted in this review** (S-07). Net change from HEAD is now (a) only |
+
+**New test files from the batch, changed in this review:** `tests/upload-tickets.test.ts` (the mock HEAD returns an ETag, the mock copy records what it was bound to, plus one new S-02 test); `tests/transcripts.test.ts` (the upload test now expects D24's kept text and draft, plus one new D47 test); pgTAP 0010 (+7), 0011 (syntax fix, an approval stamp on the audio fixture, +2), 0012 (`playback_allowed` → `playback_key`, +3). **New in this review:** `tests/r2-copy.test.ts`, `tests/playback-progress-live.test.ts`, `tests/lesson-upload-live.test.ts`.
+
+**Break checks.** For each vitest regression, the pre-review source files were put back, the regression tests were run, and the fixed files were restored (then re-run: 87/87 pass). S-02 (`lib/r2.ts`, `lib/backend/uploads.ts`): 3 failed. S-05 (`lib/backend/playback.ts`, `lib/services/audio.ts`): 2 failed. S-06 (`lib/backend/catalog.ts`): 2 failed. S-07 (`lib/backend/content.ts`, `lib/services/{admin,visibility}.ts`): 4 failed. Each failed on its own assertion. The pgTAP additions can only be checked in DEV.
+
+### 8.5 Result
+
+Every Medium finding (S-01, S-02, S-06, S-07, S-08) is fixed with a regression test. S-05 is fixed as instructed. There are no High findings. S-03, S-04, S-09 and S-10 (Low) and S-11 to S-13 (Info) are open and recorded here. The gate for committing is DEV: 0010 → 0011 → 0012, each followed by its pgTAP file, must pass.
