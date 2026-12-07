@@ -59,6 +59,9 @@ function createStore(){
     access:Object.assign(dict<string[]>(),{member:['tier-1'],empty:[] as string[]}),
     progress:Object.assign(dict<number>(),{'member:l1':24}),
     completed:dict<boolean>(),
+    /** Sprint 5.10 — free-audio positions, keyed `${identity}:${trackId}` like lessons. */
+    audioProgress:dict<number>(),
+    audioCompleted:dict<boolean>(),
     /** PLAN.md Sprint 5.5b (D39) — site copy edits, as public.site_copy holds them (mocks on). Empty = the code defaults. */
     copy:dict<MockCopyRow>(),
     copyRevisions:[] as {id:number;key:string;page:string;value:string|null;publishedBy:string;publishedAt:string}[],

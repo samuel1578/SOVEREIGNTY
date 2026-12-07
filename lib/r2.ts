@@ -1,0 +1,168 @@
+import 'server-only'
+import {requireEnv} from './env'
+import {PLAYBACK_SECONDS} from './playback'
+import {amzDate, encodeKey, presignUrl, signRequest, UNSIGNED} from './sigv4'
+
+// PLAN.md Sprint 5.8 — R2 speaks the S3 API, so it is signed here with node:crypto instead of adding an SDK.
+// The browser gets exactly one thing from this file: a presigned PUT for one staging key, valid for 15 minutes and
+// bound to the declared byte length. HEAD, ranged GET, copy and delete are server-only and signed call by call.
+// Credentials come from lib/env.ts; no value is ever logged or included in an error.
+
+const REGION = 'auto'
+const SERVICE = 's3'
+/** The browser's URL window. The upload ticket lives longer (six hours, 0010), so a slow upload can still be confirmed. */
+const PRESIGN_SECONDS = 900
+// Sprint 5.10 — a playback URL is a presigned GET for one object, valid for PLAYBACK_SECONDS (lib/playback.ts).
+// That is long enough to start a track and for the first range requests, and short enough that a copied URL is not
+// a permanent key. The player asks again before it lapses (components/player.tsx).
+
+type R2 = {endpoint: string; host: string; bucket: string; accessKey: string; secretKey: string}
+
+/** The five required variables (D31). `requireEnv` throws an `EnvError` naming the missing one, never a value. */
+function r2(): R2 {
+  const endpoint = requireEnv('R2_ENDPOINT').replace(/\/+$/, '')
+  // Read as well as used through the endpoint: the contract checks each variable on its own.
+  requireEnv('R2_ACCOUNT_ID')
+  const url = new URL(endpoint)
+  return {
+    endpoint,
+    host: url.host,
+    bucket: requireEnv('R2_BUCKET_AUDIO'),
+    accessKey: requireEnv('R2_ACCESS_KEY_ID'),
+    secretKey: requireEnv('R2_SECRET_ACCESS_KEY'),
+  }
+}
+
+/**
+ * A presigned PUT for one staging key. `contentLength` is signed into the URL, so R2 refuses a body of any other
+ * size; the browser sends the File unchanged and XHR sets Content-Length from its byte length. The declared size
+ * already passed the 300 MB check in the server action, and the stored object is measured again after upload.
+ */
+export function presignPut(key: string, contentLength: number, expiresSeconds = PRESIGN_SECONDS): string {
+  const c = r2()
+  return presignUrl({
+    method: 'PUT',
+    origin: c.endpoint,
+    host: c.host,
+    path: `/${c.bucket}/${encodeKey(key)}`,
+    headers: {'content-length': String(contentLength)},
+    region: REGION,
+    service: SERVICE,
+    accessKey: c.accessKey,
+    secretKey: c.secretKey,
+    date: new Date(),
+    expiresSeconds,
+  })
+}
+
+/**
+ * A presigned GET for one stored object (Sprint 5.10). The caller has already confirmed, in the database, that this
+ * person may play the item; this function only signs. `response-content-disposition=inline` and a fixed expiry are
+ * part of the signature, so the browser can stream but not ask R2 for a different disposition.
+ */
+export function presignGet(key: string, expiresSeconds = PLAYBACK_SECONDS): string {
+  const c = r2()
+  return presignUrl({
+    method: 'GET',
+    origin: c.endpoint,
+    host: c.host,
+    path: `/${c.bucket}/${encodeKey(key)}`,
+    headers: {},
+    extraQuery: {'response-content-disposition': 'inline'},
+    region: REGION,
+    service: SERVICE,
+    accessKey: c.accessKey,
+    secretKey: c.secretKey,
+    date: new Date(),
+    expiresSeconds,
+  })
+}
+
+/** One signed request. `extra` headers take part in the signature, so the server must receive exactly these values. */
+async function send(method: 'HEAD' | 'GET' | 'PUT' | 'DELETE', key: string, extra: Record<string, string> = {}): Promise<Response> {
+  const c = r2()
+  const date = new Date()
+  const path = `/${c.bucket}/${encodeKey(key)}`
+  const signed = signRequest({
+    method,
+    path,
+    headers: {host: c.host, ...extra, 'x-amz-content-sha256': UNSIGNED, 'x-amz-date': amzDate(date)},
+    region: REGION,
+    service: SERVICE,
+    accessKey: c.accessKey,
+    secretKey: c.secretKey,
+    date,
+  })
+  // fetch sets Host from the URL; it is signed above and must not be overridden here.
+  const headers = {...signed.headers} as Record<string, string>
+  delete headers.host
+  return fetch(`${c.endpoint}${path}`, {
+    method,
+    headers: {...headers, authorization: signed.authorization},
+    // Never follow a redirect with a signed request: the Authorization header would go to another host.
+    redirect: 'manual',
+  })
+}
+
+export type StoredObject = {size: number}
+/** The object's real size, or null when it isn't there. */
+export async function headObject(key: string): Promise<StoredObject | null> {
+  const r = await send('HEAD', key)
+  if (r.status === 404) return null
+  if (!r.ok) throw new Error(`R2 HEAD ${r.status}`)
+  const size = Number(r.headers.get('content-length'))
+  return {size: Number.isFinite(size) ? size : 0}
+}
+
+/** At most `max` bytes; `needPartial` refuses a server that ignored the Range header instead of buffering the file. */
+async function ranged(key: string, range: string, max: number, needPartial: boolean): Promise<Uint8Array | null> {
+  const r = await send('GET', key, {Range: range})
+  if (r.status === 416) return null
+  if (!r.ok) throw new Error(`R2 GET ${r.status}`)
+  if (needPartial && r.status !== 206) return null
+  if (!r.body) {
+    const all = new Uint8Array(await r.arrayBuffer())
+    return all.length > max ? all.subarray(0, max) : all
+  }
+  const reader = r.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (total < max) {
+      const {done, value} = await reader.read()
+      if (done) break
+      if (!value) continue
+      const take = value.length > max - total ? value.subarray(0, max - total) : value
+      chunks.push(take)
+      total += take.length
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.length
+  }
+  return out
+}
+
+/** The first bytes of an object (magic-byte sniffing). */
+export const readHead = (key: string, max = 64 * 1024) => ranged(key, `bytes=0-${max - 1}`, max, false)
+/** The last bytes of an object (an MP4 `moov`/`mvhd` is usually at the end). */
+export const readTail = (key: string, max = 128 * 1024) => ranged(key, `bytes=-${max}`, max, true)
+
+/** Server-side copy, used to move a verified object out of the staging prefix. */
+export async function copyObject(source: string, destination: string): Promise<void> {
+  const c = r2()
+  const from = `/${c.bucket}/${encodeKey(source)}`
+  const r = await send('PUT', destination, {'x-amz-copy-source': from})
+  if (!r.ok) throw new Error(`R2 COPY ${r.status}`)
+}
+
+/** Best-effort removal (a failed verify, a refused save, or a deleted audio row). */
+export async function deleteObject(key: string): Promise<void> {
+  const r = await send('DELETE', key)
+  if (!r.ok && r.status !== 404) throw new Error(`R2 DELETE ${r.status}`)
+}

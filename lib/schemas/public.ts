@@ -52,5 +52,10 @@ export const publicArgs={
   listLessons:z.tuple([lookup]),
   getLesson:z.tuple([lookup,lookup]),
 }
-/** The body of `POST /api/progress` (navigator.sendBeacon). */
-export const progressBody=z.strictObject({lessonId:lookup,positionSeconds:z.number().finite().min(0).max(86_400),completed:z.boolean().optional()})
+/** The body of `POST /api/progress` (navigator.sendBeacon). Exactly one of a lesson or a free-audio track. */
+export const progressBody=z.strictObject({
+  lessonId:lookup.optional(),
+  audioId:lookup.optional(),
+  positionSeconds:z.number().finite().min(0).max(86_400),
+  completed:z.boolean().optional(),
+}).refine(b=>!!b.lessonId!==!!b.audioId,{message:'One item at a time.'})

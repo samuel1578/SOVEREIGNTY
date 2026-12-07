@@ -61,6 +61,9 @@ export interface ActivityEntry { id: string; actorName: string; action: string; 
 export type TierSummary = Tier & { lessonCount: number; totalSeconds: number; samplePrice: boolean }
 /** Owned tier plus the member's progress (M01). */
 export type OwnedTier = TierSummary & { completedCount: number; publishedCount: number; percent: number }
-export interface ContinueListening { lessonTitle: string; lessonSlug: string; tierKey: TierKey; tierName: string; positionSeconds: number; durationSeconds: number }
+/** What "Continue listening" offers: an unfinished course lesson first, else unfinished free audio. */
+export type ContinueListening =
+  | { kind: 'lesson'; lessonTitle: string; lessonSlug: string; tierKey: TierKey; tierName: string; positionSeconds: number; durationSeconds: number }
+  | { kind: 'audio'; audioTitle: string; audioSlug: string; categorySlug: string; categoryTitle: string; positionSeconds: number; durationSeconds: number }
 
 export type Result<T> = {ok:true;data:T} | {ok:false;error:string;fieldErrors?:Record<string,string>;code?:'conflict'}

@@ -40,10 +40,18 @@ export const getLibrary=()=>result(async():Promise<OwnedTier[]>=>{
   return {...summarise(store,t),publishedCount:published.length,completedCount:published.filter(l=>store.completed[key(l.id)]).length,percent:total?Math.round(heard/total*100):0}
 })},LIVE)
 export const getContinueListening=()=>result(async():Promise<ContinueListening|null>=>{
-  if(live()){const uid=me();return uid?backend.lastUnfinished(uid):null}
+  if(live()){
+    const uid=me()
+    if(!uid)return null
+    // D19 order: a course lesson in progress first; free audio is the fallback.
+    return (await backend.lastUnfinished(uid))??(await backend.lastUnfinishedAudio(uid))
+  }
   const l=store.lessons.find(l=>lessonVisible(l)&&owned(l.tierId)&&(store.progress[`${identity()}:${l.id}`]||0)>0&&!store.completed[`${identity()}:${l.id}`])
   const t=l&&store.tiers.find(t=>t.id===l.tierId)
-  return l&&t?{lessonTitle:l.title,lessonSlug:l.slug,tierKey:t.key,tierName:t.name,positionSeconds:store.progress[`${identity()}:${l.id}`]||0,durationSeconds:l.durationSeconds}:null
+  if(l&&t)return {kind:'lesson',lessonTitle:l.title,lessonSlug:l.slug,tierKey:t.key,tierName:t.name,positionSeconds:store.progress[`${identity()}:${l.id}`]||0,durationSeconds:l.durationSeconds}
+  const a=store.audio.find(a=>a.status==='published'&&store.categories.find(c=>c.id===a.categoryId)?.status==='published'&&(store.audioProgress[`${identity()}:${a.id}`]||0)>0&&!store.audioCompleted[`${identity()}:${a.id}`])
+  const c=a&&store.categories.find(c=>c.id===a.categoryId)
+  return a&&c?{kind:'audio',audioTitle:a.title,audioSlug:a.slug,categorySlug:c.slug,categoryTitle:c.title,positionSeconds:store.audioProgress[`${identity()}:${a.id}`]||0,durationSeconds:a.durationSeconds}:null
 },LIVE)
 /** `id` is the tier's address (slug). */
 export const getEntitlement=(id:string)=>result(async()=>{const [tierId]=valid(args.getEntitlement,[id]);if(live()){const uid=me();return uid?backend.ownsTierSlug(uid,tierId):false}return owned(tierId)},LIVE)
@@ -66,16 +74,43 @@ export const listProgress=(ids:string[])=>result(async():Promise<LessonProgress[
   }
   return lessonIds.map(progressFor)
 },LIVE)
-// TODO(backend): Supabase — upsert member-scoped progress (also reached via `navigator.sendBeacon` on pagehide).
-// F-14 — session first, then shape, then the lesson: it must exist, be visible, and be a preview or owned. Else nothing is stored.
+// PLAN.md Sprint 5.10 — progress is written with the member's own client, so RLS re-checks private.can_play_lesson
+// (F-14); no service role and no value from the browser beyond the id and position the schema already bounds.
+// Mocks off the caller's actor replaces the mock session; the shape and the visibility rule stay the same.
+// F-14 — session first, then shape, then the item: it must exist, be visible, and be a preview or owned. Else nothing is stored.
 export const saveProgress=(id:string,pos:number,complete:boolean)=>result(async()=>{
+  if(live()){
+    const uid=me()
+    if(!uid)return
+    const [lessonId,position,done]=valid(args.saveProgress,[id,pos,complete])
+    await limit('progress',[uid])
+    await backend.saveLessonProgress(uid,lessonId,position,done)
+    return
+  }
   if(!session())return
   const [lessonId,position,done]=valid(args.saveProgress,[id,pos,complete])
   const l=store.lessons.find(x=>x.id===lessonId)
   if(!l||!lessonVisible(l)||!(l.isPreview||owned(l.tierId)))throw new UserError('Nothing here yet.')
   await limit('progress',[identity()])
   const k=`${identity()}:${l.id}`;store.progress[k]=position;if(done)store.completed[k]=true
-})
+},LIVE)
+/** Sprint 5.10 — free-audio progress, the same rules and limit as a lesson. RLS checks the track is playable (0012). */
+export const saveAudioProgress=(id:string,pos:number,complete:boolean)=>result(async()=>{
+  if(live()){
+    const uid=me()
+    if(!uid)return
+    const [trackId,position,done]=valid(args.saveProgress,[id,pos,complete])
+    await limit('progress',[uid])
+    await backend.saveAudioProgress(uid,trackId,position,done)
+    return
+  }
+  if(!session())return
+  const [trackId,position,done]=valid(args.saveProgress,[id,pos,complete])
+  const a=store.audio.find(x=>x.id===trackId),c=a&&store.categories.find(c=>c.id===a.categoryId)
+  if(!a||a.status!=='published'||c?.status!=='published')throw new UserError('Nothing here yet.')
+  await limit('progress',[identity()])
+  const k=`${identity()}:${a.id}`;store.audioProgress[k]=position;if(done)store.audioCompleted[k]=true
+},LIVE)
 export const listPurchases=()=>result(async()=>{if(live()){const uid=me();return uid?backend.purchaseLines(uid,price):[]}return store.purchaseHistory[identity()]||[]},LIVE)
 // TODO(backend): Supabase — update own profile only.
 export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
@@ -83,4 +118,4 @@ export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[
 /** F-15 — staff can't delete their own account here: the owner removes them from the team first (and the last owner
  *  can never go). Checked before anything else. */
 export const STAFF_CANNOT_DELETE='Team accounts can’t be deleted here. Ask the owner to remove you from the team first.'
-export const deleteAccount=()=>result(()=>{if(isStaffRole(role()))throw new UserError(STAFF_CANNOT_DELETE);const id=identity();store.access[id]=[];Object.keys(store.progress).filter(k=>k.startsWith(id+':')).forEach(k=>{delete store.progress[k];delete store.completed[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0)})
+export const deleteAccount=()=>result(()=>{if(isStaffRole(role()))throw new UserError(STAFF_CANNOT_DELETE);const id=identity();store.access[id]=[];for(const dict of [store.progress,store.completed,store.audioProgress,store.audioCompleted])Object.keys(dict).filter(k=>k.startsWith(id+':')).forEach(k=>{delete dict[k]});store.people=store.people.filter(p=>p.id!==id);setCookie('rts-review','',0)})

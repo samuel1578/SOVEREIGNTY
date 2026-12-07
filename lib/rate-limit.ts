@@ -24,6 +24,8 @@ export const LIMITS={
   contact:{max:5,windowMs:60*60_000},
   contactEmail:{max:5,windowMs:60*60_000},
   progress:{max:60,windowMs:60_000},
+  /** Sprint 5.10 — signed playback URL requests. The player needs a handful per listen; 60 a minute allows retries. */
+  playback:{max:60,windowMs:60_000},
 } as const satisfies Record<string,Limit>
 export type LimitName=keyof typeof LIMITS
 /** The memory cap: once reached, expired windows go first, then the oldest. */

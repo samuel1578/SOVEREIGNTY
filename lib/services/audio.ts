@@ -1,11 +1,14 @@
 import 'server-only'
 import {UserError} from './errors'
-import {result,store,staff} from './store'
+import {result,store,staff,actor,clientIp,identity} from './store'
 import {lessonVisible,ownsTier,publicTranscript} from './visibility'
 import {valid} from './fields'
 import {publicArgs as args} from '../schemas/public'
 import {mocksOn} from '../runtime-target'
 import {catalogAudio,need} from './catalog'
+import {limit} from '../rate-limit'
+import {presignGet} from '../r2'
+import {playbackAllowed,playbackKey} from '../backend/playback'
 // PLAN.md Sprint 5.5c (D6, D46) — with mocks on, the sample store as before. With mocks off, the cached public catalogue:
 // published categories and tracks, approved transcripts only. Drafts are the admin's (getWorkspace), so `includeDrafts`
 // has no effect with mocks off.
@@ -31,6 +34,22 @@ export const getAudio=(slug:string)=>result(async()=>{
   if(live())return need(await catalogAudio()).audio.find(a=>a.slug===slug)??null
   const a=store.audio.find(a=>a.slug===slug&&a.status==='published');return a?publicTranscript(a,true):null
 },LIVE)
-// TODO(backend): server-only — authorise media and issue an expiring R2 URL (`/api/audio/url`). Sprint 5.10; until then
-// it stays on the mock (refused with mocks off).
-export const getPlaybackUrl=(input:{kind:'audio'|'lesson';id:string})=>result(()=>{const [{kind,id}]=valid(args.getPlaybackUrl,[input]);const a=kind==='audio'?store.audio.find(x=>x.id===id):store.lessons.find(x=>x.id===id);const open=!!a&&('tierId' in a?lessonVisible(a)&&(a.isPreview||ownsTier(a.tierId)):a.status==='published');if(!a||!staff()&&!open)throw new UserError('Members only');return '/media/sample-audio.mp3'})
+// Sprint 5.10 (B3c; S4.P3; D35/D37) — a playback URL is a short-lived presigned R2 GET. The database answers
+// `playback_allowed()` for this caller first (preview or owned lesson, staff, or published free audio); only then does
+// the service role read `r2_key` and sign. The URL is never cached, logged or stored; the browser holds it for about
+// five minutes and the player asks again before it lapses. With mocks on, the sample file as before.
+export const getPlaybackUrl=(input:{kind:'audio'|'lesson';id:string})=>result(async()=>{
+  const [{kind,id}]=valid(args.getPlaybackUrl,[input])
+  const who=mocksOn()?identity():(actor()?.member.id??clientIp()??'anonymous')
+  await limit('playback',[who])
+  if(live()){
+    if(!(await playbackAllowed(kind,id)))throw new UserError('Members only')
+    const key=await playbackKey(kind,id)
+    if(!key)throw new UserError('This audio isn’t ready yet.')
+    return presignGet(key)
+  }
+  const a=kind==='audio'?store.audio.find(x=>x.id===id):store.lessons.find(x=>x.id===id)
+  const open=!!a&&('tierId' in a?lessonVisible(a)&&(a.isPreview||ownsTier(a.tierId)):a.status==='published')
+  if(!a||!staff()&&!open)throw new UserError('Members only')
+  return '/media/sample-audio.mp3'
+},LIVE)

@@ -11,6 +11,7 @@ export async function getEntitlement(...args:Parameters<typeof svc.getEntitlemen
 export async function getProgress(...args:Parameters<typeof svc.getProgress>){return withRequest(()=>svc.getProgress(...args))}
 export async function listProgress(...args:Parameters<typeof svc.listProgress>){return withRequest(()=>svc.listProgress(...args))}
 export async function saveProgress(...args:Parameters<typeof svc.saveProgress>){return withRequest(()=>svc.saveProgress(...args))}
+export async function saveAudioProgress(...args:Parameters<typeof svc.saveAudioProgress>){return withRequest(()=>svc.saveAudioProgress(...args))}
 export async function listPurchases(...args:Parameters<typeof svc.listPurchases>){return withRequest(()=>svc.listPurchases(...args))}
 export async function updateProfile(...args:Parameters<typeof svc.updateProfile>){return withRequest(()=>svc.updateProfile(...args))}
 export async function deleteAccount(...args:Parameters<typeof svc.deleteAccount>){return withRequest(()=>svc.deleteAccount(...args))}

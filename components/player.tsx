@@ -4,8 +4,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import {Play,Pause,ChevronUp,ChevronDown,X,Rewind,FastForward,RotateCcw,RotateCw,Volume2,VolumeX} from 'lucide-react'
-import {saveProgress} from '@/app/actions/member'
+import {saveProgress,saveAudioProgress} from '@/app/actions/member'
 import {clock,isComplete} from '@/lib/format'
+import {PLAYBACK_SECONDS,needsFreshUrl} from '@/lib/playback'
 import {focalStyle} from '@/lib/home-media'
 import type {FocalPoint} from '@/lib/media-types'
 import {useImages} from './slot-image'
@@ -22,41 +23,79 @@ const C=createContext<Player>(null!);export const usePlayer=()=>useContext(C)
 const FAILED="This audio didn't start. Tap play to try again."
 
 export function PlayerProvider({children}:{children:ReactNode}){
-  const images=useImages(),ref=useRef<HTMLAudioElement>(null),active=useRef<Track|null>(null),retried=useRef(false),last=useRef(0)
+  const images=useImages(),ref=useRef<HTMLAudioElement>(null),active=useRef<Track|null>(null),last=useRef(0)
   const [track,setTrack]=useState<Track|null>(null),[playing,setPlaying]=useState(false),[pos,setPos]=useState(0),[known,setKnown]=useState(0)
+  // Sprint 5.10 — when the signed URL lapses, and whether the listener wants sound right now. A refresh reloads the
+  // same object at the same second; it must not be mistaken for a pause or a new play.
+  const expires=useRef(0),refreshing=useRef(false),wanted=useRef(false),retried=useRef(false)
   const [speed,setSpeed]=useState(1),[volume,setVol]=useState(1),[muted,setMuted]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false),[sleep,setSleepState]=useState<Sleep>(null)
   const opener=useRef<HTMLButtonElement>(null)
   const duration=known||track?.duration||0
   // Sleep timer: pause when the chosen time is up.
-  useEffect(()=>{if(!sleep)return;const id=setTimeout(()=>{ref.current?.pause();setSleepState(null)},Math.max(0,sleep.at-Date.now()));return()=>clearTimeout(id)},[sleep])
+  useEffect(()=>{if(!sleep)return;const id=setTimeout(()=>{wanted.current=false;ref.current?.pause();setSleepState(null)},Math.max(0,sleep.at-Date.now()));return()=>clearTimeout(id)},[sleep])
   const close=()=>{setOpen(false);requestAnimationFrame(()=>opener.current?.focus())}
 
   const total=useCallback(()=>{const a=ref.current;return a&&Number.isFinite(a.duration)&&a.duration>0?a.duration:active.current?.duration||0},[])
-  // F-023 — progress for lessons: every 15 s while playing, on pause, on seek end, on ended and on pagehide.
+  // F-023 — progress for lessons and free audio: every 15 s while playing, on pause, on seek end, on ended and on
+  // pagehide. Sprint 5.10 sends an audio position too; the same route and limit apply (F-14), and RLS checks the item.
   const save=useCallback((beacon=false)=>{
     const t=active.current,a=ref.current
-    if(t?.kind!=='lesson'||!a)return
+    if(!t||!a||refreshing.current)return
     const at=a.ended?total():a.currentTime,done=a.ended||isComplete(at,total())
-    // TODO(backend): Supabase — same upsert as saveProgress; the beacon survives page unload.
-    if(beacon&&navigator.sendBeacon)navigator.sendBeacon('/api/progress',new Blob([JSON.stringify({lessonId:t.id,positionSeconds:at,completed:done})],{type:'application/json'}))
-    else void saveProgress(t.id,at,done)
+    const body=t.kind==='lesson'?{lessonId:t.id,positionSeconds:at,completed:done}:{audioId:t.id,positionSeconds:at,completed:done}
+    // The beacon survives page unload; elsewhere the Server Action is awaited.
+    if(beacon&&navigator.sendBeacon)navigator.sendBeacon('/api/progress',new Blob([JSON.stringify(body)],{type:'application/json'}))
+    else if(t.kind==='lesson')void saveProgress(t.id,at,done)
+    else void saveAudioProgress(t.id,at,done)
   },[total])
   useEffect(()=>{const f=()=>save(true);window.addEventListener('pagehide',f);return()=>window.removeEventListener('pagehide',f)},[save])
 
-  function seek(p:number){const a=ref.current;if(!a)return;a.currentTime=Math.min(total()||p,Math.max(0,p));setPos(a.currentTime)}
-  function toggle(){const a=ref.current;if(!a||!active.current)return;if(!a.paused)a.pause();else a.play().catch(()=>setError(FAILED))}
+  /** Load `t` at `at` with a fresh signed URL. False means the server refused or the listener moved on. */
+  async function load(t:Track,at:number,autoplay:boolean){
+    const r=await t.getSourceUrl()
+    if(active.current!==t)return false
+    if(!r.ok){setError(r.error);return false}
+    setError('')
+    const a=ref.current!,where=Math.max(0,Math.min(at,total()||at))
+    a.src=r.data;a.playbackRate=speed;a.volume=volume;a.muted=muted;a.currentTime=where
+    expires.current=Date.now()+PLAYBACK_SECONDS*1000;last.current=where;retried.current=false;setPos(where)
+    if(autoplay)await a.play().catch(()=>setError(FAILED))
+    return true
+  }
+  /** PLAN.md 5.10 — fetch a fresh URL before the old one lapses, then return to the same second and play state. */
+  async function refresh(t:Track,at?:number,autoplay=wanted.current){
+    if(refreshing.current)return false
+    refreshing.current=true
+    try{return await load(t,at??ref.current?.currentTime??0,autoplay)}
+    finally{refreshing.current=false}
+  }
+  function seek(p:number){
+    const a=ref.current,t=active.current
+    if(!a)return
+    const where=Math.min(total()||p,Math.max(0,p))
+    if(t&&needsFreshUrl(expires.current)){void refresh(t,where,!a.paused);return}
+    a.currentTime=where;setPos(a.currentTime)
+  }
+  function toggle(){
+    const a=ref.current,t=active.current
+    if(!a||!t)return
+    if(!a.paused){wanted.current=false;a.pause();return}
+    wanted.current=true
+    if(needsFreshUrl(expires.current))void refresh(t)
+    else a.play().catch(()=>setError(FAILED))
+  }
   async function play(t:Track,start?:number){
     if(active.current?.id===t.id&&start===undefined){toggle();return}
-    if(active.current?.id===t.id&&start!==undefined){seek(start);if(ref.current?.paused)toggle();return}
-    save();ref.current?.pause();active.current=t;setTrack(t);setError('');setKnown(0);setPos(start||0);retried.current=false
-    const r=await t.getSourceUrl()
-    if(active.current!==t)return
-    if(!r.ok){setError(r.error);return}
-    const a=ref.current!;a.src=r.data;a.playbackRate=speed;a.volume=volume;a.muted=muted;a.currentTime=start||0;last.current=start||0
-    await a.play().catch(()=>setError(FAILED))
+    if(active.current?.id===t.id&&start!==undefined){
+      wanted.current=true
+      if(needsFreshUrl(expires.current)){void refresh(t,start,true);return}
+      seek(start);if(ref.current?.paused)toggle();return
+    }
+    save();ref.current?.pause();active.current=t;setTrack(t);setError('');setKnown(0);setPos(start||0);expires.current=0;wanted.current=true;retried.current=false
+    if(!await load(t,start||0,true))return
     if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.group,album:'Reset to Sovereignty'})
   }
-  function stop(){save();ref.current?.pause();active.current=null;setTrack(null);setPos(0);setKnown(0);setOpen(false);setSleepState(null)}
+  function stop(){wanted.current=false;save();ref.current?.pause();active.current=null;expires.current=0;setTrack(null);setPos(0);setKnown(0);setOpen(false);setSleepState(null)}
   useEffect(()=>{const f=()=>stop();window.addEventListener('rts-role',f);return()=>window.removeEventListener('rts-role',f)})
   function setVolume(v:number){const n=Math.min(1,Math.max(0,v));setVol(n);if(ref.current){ref.current.volume=n;if(n>0&&ref.current.muted){ref.current.muted=false;setMuted(false)}}}
   function toggleMute(){const m=!muted;setMuted(m);if(ref.current)ref.current.muted=m}
@@ -66,9 +105,10 @@ export function PlayerProvider({children}:{children:ReactNode}){
   return <C.Provider value={player}>{children}
     <audio ref={ref} controlsList="nodownload" onContextMenu={e=>e.preventDefault()}
       onLoadedMetadata={e=>{const d=e.currentTarget.duration;if(Number.isFinite(d)&&d>0)setKnown(d)}}
-      onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);if(!ref.current?.ended)save()}} onEnded={()=>{setPlaying(false);save()}} onSeeked={()=>save()}
-      onTimeUpdate={e=>{const p=e.currentTarget.currentTime;setPos(p);if(Math.abs(last.current-p)>=15){last.current=p;save()}}}
-      onError={async()=>{const t=active.current;if(t&&!retried.current){retried.current=true;const r=await t.getSourceUrl();if(r.ok&&active.current===t){const a=ref.current!;a.src=r.data;a.currentTime=pos;a.play().catch(()=>setError(FAILED));return}}setError(FAILED)}}/>
+      onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);if(!ref.current?.ended)save();const t=active.current;if(t&&!refreshing.current&&needsFreshUrl(expires.current))void refresh(t,undefined,false)}} onEnded={()=>{wanted.current=false;setPlaying(false);save()}}
+      onSeeked={()=>{save();const t=active.current;if(t&&!refreshing.current&&needsFreshUrl(expires.current))void refresh(t)}}
+      onTimeUpdate={e=>{const p=e.currentTarget.currentTime;setPos(p);if(Math.abs(last.current-p)>=15){last.current=p;save()}const t=active.current;if(t&&wanted.current&&!refreshing.current&&needsFreshUrl(expires.current))void refresh(t)}}
+      onError={()=>{const t=active.current;if(!t)return;if(retried.current){setError(FAILED);return}retried.current=true;void refresh(t,pos,wanted.current).then(ok=>{if(!ok)setError(FAILED)})}}/>
     {track&&<aside className="mini" aria-label="Player" onKeyDown={e=>keys(e,player)} onKeyUp={blockSpace}>
       <span className="mini-prog" aria-hidden style={{transform:`scaleX(${duration?Math.min(1,pos/duration):0})`}}/>
       <div className="row">

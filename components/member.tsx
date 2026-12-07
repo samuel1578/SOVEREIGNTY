@@ -14,9 +14,9 @@ import {clock,formatDuration,isComplete} from '@/lib/format'
 import {useRole} from './shell'
 import {Copy,Plain,Action,Intro,Section} from './editorial'
 import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,SkeletonText} from './states'
-import {TierCard,Transcript,HeroPlayer,LessonDot,useTierProgress,lessonTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
+import {TierCard,Transcript,HeroPlayer,LessonDot,useTierProgress,lessonTrack,audioTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
 import {Check,Play} from 'lucide-react'
-import {tierSlot} from '@/lib/home-media'
+import {tierSlot,type SlotKey} from '@/lib/home-media'
 import {SlotImage,useImages} from './slot-image'
 import {usePlayer} from './player'
 import {useMedia,useThemePreference,useTextSize,TEXT_SIZES,type Theme,type TextSize} from './hooks'
@@ -33,23 +33,38 @@ const partOfDay=()=>{const h=new Date().getHours();return h<12?'morning':h<18?'a
 
 /** Large "Continue your practice" card (D19). Resume plays from the saved spot and opens the full player. */
 function ContinueCard({resume,theme}:{resume:ContinueListening;theme:string}){
-  const p=usePlayer(),{data:l}=useSWR(['continue-lesson',resume.tierKey,resume.lessonSlug],()=>read(getLesson(resume.tierKey,resume.lessonSlug)))
-  const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
-  const images=useImages()
+  return resume.kind==='lesson'?<LessonContinue resume={resume} theme={theme}/>:<AudioContinue resume={resume}/>
+}
+function ContinueShell({theme,art,title,group,left,pct,onResume,ready,href,link}:{theme:string;art:SlotKey;title:string;group:string;left:number;pct:number;onResume:()=>void;ready:boolean;href:string;link:string}){
   return <section className="continue-card" data-tier={theme} aria-labelledby="continue-h">
-    <div className="continue-art"><SlotImage slot={tierSlot(resume.tierKey)} alt="" fill sizes="(max-width:767px) 100vw, 55vw"/><span className="continue-orb" aria-hidden><i/></span></div>
+    <div className="continue-art"><SlotImage slot={art} alt="" fill sizes="(max-width:767px) 100vw, 55vw"/><span className="continue-orb" aria-hidden><i/></span></div>
     <div className="continue-text">
       <small className="eyebrow">Continue your practice</small>
-      <h2 id="continue-h"><Plain s={resume.lessonTitle}/></h2>
-      <p className="continue-meta"><Plain s={resume.tierName}/></p>
-      <span className="tier-bar" role="progressbar" aria-label="Lesson progress" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{width:pct+'%'}}/></span>
+      <h2 id="continue-h"><Plain s={title}/></h2>
+      <p className="continue-meta"><Plain s={group}/></p>
+      <span className="tier-bar" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{width:pct+'%'}}/></span>
       <p className="continue-meta">{clock(left)} left</p>
       <div className="actions">
-        <button className="pill" disabled={!l} onClick={()=>{if(!l)return;p.play(lessonTrack(l,{name:resume.tierName,key:resume.tierKey},images),resume.positionSeconds);p.expand()}}><Play size={16}/>Resume</button>
-        <Link className="hero-link" href={`/courses/${resume.tierKey}/learn/${resume.lessonSlug}`}>Open the lesson</Link>
+        <button className="pill" disabled={!ready} onClick={onResume}><Play size={16}/>Resume</button>
+        <Link className="hero-link" href={href}>{link}</Link>
       </div>
     </div>
   </section>
+}
+function LessonContinue({resume,theme}:{resume:Extract<ContinueListening,{kind:'lesson'}>;theme:string}){
+  const p=usePlayer(),images=useImages(),{data:l}=useSWR(['continue-lesson',resume.tierKey,resume.lessonSlug],()=>read(getLesson(resume.tierKey,resume.lessonSlug)))
+  const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
+  return <ContinueShell theme={theme} art={tierSlot(resume.tierKey)} title={resume.lessonTitle} group={resume.tierName} left={left} pct={pct} ready={!!l}
+    onResume={()=>{if(!l)return;p.play(lessonTrack(l,{name:resume.tierName,key:resume.tierKey},images),resume.positionSeconds);p.expand()}}
+    href={`/courses/${resume.tierKey}/learn/${resume.lessonSlug}`} link="Open the lesson"/>
+}
+function AudioContinue({resume}:{resume:Extract<ContinueListening,{kind:'audio'}>}){
+  const p=usePlayer(),images=useImages(),{data}=useSWR(['continue-audio',resume.categorySlug],()=>read(listAudio({categorySlug:resume.categorySlug})))
+  const a=data?.find(x=>x.slug===resume.audioSlug),cat={title:resume.categoryTitle,slug:resume.categorySlug}
+  const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
+  return <ContinueShell theme="brown" art="listen.continue" title={resume.audioTitle} group={resume.categoryTitle} left={left} pct={pct} ready={!!a}
+    onResume={()=>{if(!a)return;p.play(audioTrack(a,cat,images),resume.positionSeconds);p.expand()}}
+    href={`/listen/${resume.categorySlug}/${resume.audioSlug}`} link="Open the audio"/>
 }
 
 export function Library(){
@@ -60,7 +75,7 @@ export function Library(){
   const [s,owned,tiers,resume,audio]=data
   const others=tiers.filter(t=>!owned.some(o=>o.id===t.id))
   const completed=owned.reduce((n,t)=>n+t.completedCount,0),toGo=owned.reduce((n,t)=>n+Math.max(0,t.publishedCount-t.completedCount),0)
-  const resumeTheme=resume&&(owned.find(t=>t.key===resume.tierKey)?.theme||'brown')
+  const resumeTheme=resume?.kind==='lesson'?(owned.find(t=>t.key===resume.tierKey)?.theme||'brown'):'brown'
   return <>
     <section className="photo-hero dash-hero">
       <div className="photo-hero-bg"><SlotImage slot="library.hero" fill priority sizes="100vw"/></div>

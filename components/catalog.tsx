@@ -65,16 +65,18 @@ function PhotoUpsell(){return <section className="wrap section"><div className="
   <div className="photo-upsell-text"><small className="eyebrow">Courses</small><h2>Ready to go deeper?</h2><p>The course tiers take you further, lesson by lesson.</p><Action href="/courses">View the tiers</Action></div>
 </div></section>}
 
-/** Signed-in members with a lesson in progress see it first. TODO(backend): add free-audio progress here too. */
+/** Signed-in members with something in progress see it first: a course lesson, else free audio. */
 function ContinueRow(){
   const role=useRole(),{data}=useSWR(role==='visitor'?null:['continue',role],()=>read(getContinueListening()))
   if(!data)return null
   const left=Math.max(0,data.durationSeconds-data.positionSeconds),pct=data.durationSeconds?Math.round(data.positionSeconds/data.durationSeconds*100):0
+  const href=data.kind==='lesson'?`/courses/${data.tierKey}/learn/${data.lessonSlug}`:`/listen/${data.categorySlug}/${data.audioSlug}`
+  const title=data.kind==='lesson'?data.lessonTitle:data.audioTitle,group=data.kind==='lesson'?data.tierName:data.categoryTitle
   return <Rail title="Continue listening"><article className="rail-card wide">
-    <Link href={`/courses/${data.tierKey}/learn/${data.lessonSlug}`} className="art" aria-label={`Resume ${data.lessonTitle}`}>
+    <Link href={href} className="art" aria-label={`Resume ${title}`}>
       <SlotImage slot="listen.continue" fill sizes="(max-width:767px) 85vw, 40vw"/><span className="dur">{formatDuration(left)} left</span><span className="play" aria-hidden><Play size={18}/></span><span className="done" aria-hidden><i style={{width:pct+'%'}}/></span>
     </Link>
-    <small><Plain s={data.tierName}/></small><b><Plain s={data.lessonTitle}/></b>
+    <small><Plain s={group}/></small><b><Plain s={title}/></b>
   </article></Rail>
 }
 
