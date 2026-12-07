@@ -14,7 +14,7 @@ import {mocksOn} from './runtime-target'
 export const SPRINTS=['5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8','5.9a','5.9b','5.10','5.11','5.12','5.13','5.14'] as const
 export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
-export const BACKEND_SPRINT:Sprint='5.4'
+export const BACKEND_SPRINT:Sprint='5.8'
 
 type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'
 type Requirement=Sprint|'guard'|'optional'

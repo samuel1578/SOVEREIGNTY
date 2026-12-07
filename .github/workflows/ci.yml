@@ -37,3 +37,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable
           SUPABASE_SECRET_KEY: ci-placeholder-not-a-key
           RATE_LIMIT_SALT: ci-placeholder-salt-not-secret
+          # Sprint 5.8 — well-formed R2 placeholders, never real keys. The audio upload actions require them.
+          R2_ACCOUNT_ID: ci-placeholder-account
+          R2_ENDPOINT: https://ci-placeholder-account.r2.cloudflarestorage.com
+          R2_ACCESS_KEY_ID: ci-placeholder-access-key
+          R2_SECRET_ACCESS_KEY: ci-placeholder-secret-key
+          R2_BUCKET_IMAGES: ci-placeholder-images
+          R2_BUCKET_AUDIO: ci-placeholder-audio

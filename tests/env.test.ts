@@ -55,11 +55,13 @@ describe('env checks (made-up values)',()=>{
   })
   it(`with mocks off at ${BACKEND_SPRINT}, only the variables of reached sprints are required`,()=>{
     const required=ENV.filter(v=>isRequired(v,prod)).map(v=>v.name).sort()
-    const reached=['NEXT_PUBLIC_SITE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_SUPABASE_URL','RATE_LIMIT_SALT','SUPABASE_SECRET_KEY']
+    const reached=['NEXT_PUBLIC_SITE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_SUPABASE_URL','R2_ACCESS_KEY_ID','R2_ACCOUNT_ID','R2_BUCKET_AUDIO','R2_BUCKET_IMAGES','R2_ENDPOINT','R2_SECRET_ACCESS_KEY','RATE_LIMIT_SALT','SUPABASE_SECRET_KEY']
     expect(required).toEqual(reached)
     expect(names(checkEnv({DEPLOY_TARGET:'production'},prod)).sort()).toEqual(reached.map(n=>`${n} missing`))
     expect(checkEnv({DEPLOY_TARGET:'production',NEXT_PUBLIC_SITE_URL:'https://example.org',RATE_LIMIT_SALT:'0123456789abcdef',
-      NEXT_PUBLIC_SUPABASE_URL:'https://made-up.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_made-up-1234',SUPABASE_SECRET_KEY:'sb_secret_made-up-5678'},prod)).toEqual([])
+      NEXT_PUBLIC_SUPABASE_URL:'https://made-up.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_made-up-1234',SUPABASE_SECRET_KEY:'sb_secret_made-up-5678',
+      R2_ACCOUNT_ID:'made-up-account',R2_ENDPOINT:'https://made-up-account.r2.cloudflarestorage.com',R2_ACCESS_KEY_ID:'made-up-access-key',
+      R2_SECRET_ACCESS_KEY:'made-up-secret-key',R2_BUCKET_IMAGES:'made-up-images',R2_BUCKET_AUDIO:'made-up-audio'},prod)).toEqual([])
   })
   it('later sprints add their variables',()=>{
     const at=(sprint:typeof SPRINTS[number])=>ENV.filter(v=>isRequired(v,{...prod,sprint})).map(v=>v.name)
