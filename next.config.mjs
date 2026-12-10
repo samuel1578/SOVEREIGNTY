@@ -38,6 +38,11 @@ const nextConfig = {
   experimental: { imgOptMaxInputPixels: 50_000_000 },
   // D7 — 'use cache' + cacheTag for public reads.
   cacheComponents: true,
+  // Cache invalidation (PLAN.md, D50) — the bounded lifetime of database-backed public content: an edit that no tag
+  // reaches (no admin action, no trigger) is shown within the hour, and nothing is kept more than a day.
+  cacheLife: {
+    content: { stale: 300, revalidate: 3600, expire: 86400 },
+  },
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {

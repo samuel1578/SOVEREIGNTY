@@ -21,6 +21,7 @@ describe('GET /api/health',()=>{
     vi.stubEnv('R2_ACCOUNT_ID','made-up-account');vi.stubEnv('R2_ENDPOINT','https://made-up-account.r2.cloudflarestorage.com')
     vi.stubEnv('R2_ACCESS_KEY_ID','made-up-access-key');vi.stubEnv('R2_SECRET_ACCESS_KEY','made-up-secret-key')
     vi.stubEnv('R2_BUCKET_IMAGES','made-up-images');vi.stubEnv('R2_BUCKET_AUDIO','made-up-audio')
+    vi.stubEnv('REVALIDATE_SECRET','made-up-revalidate-secret')
     expect((await GET()).status).toBe(200)
   })
   it('returns 503 with mocks off and a required variable missing, and names nothing in the response',async()=>{

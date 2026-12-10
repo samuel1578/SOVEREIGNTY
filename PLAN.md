@@ -840,6 +840,19 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - Literals moved: buttons, small headings and notes of Home, About, Philosophy and Coaching. Still literal: the My library empty state, the home chapter labels, the calendar fallback messages, "About N minutes to read" (D46 point 10).
   - **SQL run order (DEV SQL Editor):** `0009_catalog_reads.sql` (needs 0000–0005), then `0009_catalog_reads.test.sql` (14 tests). The other files and tests are unchanged.
 
+#### Cache invalidation (Gate 1, 10 Dec 2026, D50)
+- **Problem:** the public reads of 5.5b/5.5c were cached with `cacheLife('max')` and expired only by admin actions. An edit made in the SQL editor or the Table editor never reached a tag, so the old content stayed until the server restarted.
+- **Three layers:**
+  1. **Admin actions (unchanged, D46):** each save calls `updateTag` for exactly the tags it touched (`lib/services/expiry.ts`, `app/actions/*`). The editor sees their own change at once.
+  2. **The database (migration 0013):** a statement-level trigger (`trg_95_revalidate`) on `tiers`, `tier_prices`, `course_modules`, `lessons`, `audio_categories`, `audio_tracks` and `site_copy` calls `private.notify_revalidate()`, which signs `{"tables":[…],"ts":…}` with the Vault secret and queues a POST with `pg_net` to `/api/revalidate`. The route checks the HMAC (`x-rts-signature`, constant time), the timestamp (±300 s), the size (2 KB, 20 tables) and the rate limit, then maps tables to tags with its own allowlist (`lib/revalidate.ts`) and calls `revalidateTag(tag,'max')`. Tag names never come from the request. A write never fails because of the trigger.
+  3. **Bounded lifetime:** database-backed reads use the `content` profile (`next.config.mjs`: stale 5 min, revalidate 1 h, expire 1 day) instead of `max`. Anything layers 1 and 2 miss shows within the hour. A failed read keeps the one-minute retry (`minutes`). Per-user data is never cached.
+- **Safety net:** `pnpm cache:refresh` sends the same signed POST for every watched table, from the developer's machine, using `REVALIDATE_SECRET` and `NEXT_PUBLIC_SITE_URL` from `.env.local`. It prints the status code only.
+- **Note:** `revalidateTag(…,'max')` is stale-while-revalidate: the first request after it may still get the old page and starts the refresh; the next one gets the new content.
+- **Owner steps per environment:**
+  - **DEV:** apply `0013_cache_invalidation.sql`, then run `0013_cache_invalidation.test.sql` (15 tests). Set `REVALIDATE_SECRET` in `.env.local` and restart `pnpm dev`. Leave DEV's Vault secrets unset (Supabase can't reach localhost; the triggers then do nothing) and run `pnpm cache:refresh` after an SQL edit.
+  - **PROD:** apply 0013 and its test. Set `REVALIDATE_SECRET` in Hostinger (a different value from DEV). In the PROD SQL editor, run the two `vault.create_secret` commands from the 0013 header (`rts_revalidate_url` = `https://resettosovereignty.com/api/revalidate`, `rts_revalidate_secret` = the same value as Hostinger). Check delivery in `net._http_response` after an edit.
+- **Limit:** the cache lives in each Node process's memory on Hostinger. With one instance, a revalidation reaches every visitor; a restart empties the cache. More than one instance would need a shared cache handler (not planned).
+
 #### Sprint 5.6 — B2a: R2 setup and image upload/finalise
 - **Goal:** the A1 mock is swapped for the real backend.
 - **Avatar upload (moved from 5.5a, D43):** sign-up step 3 and Account store the member's photo through the same upload path (presign, magic-byte sniff, size and pixel caps, EXIF stripped), owned by the member, replacing the in-memory data URL (`lib/services/onboarding.ts`). `profiles.avatar_url` is written by the member's own client. Acceptance: a photo survives a restart; another member can't overwrite it; SVG and oversize files are refused.

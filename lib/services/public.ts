@@ -2,7 +2,7 @@ import 'server-only'
 import {cacheLife,cacheTag} from 'next/cache'
 import {publishedCopy} from './copy'
 import {defaultPageCopy,type CopyMap,type CopyPage} from '../copy'
-import {catalogAudio,catalogTiers} from './catalog'
+import {catalogAudio,catalogTiers,CONTENT} from './catalog'
 import {store} from './store'
 import {publicSlotImages} from './media'
 import {slotDefs} from '../home-media'
@@ -18,7 +18,7 @@ export async function getPageCopy(page:CopyPage):Promise<CopyMap>{
   cacheTag('copy:'+page)
   try{
     const published=await publishedCopy(page)
-    cacheLife('max')
+    cacheLife(CONTENT)
     return {...defaultPageCopy(page),...published}
   }catch(e){
     // The database couldn't be read (an outage, or the CI build's placeholder project): show the code defaults and try

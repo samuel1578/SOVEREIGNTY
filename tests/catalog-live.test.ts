@@ -70,7 +70,7 @@ describe('public catalogue (anon, cached)',()=>{
     expect(fake.ops[0].cols).toContain('tier_prices!tier_prices_tier_id_fkey(unit_amount)')
     expect(fake.ops[0].filters).toContainEqual(['eq','tier_prices.is_active',true])
     expect(fake.tags).toEqual(expect.arrayContaining(['catalog','tiers','tier:tier-1','tier:tier-2']))
-    expect(fake.life).toEqual(['max'])
+    expect(fake.life).toEqual(['content'])
   })
   it('one tier: 2 more queries filtered by the tier; outlines say whether a transcript exists and carry no text',async()=>{
     const r=await catalog.catalogTier('tier-1')

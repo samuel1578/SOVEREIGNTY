@@ -26,6 +26,9 @@ export const LIMITS={
   progress:{max:60,windowMs:60_000},
   /** Sprint 5.10 — signed playback URL requests. The player needs a handful per listen; 60 a minute allows retries. */
   playback:{max:60,windowMs:60_000},
+  /** Cache invalidation (D50) — signed POSTs to /api/revalidate, per client address. The 0013 triggers send one per
+   *  write statement, so a bulk edit in the SQL editor can send dozens; past the limit the bounded lifetime catches up. */
+  revalidate:{max:120,windowMs:60_000},
 } as const satisfies Record<string,Limit>
 export type LimitName=keyof typeof LIMITS
 /** The memory cap: once reached, expired windows go first, then the oldest. */

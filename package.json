@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check-terms": "node scripts/check-terms.mjs",
-    "db:types": "node scripts/db-types.mjs"
+    "db:types": "node scripts/db-types.mjs",
+    "cache:refresh": "node scripts/cache-refresh.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

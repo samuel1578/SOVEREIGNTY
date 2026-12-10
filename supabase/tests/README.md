@@ -28,6 +28,10 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    13. `supabase/migrations/0012_playback_progress.sql` (Sprint 5.10): `private.can_play_audio(uuid)`,
       `public.playback_key(kind, item)` (the permission and the key in one call) and `public.audio_progress` with own-row RLS. It needs 0000–0005 (and
       0005's `private.user_role`, which 0004's helpers call after the rename).
+   14. `supabase/migrations/0013_cache_invalidation.sql` (cache invalidation, D50): `pg_net`,
+      `private.notify_revalidate()` and the statement-level `trg_95_revalidate` triggers that ask the app to expire
+      its cache after any write on a cached table. It needs 0000–0006. Then the one-off Vault secrets in its header
+      (production; leave DEV's unset and use `pnpm cache:refresh`).
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.
@@ -45,6 +49,7 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    10. `0010_audio_uploads.test.sql`: 30 tests (needs 0010)
    11. `0011_manual_transcripts.test.sql`: 21 tests (needs 0011)
    12. `0012_playback_progress.test.sql`: 33 tests (needs 0012)
+   13. `0013_cache_invalidation.test.sql`: 15 tests (needs 0013)
 
 ## What "all pass" looks like
 
@@ -57,7 +62,7 @@ and the pgtap extension, if the file had to create it.
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
 - **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008;
-  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012. Check `select * from private.schema_migrations`.
+  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012; 0013's expects 0013. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 

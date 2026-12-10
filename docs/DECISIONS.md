@@ -558,6 +558,19 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 **Reason.** The project is behind schedule. Coaching and course purchases carry the revenue, so they come before the editor. The editor (D39) is still a launch requirement: the client must be able to change every text and image herself, so Gate 4 comes before go-live. 5.12a is grouped with Stripe because deleting an account has to handle purchase records.
 **Where:** `docs/TEST-CHECKLIST.md`, PLAN.md §1a. **Amends:** the order of Phase 5 sprints in PLAN.md §3 (5.11–5.13 before 5.6, 5.7, 5.7a). **Keeps:** D39 (everything editable) as a launch requirement.
 
+## D50 — Database-driven cache invalidation with a bounded lifetime (10 December 2026)
+
+**Decision.**
+1. **Three layers.** Admin actions keep calling `updateTag` (D46). A statement-level trigger on every cached table (migration 0013) asks the app to expire that table's tags through a signed POST to `/api/revalidate`. Database-backed reads use a `content` cache profile (stale 5 min, revalidate 1 h, expire 1 day) instead of `max`, so anything the first two layers miss is corrected within the hour. `pnpm cache:refresh` is the manual safety net.
+2. **The app decides the tags.** The trigger sends table names only. `lib/revalidate.ts` maps them with a typed, exhaustive allowlist: tiers, tier_prices, course_modules and lessons → `catalog`; audio_categories and audio_tracks → `audio`; site_copy → `copy:<page>` for every page. Unknown tables are ignored; tag names are never read from the request. The migration, its rollback and the script list the same tables (`tests/revalidate.test.ts`).
+3. **Authenticity.** The body (at most 2 KB and 20 tables) is signed with HMAC-SHA256 using `REVALIDATE_SECRET`, stored in Vault as `rts_revalidate_secret` with the URL as `rts_revalidate_url`. The route rate-limits, checks size, compares the signature with `timingSafeEqual` over the raw body, and rejects a timestamp more than 300 s off. It logs table names and the tag count only. `revalidateTag(tag,'max')` (stale-while-revalidate) is used, as Next.js recommends; the first request after it may still be stale.
+4. **A write never fails because of this.** `private.notify_revalidate()` is security definer with an empty search path, not executable by anon or authenticated, and returns silently when a secret is missing or anything errors. `pg_net` sends only after commit.
+5. **DEV leaves Vault empty.** Supabase cannot reach a developer's localhost, so DEV relies on `pnpm cache:refresh` (or a tunnel). PROD sets both Vault secrets.
+6. **The cache is per process.** On Hostinger the Next.js cache lives in the Node process's memory: one instance sees every revalidation, a restart empties the cache, and several instances would each keep their own copy (a shared cache handler would be needed; not planned).
+
+**Reason.** SQL and dashboard edits (seeding, a fix in the Table editor) left the public pages stale until a restart, which made Gate 1 checks unreliable and would hide a production fix. Statement-level triggers keep the cost at one request per write statement. The bounded lifetime means a lost request costs at most an hour.
+**Where:** `next.config.mjs`, `lib/services/catalog.ts`, `lib/services/public.ts`, `lib/revalidate.ts`, `app/api/revalidate/route.ts`, `lib/rate-limit.ts`, `lib/env.ts`, `.env.example`, `scripts/cache-refresh.mjs`, `supabase/migrations/0013_cache_invalidation.sql` (+ rollback, pgTAP test); tests `revalidate`, `env`, `catalog-live`. **Amends:** D46 (`max` → `content` for successful database reads; images and settings, still mock-backed, keep `max`). **Keeps:** D7, D46's tags and per-action expiry.
+
 ## Conflicts also resolved
 
 | ID | Decision |

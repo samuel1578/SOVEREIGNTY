@@ -44,6 +44,9 @@ export const ENV=[
   v('STRIPE_WEBHOOK_SECRET','server',true,'5.12','token'),
   v('NEXT_PUBLIC_CAL_LINK','public',false,'5.13','text'),
   v('RATE_LIMIT_SALT','server',true,'5.1','token'),
+  // Cache invalidation (D50) — signs the database trigger's POST to /api/revalidate. The same value is stored in Supabase
+  // Vault as rts_revalidate_secret (migration 0013).
+  v('REVALIDATE_SECRET','server',true,'5.8','token'),
   v('TRUSTED_PROXY_HOPS','server',false,'optional','hops'),
   v('ALERT_EMAIL_TO','server',false,'5.12','email'),
   // D48 — app email (alerts) goes through Hostinger Mail SMTP (lib/email). Until host, user, password and sender are

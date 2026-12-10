@@ -19,10 +19,13 @@ import type {AudioCategory,AudioItem,CourseModule,Lesson,TierSummary} from '../t
 // A failed read is cached for a minute at most and returned as `ok: false`; the services turn it into their error state.
 // Mock data is never a fallback for a failed read.
 
+// A successful read lives for the `content` profile (next.config.mjs): tags expire it at once, and the bounded lifetime
+// catches any edit no tag reached (PLAN.md "Cache invalidation", D50).
 export type Read<T>={ok:true;data:T}|{ok:false}
+export const CONTENT='content'
 const MINUTE_RETRY='minutes'
 async function guarded<T>(what:string,fn:()=>Promise<T>):Promise<Read<T>>{
-  try{const data=await fn();cacheLife('max');return {ok:true,data}}
+  try{const data=await fn();cacheLife(CONTENT);return {ok:true,data}}
   catch(e){logError('catalog-'+what,e);cacheLife(MINUTE_RETRY);return {ok:false}}
 }
 export const tierTag=(slug:string)=>'tier:'+slug
@@ -49,7 +52,7 @@ export async function catalogTier(slug:string):Promise<Read<PublicTier|null>>{
   const list=await catalogTiers()
   if(!list.ok){cacheLife(MINUTE_RETRY);return {ok:false}}
   const tier=list.data.find(t=>t.key===slug)
-  if(!tier){cacheLife('max');return {ok:true,data:null}}
+  if(!tier){cacheLife(CONTENT);return {ok:true,data:null}}
   return guarded('tier',async()=>{
     if(mocksOn())return {tier,
       modules:store.modules.filter(m=>m.tierId===tier.id&&moduleVisible(m)).sort((a,b)=>a.sortOrder-b.sortOrder),
