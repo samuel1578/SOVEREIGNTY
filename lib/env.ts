@@ -14,7 +14,7 @@ import {mocksOn} from './runtime-target'
 export const SPRINTS=['5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8','5.9a','5.9b','5.10','5.11','5.12','5.13','5.14'] as const
 export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
-export const BACKEND_SPRINT:Sprint='5.8'
+export const BACKEND_SPRINT:Sprint='5.10'
 
 type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
 type Requirement=Sprint|'guard'|'optional'
@@ -59,8 +59,10 @@ export const ENV=[
   // The From address: SMTP_USER itself, or an alias of that mailbox set up in Hostinger (D41: never a made-up sender).
   v('EMAIL_FROM','server',false,'5.12','email'),
   v('NEXT_PUBLIC_ANALYTICS_ID','public',false,'optional','text'),
-  v('TRANSCRIBE_API_KEY','server',true,'5.9b','token'),
-  v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'5.9b','token'),
+  // 5.9b (automatic transcripts) is post-launch and blocked by D4, but sits before 5.10 in SPRINTS: tagged '5.9b' these
+  // would be required from 5.10 on while no code reads them. Optional until 5.9b is scheduled; tag them '5.9b' again then.
+  v('TRANSCRIBE_API_KEY','server',true,'optional','token'),
+  v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'optional','token'),
 ] as const satisfies readonly Spec[]
 export type EnvName=typeof ENV[number]['name']
 export type ServerEnv={readonly [K in EnvName]?:string}
