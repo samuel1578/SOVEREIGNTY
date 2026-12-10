@@ -84,7 +84,8 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
 - [ ] 👤 `0013_cache_invalidation.sql` applied in DEV; `select version from private.schema_migrations` shows `0013`
 - [ ] 👤 `REVALIDATE_SECRET` in `.env.local`; `pnpm dev` restarted
 - [ ] 👤 pgTAP test for 0013 passes (rolled-back transaction)
-- **Combined check 👤:** `update public.tiers set tagline='Cache test '||now()::time where slug='tier-1';` → `pnpm cache:refresh` → `/courses` shows the new tagline with **no restart**, and `/account/library` "Explore the tiers" lists 3 tiers
+- ✅ **Combined check 👤:** `update public.tiers set tagline='Cache test '||now()::time where slug='tier-1';` → `pnpm cache:refresh` → `/courses` shows the new tagline with **no restart**, and `/account/library` "Explore the tiers" lists 3 tiers
+  - Evidence (agent, 10 Dec, DOM via CDP): `/courses` showed "Cache test 19:58:11.216839" (= DB value) on the first reload, no restart; `/account/library` "Explore the tiers" lists Tier 1 — Foundations, Tier 2 — Deepening, Tier 3 — Sovereignty (sample), links `/courses/tier-1..3`; no non-CSP console errors
 
 ### 1B. Member side (prompt Phases 2–3; debug-port Edge)
 - [ ] Report saved: `docs/reports/member-live-test-<date>.md`
