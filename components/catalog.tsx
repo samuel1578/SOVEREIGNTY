@@ -7,10 +7,14 @@ import {useRouter,useSearchParams} from 'next/navigation'
 import {useState,useRef,useEffect,type ReactNode,type CSSProperties} from 'react'
 import {Headphones,Play,Pause,LockKeyhole,Check,ArrowRight,ArrowLeft,RotateCcw,RotateCw,Infinity as InfinityIcon,FileText,History} from 'lucide-react'
 import {listAudio,listCategories,getPlaybackUrl} from '@/app/actions/audio'
-import {getTier,listTiers,listLessons,listModules} from '@/app/actions/courses'
-import {getLibrary,getEntitlement,getContinueListening,listProgress} from '@/app/actions/member'
+import {listLessons} from '@/app/actions/courses'
+import {getContinueListening,listProgress} from '@/app/actions/member'
 import {startCheckout} from '@/app/actions/checkout'
 import {read} from '@/lib/client'
+import {tierPage,tierGrid} from '@/app/actions/pages'
+import type {TierGridData} from '@/lib/services/pages'
+import type {LessonProgress,Lesson} from '@/lib/types'
+import {useKnownRole} from './hooks'
 import type {AudioItem,AudioCategory,TierSummary,OwnedTier,TierKey} from '@/lib/types'
 import {coverFor,focalStyle,tierSlot,type GetImage} from '@/lib/home-media'
 import {SlotImage,useImages} from './slot-image'
@@ -180,26 +184,27 @@ export function TierCard({tier,owned,extra}:{tier:TierSummary|OwnedTier;owned?:b
   </article>
 }
 
-/** The tier list with the caller's library, for the owned flags. */
-function useTierGrid(){
-  const role=useRole()
-  return useSWR(['tiers',role],()=>Promise.all([read(listTiers()),role==='visitor'?Promise.resolve([] as OwnedTier[]):read(getLibrary())]))
+/** The tier list with the caller's library, for the owned flags: one action (Gate 1 B1), fetched once the identity is
+ *  known, unless the page already loaded it (`pre`). */
+function useTierGrid(pre?:TierGridData){
+  const role=useKnownRole(),r=useSWR(pre||role===null?null:['tier-grid',role],()=>read(tierGrid()))
+  return pre?{data:pre,error:undefined,mutate:r.mutate}:r
 }
-export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:boolean}){
-  const t=useCopy(),{data,error,mutate}=useTierGrid()
+export function TierGrid({exclude,ownedOnly=false,data:pre}:{exclude?:string;ownedOnly?:boolean;data?:TierGridData}){
+  const t=useCopy(),{data,error,mutate}=useTierGrid(pre)
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonCard count={exclude?2:3} tier/>
-  const [all,library]=data
+  const {tiers:all,library}=data
   const shown=all.filter(x=>x.key!==exclude&&(!ownedOnly||library.some(l=>l.id===x.id)))
   // Gate 1 S4 — never an empty grid: the courses page says so; "other tiers" renders nothing (OtherTiers hides it).
   if(!shown.length)return exclude?null:<div className="panel" role="status">{t('courses.empty')}</div>
   return <div className={'grid3 door-grid'+(exclude?' two':'')}>{shown.map(x=>{const own=library.find(l=>l.id===x.id);return <TierCard key={x.id} tier={own||x} owned={!!own}/>})}</div>
 }
 /** "Explore other tiers" on a tier page, hidden when no other tier is published (Gate 1 S4). */
-export function OtherTiers({id}:{id:string}){
-  const {data}=useTierGrid()
-  if(data&&!data[0].some(t=>t.key!==id))return null
-  return <Section title="Explore other tiers"><TierGrid exclude={id}/></Section>
+export function OtherTiers({id,data:pre}:{id:string;data?:TierGridData}){
+  const {data}=useTierGrid(pre)
+  if(data&&!data.tiers.some(t=>t.key!==id))return null
+  return <Section title="Explore other tiers"><TierGrid exclude={id} data={data}/></Section>
 }
 
 export function Courses(){
@@ -220,24 +225,24 @@ export function LessonDot({p,current=false}:{p:Progress;current?:boolean}){
   const done=!!p?.completedAt,started=!done&&(p?.positionSeconds||0)>0
   return <span className={'ldot'+(done?' ok':started||current?' half':'')} role="img" aria-label={done?'Completed':started?'In progress':'Not started'}>{done&&<Check size={12}/>}</span>
 }
-/** Per-lesson progress for a member who owns the tier. TODO(backend): one batched read per tier instead of one per lesson. */
+/** Per-lesson progress for a member who owns the tier: one batched read (listProgress), once the identity is known. */
 export function useTierProgress(tierId:string,lessonIds:string[],on:boolean){
-  const role=useRole()
-  return useSWR(on&&lessonIds.length?['tier-progress',role,tierId,lessonIds.join()]:null,()=>read(listProgress(lessonIds))).data
+  const role=useKnownRole()
+  return useSWR(on&&role!==null&&lessonIds.length?['tier-progress',role,tierId,lessonIds.join()]:null,()=>read(listProgress(lessonIds))).data
 }
 export const lessonTrack=(l:{id:string;title:string;slug:string;durationSeconds:number},t:{name:string;key:TierKey},images:GetImage):Track=>{const c=images(tierSlot(t.key));return {id:l.id,title:l.title,group:t.name,kind:'lesson',duration:l.durationSeconds,getSourceUrl:source(l.id,'lesson'),cover:c.src,focal:c.focal,href:`/courses/${t.key}/learn/${l.slug}`}}
 
 export function TierLanding({id}:{id:string}){
-  const role=useRole(),router=useRouter(),q=useSearchParams(),p=usePlayer(),images=useImages(),[msg,setMsg]=useState('')
+  const role=useRole(),known=useKnownRole(),router=useRouter(),q=useSearchParams(),p=usePlayer(),images=useImages(),[msg,setMsg]=useState('')
   const hero=useRef<HTMLElement>(null),[bar,setBar]=useState(false)
-  const {data,error,mutate}=useSWR(['tier',id,role],()=>Promise.all([read(getTier(id)),role==='visitor'?Promise.resolve(false):read(getEntitlement(id)),read(listModules(id)),read(listLessons(id))]))
-  const owned=!!data?.[1],lessons=data?.[3]||[]
-  const prog=useTierProgress(id,lessons.map(l=>l.id),owned)
+  // Gate 1 B1 — one action for the whole page, once the identity is known (no visitor-then-member double fetch).
+  const {data,error,mutate}=useSWR(known===null?null:['tier-page',id,known],()=>read(tierPage(id)))
+  const owned=!!data?.owned,lessons=data?.lessons||[],prog=data?.progress
   // The buy bar appears once the hero (and its Buy button) has scrolled away.
   useEffect(()=>{const el=hero.current;if(!el||owned)return;const io=new IntersectionObserver(([e])=>setBar(!e.isIntersecting),{threshold:0});io.observe(el);return()=>io.disconnect()},[data,owned])
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage/>
-  const [t,,mods]=data
+  const {tier:t,modules:mods}=data
   if(!t)return <Missing/>
   const lesson=lessons.find(l=>l.status==='published'),total=lessons.reduce((n,l)=>n+l.durationSeconds,0)
   const preview=lessons.find(l=>l.isPreview&&l.status==='published')
@@ -282,16 +287,19 @@ export function TierLanding({id}:{id:string}){
     <div className="surface"><section className="wrap section"><small className="eyebrow">What you get</small>
       <div className="gets">{([[InfinityIcon,'Lifetime access',`Every lesson in ${t.label}, for good.`],[FileText,'Transcripts','Read along, or read later.'],[History,'Progress saved','Pick up where you left off, on any device.']] as const).map(([I,h,b])=><div key={h}><I size={24} strokeWidth={1.4} aria-hidden/><h3>{h}</h3><p>{b}</p></div>)}</div>
       <Refund/><Wellbeing/></section></div>
-    <OtherTiers id={id}/>
+    <OtherTiers id={id} data={data.others}/>
     {!owned&&<div className={'buy-bar'+(bar?' show':'')} aria-hidden={!bar}><span className="buy-bar-name">{t.label} · <Plain s={t.name}/></span><b><Copy s={price(t.pricePence)}/></b><button className="pill" tabIndex={bar?0:-1} disabled={!canBuy} onClick={buy}>{buyLabel}</button></div>}
   </>
 }
 
 /** The member's next unfinished lesson in a tier they own (D19). `done` once every published lesson is complete. */
-export function useNextLesson(tierKey:string){
-  const {data:lessons}=useSWR(['lessons',tierKey],()=>read(listLessons(tierKey)))
+export type TierOutline={lessons:Lesson[];progress:LessonProgress[]}
+export function useNextLesson(tierKey:string,pre?:TierOutline){
+  const {data:fetched}=useSWR(pre?null:['lessons',tierKey],()=>read(listLessons(tierKey)))
+  const lessons=pre?.lessons??fetched
   const pub=(lessons||[]).filter(l=>l.status==='published')
-  const prog=useTierProgress(tierKey,pub.map(l=>l.id),pub.length>0)
+  const fetchedProg=useTierProgress(tierKey,pub.map(l=>l.id),!pre&&pub.length>0)
+  const prog=pre?pre.progress:fetchedProg
   if(!lessons)return null
   if(!pub.length)return {lesson:undefined,number:0,done:false}
   if(!prog)return null
@@ -299,14 +307,14 @@ export function useNextLesson(tierKey:string){
   return i<0?{lesson:undefined,number:0,done:true}:{lesson:pub[i],number:lessons.findIndex(l=>l.id===pub[i].id)+1,done:false}
 }
 /** "Next up" line inside an owned tier card. */
-export function NextLine({tierKey}:{tierKey:TierKey}){
-  const n=useNextLesson(tierKey)
+export function NextLine({tierKey,outline}:{tierKey:TierKey;outline?:TierOutline}){
+  const n=useNextLesson(tierKey,outline)
   if(!n)return null
   return <p className="next-line">{n.done?'Tier complete. Revisit any lesson.':n.lesson?<>{n.number===1?'Start with':'Next up'}<b><Plain s={n.lesson.title}/></b></>:'Lessons coming soon.'}</p>
 }
 /** Artwork card for the member's next lesson in a tier (Next up row). */
-export function NextLessonCard({tier}:{tier:{key:TierKey;name:string;label:string}}){
-  const n=useNextLesson(tier.key),p=usePlayer(),images=useImages()
+export function NextLessonCard({tier,outline}:{tier:{key:TierKey;name:string;label:string};outline?:TierOutline}){
+  const n=useNextLesson(tier.key,outline),p=usePlayer(),images=useImages()
   if(!n?.lesson)return null
   const l=n.lesson,on=p.track?.id===l.id&&p.playing,href=`/courses/${tier.key}/learn/${l.slug}`
   return <article className="rail-card">

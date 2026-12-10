@@ -15,6 +15,13 @@ vi.mock('@/app/actions/courses',()=>({listTiers:async()=>({ok:true,data:fake.tie
 vi.mock('@/app/actions/auth',()=>({getSession:async()=>({ok:true,data:{name:'Test',email:'test@example.test'}}),signOut:vi.fn()}))
 vi.mock('@/app/actions/audio',()=>({listAudio:async()=>({ok:true,data:[]}),listCategories:vi.fn(),getPlaybackUrl:vi.fn()}))
 vi.mock('@/app/actions/checkout',()=>({startCheckout:vi.fn()}))
+// Gate 1 B1 — the pages load through one action each, once the identity is known.
+vi.mock('@/components/hooks',async orig=>({...await orig<typeof import('@/components/hooks')>(),useKnownRole:()=>fake.role}))
+vi.mock('@/app/actions/pages',()=>({
+  tierGrid:async()=>({ok:true,data:{tiers:fake.tiers,library:[]}}),
+  libraryPage:async()=>({ok:true,data:{session:{name:'Test',email:'test@example.test'},library:[],tiers:fake.tiers,resume:null,audio:[],outlines:{},resumeLesson:null}}),
+  learnPage:vi.fn(),tierPage:vi.fn(),accountPage:vi.fn(),
+}))
 import {Checkout,Library} from '@/components/member'
 import {TierGrid,OtherTiers} from '@/components/catalog'
 

@@ -12,6 +12,14 @@ export function useMedia(query:string,fallback=false){
   )
 }
 
+const onRole=(cb:()=>void)=>{window.addEventListener('rts-role',cb);return()=>window.removeEventListener('rts-role',cb)}
+/** Gate 1 B1 — the identity once the browser knows it: null while the server renders and during hydration (the server
+ *  can't read the hint cookies). Use it for data keys, so a page fetches once, as the right person, instead of first as
+ *  a visitor and again as a member. Like useIdentity, a UI hint only: the server decides what anyone may read. */
+export function useKnownRole():Identity|null{
+  return useSyncExternalStore(onRole,clientIdentity,()=>null)
+}
+
 /** Mock review identity (D4). Updated by the `rts-role` event after the server action sets the cookie. */
 export function useIdentity():Identity{
   return useSyncExternalStore(

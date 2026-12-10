@@ -4,24 +4,26 @@ import {useState,useEffect,type ReactNode} from 'react'
 import {useRouter,useSearchParams} from 'next/navigation'
 import Link from 'next/link'
 import {read} from '@/lib/client'
+import {learnPage,libraryPage,accountPage} from '@/app/actions/pages'
+import type {AudioItem,Lesson} from '@/lib/types'
 import {USE_MOCKS} from '@/lib/config'
 import {useCopy} from './copy-context'
-import {getSession,signOut} from '@/app/actions/auth'
-import {getLibrary,getEntitlement,getProgress,listPurchases,updateProfile,deleteAccount,getContinueListening} from '@/app/actions/member'
+import {signOut} from '@/app/actions/auth'
+import {getEntitlement,updateProfile,deleteAccount} from '@/app/actions/member'
 import {listAudio} from '@/app/actions/audio'
 import type {ContinueListening} from '@/lib/types'
-import {listTiers,getLesson,listLessons,getTier,listModules} from '@/app/actions/courses'
+import {getLesson} from '@/app/actions/courses'
 import {price} from '@/lib/editorial'
 import {clock,formatDuration,isComplete} from '@/lib/format'
 import {useRole} from './shell'
 import {Copy,Plain,Action,Intro,Section} from './editorial'
-import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,SkeletonText} from './states'
-import {TierCard,Transcript,HeroPlayer,LessonDot,useTierProgress,lessonTrack,audioTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
+import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard} from './states'
+import {TierCard,Transcript,HeroPlayer,LessonDot,lessonTrack,audioTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
 import {Check,Play} from 'lucide-react'
 import {tierSlot,type SlotKey} from '@/lib/home-media'
 import {SlotImage,useImages} from './slot-image'
 import {usePlayer} from './player'
-import {useMedia,useThemePreference,useTextSize,TEXT_SIZES,type Theme,type TextSize} from './hooks'
+import {useMedia,useThemePreference,useTextSize,useKnownRole,TEXT_SIZES,type Theme,type TextSize} from './hooks'
 import {Avatar,PhotoPicker} from './profile'
 import {updateAvatar} from '@/app/actions/onboarding'
 
@@ -34,8 +36,9 @@ const greet=(s?:{name:string;onboarding?:{preferredName?:string}}|null)=>s?.onbo
 const partOfDay=()=>{const h=new Date().getHours();return h<12?'morning':h<18?'afternoon':'evening'}
 
 /** Large "Continue your practice" card (D19). Resume plays from the saved spot and opens the full player. */
-function ContinueCard({resume,theme}:{resume:ContinueListening;theme:string}){
-  return resume.kind==='lesson'?<LessonContinue resume={resume} theme={theme}/>:<AudioContinue resume={resume}/>
+/** `lesson` / `audio`: what the library page already loaded (Gate 1 B1), so the card needs no read of its own. */
+function ContinueCard({resume,theme,lesson,audio}:{resume:ContinueListening;theme:string;lesson?:Lesson|null;audio?:AudioItem[]}){
+  return resume.kind==='lesson'?<LessonContinue resume={resume} theme={theme} lesson={lesson}/>:<AudioContinue resume={resume} audio={audio}/>
 }
 function ContinueShell({theme,art,title,group,left,pct,onResume,ready,href,link}:{theme:string;art:SlotKey;title:string;group:string;left:number;pct:number;onResume:()=>void;ready:boolean;href:string;link:string}){
   return <section className="continue-card" data-tier={theme} aria-labelledby="continue-h">
@@ -53,15 +56,17 @@ function ContinueShell({theme,art,title,group,left,pct,onResume,ready,href,link}
     </div>
   </section>
 }
-function LessonContinue({resume,theme}:{resume:Extract<ContinueListening,{kind:'lesson'}>;theme:string}){
-  const p=usePlayer(),images=useImages(),{data:l}=useSWR(['continue-lesson',resume.tierKey,resume.lessonSlug],()=>read(getLesson(resume.tierKey,resume.lessonSlug)))
+function LessonContinue({resume,theme,lesson}:{resume:Extract<ContinueListening,{kind:'lesson'}>;theme:string;lesson?:Lesson|null}){
+  const p=usePlayer(),images=useImages(),{data:fetched}=useSWR(lesson?null:['continue-lesson',resume.tierKey,resume.lessonSlug],()=>read(getLesson(resume.tierKey,resume.lessonSlug)))
+  const l=lesson??fetched
   const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
   return <ContinueShell theme={theme} art={tierSlot(resume.tierKey)} title={resume.lessonTitle} group={resume.tierName} left={left} pct={pct} ready={!!l}
     onResume={()=>{if(!l)return;p.play(lessonTrack(l,{name:resume.tierName,key:resume.tierKey},images),resume.positionSeconds);p.expand()}}
     href={`/courses/${resume.tierKey}/learn/${resume.lessonSlug}`} link="Open the lesson"/>
 }
-function AudioContinue({resume}:{resume:Extract<ContinueListening,{kind:'audio'}>}){
-  const p=usePlayer(),images=useImages(),{data}=useSWR(['continue-audio',resume.categorySlug],()=>read(listAudio({categorySlug:resume.categorySlug})))
+function AudioContinue({resume,audio}:{resume:Extract<ContinueListening,{kind:'audio'}>;audio?:AudioItem[]}){
+  const p=usePlayer(),images=useImages(),{data:fetched}=useSWR(audio?null:['continue-audio',resume.categorySlug],()=>read(listAudio({categorySlug:resume.categorySlug})))
+  const data=audio??fetched
   const a=data?.find(x=>x.slug===resume.audioSlug),cat={title:resume.categoryTitle,slug:resume.categorySlug}
   const left=Math.max(0,resume.durationSeconds-resume.positionSeconds),pct=resume.durationSeconds?Math.min(100,resume.positionSeconds/resume.durationSeconds*100):0
   return <ContinueShell theme="brown" art="listen.continue" title={resume.audioTitle} group={resume.categoryTitle} left={left} pct={pct} ready={!!a}
@@ -70,11 +75,12 @@ function AudioContinue({resume}:{resume:Extract<ContinueListening,{kind:'audio'}
 }
 
 export function Library(){
-  const role=useRole(),{data,error,mutate}=useSWR(role==='visitor'?null:['library',role],()=>Promise.all([read(getSession()),read(getLibrary()),read(listTiers()),read(getContinueListening()),read(listAudio({}))]))
+  // Gate 1 B1 — one action for the page (outlines and the continued lesson included), once the identity is known.
+  const role=useKnownRole(),{data,error,mutate}=useSWR(role===null||role==='visitor'?null:['library-page',role],()=>read(libraryPage()))
   if(role==='visitor')return <SignedOut/>
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage cards={3}/>
-  const [s,owned,tiers,resume,audio]=data
+  const {session:s,library:owned,tiers,resume,audio,outlines,resumeLesson}=data
   const others=tiers.filter(t=>!owned.some(o=>o.id===t.id))
   const completed=owned.reduce((n,t)=>n+t.completedCount,0),toGo=owned.reduce((n,t)=>n+Math.max(0,t.publishedCount-t.completedCount),0)
   const resumeTheme=resume?.kind==='lesson'?(owned.find(t=>t.key===resume.tierKey)?.theme||'brown'):'brown'
@@ -89,7 +95,7 @@ export function Library(){
       </div>
     </section>
     {owned.length?<>
-      {resume&&<div className="wrap dash-block"><ContinueCard resume={resume} theme={resumeTheme||'brown'}/></div>}
+      {resume&&<div className="wrap dash-block"><ContinueCard resume={resume} theme={resumeTheme||'brown'} lesson={resumeLesson} audio={audio}/></div>}
       <div className="wrap dash-block"><div className="dash-stats">
         <div><small>Lessons completed</small><b>{completed}</b><small>across your tiers</small></div>
         <div><small>Lessons to go</small><b>{toGo}</b><small>at your own pace</small></div>
@@ -97,10 +103,10 @@ export function Library(){
       </div></div>
       <div className="surface"><section className="wrap section">
         <div className="dash-head"><h2>My tiers</h2><Link className="textlink" href="/courses">View all courses</Link></div>
-        <div className="grid3 door-grid">{owned.map(t=><TierCard key={t.key} tier={t} owned extra={<NextLine tierKey={t.key}/>}/>)}{others.map(t=><TierCard key={t.id} tier={t}/>)}</div>
+        <div className="grid3 door-grid">{owned.map(t=><TierCard key={t.key} tier={t} owned extra={<NextLine tierKey={t.key} outline={outlines[t.key]}/>}/>)}{others.map(t=><TierCard key={t.id} tier={t}/>)}</div>
       </section></div>
       <Rail title="Next up" href="/listen">
-        {owned.map(t=><NextLessonCard key={t.key} tier={t}/>)}
+        {owned.map(t=><NextLessonCard key={t.key} tier={t} outline={outlines[t.key]}/>)}
         {audio.slice(0,4).map(a=><ArtCard key={a.id} a={a}/>)}
       </Rail>
       <div className="dash-gap"/>
@@ -123,19 +129,19 @@ function Sheet({title,children}:{title:string;children:ReactNode}){
 }
 
 export function Learn({id,slug}:{id:string;slug:string}){
-  const role=useRole(),p=usePlayer(),images=useImages(),[dismiss,setDismiss]=useState(false)
-  const {data,error,mutate}=useSWR(['learn',id,slug,role],()=>Promise.all([read(getTier(id)),read(getLesson(id,slug)),read(listLessons(id)),role==='visitor'?Promise.resolve(false):read(getEntitlement(id)),read(listModules(id))]))
-  const l=data?.[1],lessons=data?.[2]||[],owned=!!data?.[3]
-  const prog=useSWR(l&&role!=='visitor'?['progress',role,l.id]:null,()=>read(getProgress(l!.id)))
-  const all=useTierProgress(id,lessons.map(x=>x.id),owned)
+  const known=useKnownRole(),p=usePlayer(),images=useImages(),[dismiss,setDismiss]=useState(false)
+  // Gate 1 B1 — one action for the whole page (progress included), once the identity is known.
+  const {data,error,mutate}=useSWR(known===null?null:['learn-page',id,slug,known],()=>read(learnPage(id,slug)))
+  const l=data?.lesson??undefined,lessons=data?.lessons||[],owned=!!data?.owned,all=data?.progress
+  const cur=l?all?.[lessons.findIndex(x=>x.id===l.id)]:undefined
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage player/>
-  const [t,,,,mods]=data
+  const {tier:t,modules:mods}=data
   if(!t||!l)return <Missing/>
   if(!owned&&!l.isPreview)return <><Intro title={`This lesson is for ${t.label} members.`} body={`Purchase ${t.label} once and keep every lesson for life.`}/><Section><Action href={'/courses/'+id}><Copy s={`Purchase ${t.label} — ${price(t.pricePence)}`}/></Action></Section></>
   const track=lessonTrack(l,t,images),art=tierSlot(t.key)
-  const active=p.track?.id===l.id,pos=prog.data?.positionSeconds||0
-  const done=!!prog.data?.completedAt||active&&isComplete(p.pos,p.duration)
+  const active=p.track?.id===l.id,pos=cur?.positionSeconds||0
+  const done=!!cur?.completedAt||active&&isComplete(p.pos,p.duration)
   const n=lessons.findIndex(x=>x.id===l.id),next=lessons.slice(n+1).find(x=>x.status==='published')
   const published=lessons.filter(x=>x.status==='published')
   // Current lesson counts as complete as soon as it finishes, before the saved progress refreshes.
@@ -152,7 +158,6 @@ export function Learn({id,slug}:{id:string;slug:string}){
       {l.status!=='published'?<h3>Coming soon</h3>:<>
         <div className="stage">
           <div className="stage-bg"><SlotImage slot={art} fill priority sizes="(max-width:1023px) 100vw, 66vw"/></div>
-          {prog.isLoading&&<SkeletonText lines={1}/>}
           {pos>10&&!dismiss&&!done&&!active&&<div className="stage-resume"><span>Pick up where you left off at {clock(pos)}?</span><div className="actions">{['Resume','Start from the beginning'].map((v,i)=><button key={v} className={i?'hero-link':'pill'} onClick={()=>{setDismiss(true);p.play(track,i?0:pos)}}>{v}</button>)}</div></div>}
           <HeroPlayer t={track}/>
         </div>
@@ -182,11 +187,12 @@ const TEXT_LABELS:Record<TextSize,string>={standard:'Standard',large:'Large',xla
 export function Account(){
   const role=useRole(),router=useRouter(),[msg,setMsg]=useState(''),[modal,setModal]=useState(false),[confirm,setConfirm]=useState(''),[photoBusy,setPhotoBusy]=useState(false)
   const {theme,choose:chooseTheme}=useThemePreference(),{size,choose:chooseSize}=useTextSize()
-  const {data,error,mutate}=useSWR(role==='visitor'?null:['account',role],()=>Promise.all([read(getSession()),read(listPurchases()),read(listTiers())]))
-  if(role==='visitor')return <SignedOut/>
+  // Gate 1 B1 — one action for the page, once the identity is known.
+  const known=useKnownRole(),{data,error,mutate}=useSWR(known===null||known==='visitor'?null:['account-page',known],()=>read(accountPage()))
+  if(known==='visitor')return <SignedOut/>
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonPage/>
-  const [s,bills,tiers]=data
+  const {session:s,purchases:bills,tiers}=data
   if(!s)return <SignedOut/>
   const leave=()=>{window.dispatchEvent(new Event('rts-role'));void refresh(()=>true);router.push('/')}
   const savePhoto=async(v:string|null)=>{setPhotoBusy(true);const r=await updateAvatar(v);setPhotoBusy(false);setMsg(r.ok?(v?'Photo saved.':'Photo removed.'):r.error);if(r.ok)void mutate()}
