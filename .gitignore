@@ -44,3 +44,6 @@ docs/*
 !docs/reports/
 # The code graph stays local
 graphify-out/
+
+# Local media already uploaded to R2 (never served from public/)
+public/media/*.m4a

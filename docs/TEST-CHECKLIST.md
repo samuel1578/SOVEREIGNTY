@@ -88,18 +88,26 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
   - Evidence (agent, 10 Dec, DOM via CDP): `/courses` showed "Cache test 19:58:11.216839" (= DB value) on the first reload, no restart; `/account/library` "Explore the tiers" lists Tier 1 — Foundations, Tier 2 — Deepening, Tier 3 — Sovereignty (sample), links `/courses/tier-1..3`; no non-CSP console errors
 
 ### 1B. Member side (prompt Phases 2–3; debug-port Edge)
-- [ ] Report saved: `docs/reports/member-live-test-<date>.md`
-- [ ] Pass A (owns nothing): every public and `/account` route loads with no `[rts …]` errors
-- [ ] Pass B (owns Tier 1 via `manual_grant`): library shows Tier 1; tier and lesson pages open; the preview lesson is visible to a non-owner
-- [ ] Sign-out ends the session; `/account` then redirects to `/sign-in`
-- [ ] Every blank space classified; categories 1, 2, 4 and 5 fixed (incl. "Explore the tiers" empty state); 3 (not built) and 6 (media) listed
-- [ ] New copy strings flagged for the client's approval (her copy is verbatim)
+- [x] Report saved: `docs/reports/member-live-test-<date>.md`
+  - Evidence: `docs/reports/member-live-test-2026-12-10.md` (commit 8aa82f4)
+- [x] Pass A (owns nothing): every public and `/account` route loads with no `[rts …]` errors
+  - Evidence: all routes 200 at 393×852 and 1440×900, no `[rts …]` lines in `.next/dev/logs` (report § Pass A)
+- [x] Pass B (owns Tier 1 via `manual_grant`): library shows Tier 1; tier and lesson pages open; the preview lesson is visible to a non-owner
+  - Evidence: grant created and deleted by the agent; library lists Tier 1, owned lesson plays, Tier 2 paid lessons locked, previews open for the visitor (report § Pass B; 0 entitlements left)
+- [x] Sign-out ends the session; `/account` then redirects to `/sign-in`
+  - Evidence: after sign-out `/account` → `/sign-in` (DOM URL check, 10 Dec)
+- [x] Every blank space classified; categories 1, 2, 4 and 5 fixed (incl. "Explore the tiers" empty state); 3 (not built) and 6 (media) listed
+  - Evidence: S1–S5 classified; S3/S4 (cat. 2) fixed with an empty state or hidden section, S2 guarded (B2), S5 listed as not built (commit f784d97; `tests/empty-states.test.tsx`)
+- [x] New copy strings flagged for the client's approval (her copy is verbatim)
+  - Evidence: `courses.empty`, `courses.checkout.none.heading`, `courses.checkout.none.body` in `lib/copy.ts` with `pending: AWAITING_APPROVAL`
 - [ ] Re-check of the fixed routes appended to the report
+  - Visitor side measured after B1 (1 server-action POST per tier/lesson page, 1.7–2.6 s, was 10–11 POSTs and 7–9 s); signed-in Pass A/B re-check waits for the Edge window to be signed in again
 
 ### 1C. Audio playback (prompt Phase 4 gives the steps)
 - [ ] 👤 R2 DEV buckets + keys in `.env.local` (`R2_*`); `/api/health` still 200
 - [ ] 👤 Upload one MP3 through the admin to a sample lesson, and one free audio track
-- **Combined check 👤:** the member with Tier 1 plays the lesson → it plays → the position is saved after reload (resume); the free track plays signed out; a Tier 2 lesson is refused
+- ✅ **Combined check 👤:** the member with Tier 1 plays the lesson → it plays → the position is saved after reload (resume); the free track plays signed out; a Tier 2 lesson is refused
+  - Evidence (agent, 10 Dec, files placed with the service role, not the admin): Tier 1 lesson played, position saved at 19 s and shown as resume 00:19 after reload, free track `audio-trial-1` played signed out, Tier 2 lesson refused. The admin upload screen above is still 👤. Paths and checks: `docs/reports/gate1-phase4-prep-2026-12-10.md`
 
 ### 1D. Staff / admin minimum (coaching settings live in admin, so this comes before Cal)
 - [ ] 👤 Promote a **separate** staff email (not the debug-port member): `update public.profiles set role='owner' where email='…';`
@@ -109,7 +117,8 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
 - ⏸ Assistant role, team management, activity log: covered in Gate 4 with the editor
 
 ### 1E. Housekeeping
-- [ ] `BACKEND_SPRINT` raised to `'5.10'` once the env check passes
+- [x] `BACKEND_SPRINT` raised to `'5.10'` once the env check passes
+  - Evidence: no var tagged 5.9a/5.10; `TRANSCRIBE_*` (5.9b, post-launch) set to optional so 5.10 doesn't require them; local `/api/health` → 200; env/health tests pass (Phase 4 report § 1E)
 - [ ] Gate 1 commits merged to `main`
 
 **Gate 1 exit:** 1A–1E ticked.

@@ -111,3 +111,24 @@ No category 1, 4, 5 or 6 regions found.
 | Trial audio: 4 R2 objects, 1 category, 1 track, audio + placeholder transcripts on 3 lessons | **kept** (requested for the trial) | keys above. To remove later: `update public.lessons set r2_key = null, mime = null, size_bytes = null, transcript_md = null, transcript_status = 'none', transcript_approved_at = null where r2_key like 'audio/%' and tier_id in (select id from public.tiers where slug in ('tier-1','tier-2'));` then `delete from public.audio_tracks where slug = 'audio-trial-1'; delete from public.audio_categories where slug = 'trial-audio';` and delete the four objects in the R2 dashboard |
 | Test tab | closed by the scripts, except possibly one from the interrupted run | – |
 | Edge session | **signed out** by the final check (as specified) | – |
+
+## Re-check (after f784d97 + e46f3ce)
+
+Method: the Phase 2 method in my own CDP tab. For each route, the number of server-action POSTs sent and the time until the page settles (first content, no skeleton). Numbers are from a warm `pnpm dev` (development build, so absolute times are higher than in production).
+
+### Visitor (signed out), 10 Dec
+
+| Route | Before: POSTs | Before: settled | After: POSTs | After: settled |
+|---|---|---|---|---|
+| `/courses` | – | – | 1 | 2.0 s |
+| `/courses/tier-1`, `-2`, `-3` | 10 (signed in) | 8.6 s (signed in) | 1 (tier-2: one extra blank-id POST seen, see below) | 1.9–2.6 s |
+| `/courses/<tier>/learn/<lesson>` (preview and paid) | 11 (signed in) | 7–8.8 s (signed in) | 1 | 1.7–2.3 s |
+| `/checkout/success` (no `session_id`) | polled every 2 s; "payment went through" after 30 s | – | 0; shows "Nothing to confirm here" with links to the library and courses | immediate |
+
+The visitor page leaks no paid lesson (a locked lesson shows the lock, and `learnPage` returns no `r2_key` and no paid content: `tests/pages.test.ts`). No `[rts …]` lines in the dev log.
+
+Open: one extra server-action POST with no id on `/courses/tier-2` in one run (not reproduced on tier-1/3); harmless, but worth a look.
+
+### Signed in (Pass A, then Pass B with a manual_grant)
+
+**Pending.** The debug-port Edge window was signed out when the re-check started (`/account` → `/sign-in`), so the signed-in numbers aren't measured yet. To be appended when the window is signed in as the test member again, and then signed out as the last step.
