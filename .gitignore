@@ -40,5 +40,7 @@ docs/*
 !docs/PRODUCTION_ROADMAP.md
 !docs/admin-flow.md
 !docs/TEST-CHECKLIST.md
+# Test reports (Gate 1 onwards): docs/* matches only direct children, so files inside reports/ are tracked.
+!docs/reports/
 # The code graph stays local
 graphify-out/
