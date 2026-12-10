@@ -20,7 +20,9 @@ type OutlineRow=ViewRow<'lessons_public'>
 type TrackRow=Cols<'audio_tracks','id'|'category_id'|'slug'|'title'|'description'|'transcript_md'|'duration_seconds'|'cover_alt'|'status'|'published_at'|'sort_order'>
 type CategoryRow=Cols<'audio_categories','id'|'slug'|'title'|'description'|'sort_order'|'status'>&{audio_tracks?:TrackRow[]}
 
-const TIER='id,slug,name,tagline,description_md,theme_key,sort_order,status,tier_prices(unit_amount)'
+// PGRST201: tiers and tier_prices are joined by two foreign keys (tier_prices.tier_id and tiers.active_price_id, 0002),
+// so the embed must name one. Filters keep the plain `tier_prices.` path.
+const TIER='id,slug,name,tagline,description_md,theme_key,sort_order,status,tier_prices!tier_prices_tier_id_fkey(unit_amount)'
 const MODULE='id,tier_id,title,description,sort_order,status'
 const OUTLINE='id,module_id,tier_id,slug,title,summary,duration_seconds,is_preview,sort_order,status,has_transcript'
 const TRACK='id,category_id,slug,title,description,transcript_md,duration_seconds,cover_alt,status,published_at,sort_order'

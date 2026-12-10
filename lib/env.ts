@@ -16,7 +16,7 @@ export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
 export const BACKEND_SPRINT:Sprint='5.8'
 
-type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'
+type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
 type Requirement=Sprint|'guard'|'optional'
 type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
 const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
@@ -46,9 +46,15 @@ export const ENV=[
   v('RATE_LIMIT_SALT','server',true,'5.1','token'),
   v('TRUSTED_PROXY_HOPS','server',false,'optional','hops'),
   v('ALERT_EMAIL_TO','server',false,'5.12','email'),
-  v('ALERT_EMAIL_API_KEY','server',true,'5.12','token'),
-  // D41 — the verified Brevo sender address. Optional until the owner's Brevo account exists (PLAN.md 5.3 part B).
-  v('ALERT_EMAIL_FROM','server',false,'optional','email'),
+  // D48 — app email (alerts) goes through Hostinger Mail SMTP (lib/email). Until host, user, password and sender are
+  // set, an alert is logged as "pending transport". Port defaults to 465 and SMTP_SECURE to true on 465 (implicit TLS).
+  v('SMTP_HOST','server',false,'5.12','host'),
+  v('SMTP_PORT','server',false,'optional','port'),
+  v('SMTP_SECURE','server',false,'optional','bool'),
+  v('SMTP_USER','server',false,'5.12','email'),
+  v('SMTP_PASS','server',true,'5.12','password'),
+  // The From address: SMTP_USER itself, or an alias of that mailbox set up in Hostinger (D41: never a made-up sender).
+  v('EMAIL_FROM','server',false,'5.12','email'),
   v('NEXT_PUBLIC_ANALYTICS_ID','public',false,'optional','text'),
   v('TRANSCRIBE_API_KEY','server',true,'5.9b','token'),
   v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'5.9b','token'),
@@ -66,6 +72,8 @@ export const isRequired=(spec:Spec,o:Options)=>!o.mocks&&isSprint(spec.required)
 const url=z.url({protocol:/^https?$/})
 const BUCKET=/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/
 const TOKEN=/^\S{8,4096}$/
+/** A DNS host name (no scheme, port or path), e.g. smtp.hostinger.com. */
+const HOST=/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i
 /** Secret key prefixes of the services in this contract. None may sit in a NEXT_PUBLIC_ variable. */
 const SECRET_PREFIX=/^(sb_secret_|sk_live_|sk_test_|rk_live_|rk_test_|whsec_)/
 function passes(rule:Rule,value:string,target:string|undefined):boolean{
@@ -80,6 +88,11 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
     case 'email':return z.email().max(254).safeParse(value).success
     case 'text':return value.length<=500&&!/\s/.test(value)
     case 'hops':return /^[0-5]$/.test(value)
+    case 'host':return HOST.test(value)
+    case 'port':return /^\d{1,5}$/.test(value)&&Number(value)>=1&&Number(value)<=65535
+    case 'bool':return value==='true'||value==='false'
+    // Any printable text up to 1024 characters, on one line.
+    case 'password':return value.length<=1024&&!/[\r\n\0]/.test(value)
   }
 }
 const valueOf=(env:Readonly<Record<string,string|undefined>>,name:string)=>env[name]?.trim()||undefined

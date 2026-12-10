@@ -1,7 +1,9 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 // PLAN.md Sprint 5.4, D40 — new-device sign-in alerts for staff. The device is a salted hash of a coarse browser and
 // network (nothing readable is kept); a first-seen device queues an alert email; nothing here can block sign-in.
-const fake=vi.hoisted(()=>({mocks:true,rpc:vi.fn(),verify:vi.fn()}))
+const fake=vi.hoisted(()=>({mocks:true,rpc:vi.fn(),verify:vi.fn(),sendMail:vi.fn(),createTransport:vi.fn()}))
+// D48 — the SMTP transport is mocked: no network.
+vi.mock('nodemailer',()=>({createTransport:fake.createTransport}))
 vi.mock('@/lib/runtime-target',()=>({mocksOn:()=>fake.mocks,reviewOn:()=>fake.mocks}))
 vi.mock('@/lib/supabase/server',()=>({SESSION_COOKIE_OPTIONS:{},userClient:async()=>({auth:{verifyOtp:fake.verify},rpc:fake.rpc})}))
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -20,11 +22,17 @@ const client=(owners:{id:string;email:string|null}[]=[])=>({rpc:fake.rpc,from:()
 const headers=(ua=CHROME_WIN,ip='203.0.113.9')=>new Headers({'user-agent':ua,'x-forwarded-for':ip})
 const USER={id:'7b0c1c56-4b0e-4f6f-9d2a-000000000001',email:'sam@example.org'}
 const logged=(spy:{mock:{calls:unknown[][]}})=>JSON.stringify(spy.mock.calls)
+/** Made-up Hostinger Mail settings (D48). */
+const SMTP={SMTP_HOST:'smtp.example.org',SMTP_USER:'alerts@example.org',SMTP_PASS:'made-up-password-1234',EMAIL_FROM:'alerts@example.org'}
+const smtp=(over:Partial<typeof SMTP>={})=>{for(const [k,v] of Object.entries({...SMTP,...over}))vi.stubEnv(k,v)}
+const sentTo=()=>fake.sendMail.mock.calls.map(c=>c[0].to)
 
 let info:ReturnType<typeof vi.spyOn>,error:ReturnType<typeof vi.spyOn>
 beforeEach(()=>{
   fake.mocks=true;fake.rpc.mockReset();fake.verify.mockReset()
-  vi.stubEnv('RATE_LIMIT_SALT','test-salt-0123456789abcdef');vi.stubEnv('ALERT_EMAIL_API_KEY','')
+  fake.sendMail.mockReset().mockResolvedValue({messageId:'<made-up-id@example.org>'})
+  fake.createTransport.mockReset().mockReturnValue({sendMail:fake.sendMail})
+  vi.stubEnv('RATE_LIMIT_SALT','test-salt-0123456789abcdef');smtp({SMTP_HOST:'',SMTP_USER:'',SMTP_PASS:'',EMAIL_FROM:''})
   info=vi.spyOn(console,'info').mockImplementation(()=>{});error=vi.spyOn(console,'error').mockImplementation(()=>{})
 })
 afterEach(()=>{vi.unstubAllEnvs();vi.restoreAllMocks();vi.unstubAllGlobals()})
@@ -67,18 +75,18 @@ describe('noteStaffSignIn',()=>{
     expect(logged(info)).not.toContain('sam@example.org')
     expect(logged(info)).not.toContain('203.0.113')
   })
-  it('D41 — an assistant’s alert copies every owner; an owner’s own alert goes only to her',async()=>{
-    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','alerts@example.org')
-    const fetch=vi.fn().mockResolvedValue(new Response('{}',{status:201}));vi.stubGlobal('fetch',fetch)
+  it('D41 — an assistant’s alert also goes to every owner (one email each); an owner’s own alert goes only to her',async()=>{
+    smtp()
     fake.rpc.mockResolvedValue({data:'new',error:null})
     const OWNER={id:'7b0c1c56-4b0e-4f6f-9d2a-0000000000aa',email:'owner@example.org'}
     expect(await noteStaffSignIn(client([OWNER]),USER,headers())).toBe('new')
-    await vi.waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1))
-    expect(JSON.parse(fetch.mock.calls[0][1].body).cc).toEqual([{email:'owner@example.org'}])
+    await vi.waitFor(()=>expect(fake.sendMail).toHaveBeenCalledTimes(2))
+    expect(sentTo()).toEqual(['sam@example.org','owner@example.org'])
     expect(await noteStaffSignIn(client([OWNER]),{id:OWNER.id,email:OWNER.email},headers())).toBe('new')
-    await vi.waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2))
-    const own=JSON.parse(fetch.mock.calls[1][1].body)
-    expect(own.to).toEqual([{email:'owner@example.org'}]);expect(own.cc).toBeUndefined()
+    await vi.waitFor(()=>expect(fake.sendMail).toHaveBeenCalledTimes(3))
+    expect(sentTo()[2]).toBe('owner@example.org')
+    await new Promise(r=>setTimeout(r,0))
+    expect(fake.sendMail).toHaveBeenCalledTimes(3)
   })
   it('a known device or a member sends nothing',async()=>{
     for(const data of ['known','not-staff']){
@@ -99,33 +107,29 @@ describe('noteStaffSignIn',()=>{
 })
 
 describe('sendAlert',()=>{
-  it('without ALERT_EMAIL_API_KEY: logs "pending transport" with the kind only',async()=>{
+  it('without the SMTP settings: logs "pending transport" with the kind only',async()=>{
     expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('pending-transport')
     expect(logged(info)).toContain('staff-new-device')
     expect(logged(info)).not.toContain('sam@example.org')
   })
-  it('D41 — a key without the verified sender address is still pending transport (no made-up sender)',async()=>{
-    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','')
-    const fetch=vi.fn();vi.stubGlobal('fetch',fetch)
+  it('D41 — SMTP without the sender address is still pending transport (no made-up sender)',async()=>{
+    smtp({EMAIL_FROM:''})
     expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('pending-transport')
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fake.createTransport).not.toHaveBeenCalled()
   })
-  it('with a key: posts to Brevo with the key in the header; a refusal or outage is logged, never thrown',async()=>{
-    vi.stubEnv('ALERT_EMAIL_API_KEY','xkeysib-0123456789abcdef0123456789abcdef');vi.stubEnv('ALERT_EMAIL_FROM','alerts@example.org')
-    const fetch=vi.fn().mockResolvedValue(new Response('{}',{status:201}))
-    vi.stubGlobal('fetch',fetch)
-    expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('sent')
-    const [url,init]=fetch.mock.calls[0]
-    expect(url).toBe('https://api.brevo.com/v3/smtp/email')
-    expect(init.headers['api-key']).toBe('xkeysib-0123456789abcdef0123456789abcdef')
-    expect(JSON.parse(init.body).to).toEqual([{email:'sam@example.org'}])
-    expect(JSON.parse(init.body).sender).toEqual({name:'Reset to Sovereignty',email:'alerts@example.org'})
-    fetch.mockResolvedValue(new Response('no',{status:401}))
-    expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('failed')
-    fetch.mockRejectedValue(new Error('timeout'))
-    expect(await sendAlert(newDeviceAlert('sam@example.org'))).toBe('failed')
-    expect(logged(error)).not.toContain('sam@example.org')
-    expect(logged(error)).not.toContain('xkeysib')
+  it('with SMTP set: sends through Hostinger Mail with the same sender and copy; a refusal or outage is logged, never thrown',async()=>{
+    smtp()
+    const alert=newDeviceAlert('sam@example.org')
+    expect(await sendAlert(alert)).toBe('sent')
+    expect(fake.sendMail).toHaveBeenCalledWith({from:{name:'Reset to Sovereignty',address:'alerts@example.org'},to:'sam@example.org',subject:alert.subject,text:alert.text})
+    fake.sendMail.mockRejectedValue(Object.assign(new Error('Invalid login: 535 for alerts@example.org'),{code:'EAUTH',responseCode:535}))
+    expect(await sendAlert(alert)).toBe('failed')
+    fake.sendMail.mockRejectedValue(Object.assign(new Error('Connection timeout'),{code:'ETIMEDOUT'}))
+    expect(await sendAlert(alert)).toBe('failed')
+    for(const out of [logged(error),logged(info)]){
+      expect(out).not.toContain('sam@example.org')
+      expect(out).not.toContain('made-up-password')
+    }
   })
 })
 

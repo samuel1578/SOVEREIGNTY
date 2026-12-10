@@ -39,5 +39,6 @@ docs/*
 !docs/DECISIONS.md
 !docs/PRODUCTION_ROADMAP.md
 !docs/admin-flow.md
+!docs/TEST-CHECKLIST.md
 # The code graph stays local
 graphify-out/

@@ -4,6 +4,8 @@ import {mocksOn} from '@/lib/runtime-target'
 import {userClient} from '@/lib/supabase/server'
 import {logError} from '@/lib/log'
 import {noteStaffSignIn} from '@/lib/services/staff-signin'
+// D48 — the new-device alert sends SMTP email (lib/email, nodemailer). Route handlers run on Node.js by default; with
+// cacheComponents on, a `runtime` segment export is not allowed, so none is set here. Never move this route to Edge.
 // D12 — OAuth (Google) and PKCE callback. Sprint 5.3: with mocks off the `code` is exchanged for a session (the
 // cookies are set on this response), then the browser goes to a validated same-origin `next`.
 // Any failure: /sign-in?expired=1. Locations are relative, so a forged Host header can't choose the site.

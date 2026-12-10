@@ -67,7 +67,7 @@ describe('public catalogue (anon, cached)',()=>{
     const r=await catalog.catalogTiers()
     expect(r.ok&&r.data.map(t=>[t.key,t.label,t.pricePence,t.lessonCount])).toEqual([['tier-1','Tier 1',4900,2],['tier-2','Tier 2',4900,1]])
     expect(fake.ops.map(o=>[o.via,o.table])).toEqual([['anon','tiers'],['anon','lessons_public']])
-    expect(fake.ops[0].cols).toContain('tier_prices(unit_amount)')
+    expect(fake.ops[0].cols).toContain('tier_prices!tier_prices_tier_id_fkey(unit_amount)')
     expect(fake.ops[0].filters).toContainEqual(['eq','tier_prices.is_active',true])
     expect(fake.tags).toEqual(expect.arrayContaining(['catalog','tiers','tier:tier-1','tier:tier-2']))
     expect(fake.life).toEqual(['max'])

@@ -41,9 +41,11 @@
 - **Text size is half built.** A pre-paint script already applies `html[data-text]` on every page (`app/layout.tsx:14`), and members can pick a size (`components/member.tsx:195-196`). But only admin UI and prose/transcript paragraphs scale (`app/globals.css:171`, `:594`). Visitors have no control. There are **0 `rem` units** and about 194 px font sizes.
 - **Palette change (V2) is a token-level change**, about 300 variable references plus about 150 hard-coded hex values in CSS. Brown-on-light-brown fails AA for several existing tokens (clay, blue, field, status colours) as soon as the background darkens past the current `--sand`.
 - **Admin course flow dead-ends.** A lesson created without a file gets `transcriptStatus:'none'`, so it never appears in Transcripts and can never be approved, so it can never be published (`components/admin/courses.tsx:25`, `lib/services/admin.ts:23`). Uploaded files are discarded, and playback always serves `/media/sample-audio.mp3` (`lib/services/audio.ts:13`).
-- **The backend is the critical path.** It waits on client accounts (Stripe, Cal.com, Brevo, Supabase, R2) and on her answers. That is why Sprint 0.3 sends the blocking questions first.
+- **The backend is the critical path.** It waits on client accounts (Stripe, Cal.com, Hostinger Mail, Supabase, R2) and on her answers. That is why Sprint 0.3 sends the blocking questions first.
 
-### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026)
+### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026; updated 10 Dec 2026)
+
+**Launch order and verification (10 Dec 2026, D49):** Gate 1 verify what's built → Gate 2 Cal.com (5.13) → Gate 3 Stripe + account deletion (5.11, 5.12, 5.12a) → Gate 4 images + visual editor (5.6, 5.7, 5.7a) → Gate 5 tutorial + go-live (5.14). The checklist with every check is `docs/TEST-CHECKLIST.md`. Launch sprints done: 10 of 18 (5.9b is post-launch).
 
 "Done" means the code and tests show it. Manual acceptance checks (a real phone, the client's review) are marked where they are still owed.
 
@@ -76,18 +78,25 @@
 | Sprint 4.5 independent re-read | Done (4 Dec 2026), merged to `main` | `SECURITY-REVIEW.md` section 7. One High (R-01, lesson slug shadowing) fixed: `lib/services/admin.ts`, `lib/services/courses.ts`, `tests/admin-fields.test.ts`. R-02, R-04 to R-07 open and scheduled |
 | Sprint 5.1 foundations | Done, merged to `main` (4 Dec 2026) | `lib/env.ts`, `lib/schemas/public.ts`, `lib/rate-limit.ts`, `lib/log.ts`, `app/api/health/route.ts`; tests `env`, `health`, `public-args`, `limits`, `log`. R-03 closed (`.github/workflows/ci.yml`) |
 | Sprint 5.2 database and RLS | **Done in code**, merged to `main` (4 Dec 2026); 👤 run in DEV | Migrations 0000–0005 and rollbacks, `seed.sql`, pgTAP tests 0001–0005 (112 tests) and `supabase/tests/README.md`, `pnpm db:types`, `SUPABASE_PROJECT_REF`, D33–D37. 0005: `user_role()`, audio follows its category, shared DB rate limits, per-email limits, `TRUSTED_PROXY_HOPS`; `BACKEND_SPRINT` 5.3. Not yet run against a database: 👤 run the migrations, then the tests, in the DEV SQL Editor, then `pnpm db:types` |
-| Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: 👤 pending** | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
+| Sprint 5.3 B1a sign-up and sign-in | **A. code and flow: done in code**, merged to `main` (4 Dec 2026); live click-through 👤. **B. deliverability: done (10 Dec 2026)**: Hostinger Mail, DNS at Wix, SPF/DKIM/DMARC pass, inbound works (D48) | `lib/services/auth.ts`, `lib/services/live-auth.ts`, `lib/services/onboarding.ts`, `lib/supabase/server.ts`, `lib/supabase/proxy.ts`, `proxy.ts`, `app/auth/*/route.ts`, `supabase/templates/`; tests `auth-live`, `proxy-session`, `onboarding` (F-20). D38 |
 | Sprint 5.4 B1b staff sign-in | **A. done in code**, merged to `main` (5 Dec 2026); **B. 👤** run 0007 and click through in DEV | `proxy.ts`, `lib/staff-session.ts`, `lib/staff-device.ts`, `lib/services/{store,request,live-auth,auth,alerts,staff-signin}.ts`, `app/staff-only/`, `supabase/migrations/0007_staff_sessions.sql`; tests `admin-guards`, `staff-live`, `staff-device`, `proxy-session`, pgTAP 0007. D40. Admin data still mocked until 5.5a |
 | Sprint 5.5a content persistence | **Done**, merged to `main` (5 Dec 2026); 0008, its pgTAP file and the manual checks passed in DEV. 👤 `pnpm db:types` | `lib/backend/{errors,content,people,settings,messages}.ts`, `lib/services/{admin,contact,coaching,member,alerts,staff-signin}.ts`, `components/admin/{courses,audio}.tsx`, `supabase/migrations/0008_cms.sql`; tests `content-live`, `admin-status`, `staff-device`, `admin-guards`, pgTAP 0008 (50 tests). D41, D42. R-04, R-05, R-07 closed; F-15 fixed in code |
 | Sprint 5.5b site copy (D39) | **Done**, merged to `main` (6 Dec 2026); 0006 and pgTAP 0001–0008 passed in DEV | Stale transcript saves (D43); registry metadata, split keys and slug links (`lib/copy.ts`, `lib/editorial.ts`); `supabase/migrations/0006_site_copy.sql` (+ rollback, pgTAP 53 tests), `public.pages` removed from 0002–0004; `getPageCopy` (`lib/services/public.ts`), `components/copy-context.tsx`, `lib/services/copy.ts`, `lib/backend/copy.ts`, `lib/supabase/anon.ts`, `app/actions/copy.ts`; Admin → Pages retired; tests `copy-registry`, `copy-live`, `copy-mock`, `admin-guards`, `content-live`. D44 |
-| Sprint 5.5c public catalogue from the database (D43, D44) | **A. done in code** on `feat/sprint-5.5c` (6 Dec 2026), not merged; **B. 👤** run 0009 and its pgTAP file in DEV, `pnpm db:types`, the four manual checks | `lib/backend/catalog.ts`, `lib/services/{catalog,expiry,courses,audio,member,public}.ts`, `app/actions/{admin,member}.ts`, `components/route-view.tsx`, `supabase/migrations/0009_catalog_reads.sql` (+ rollback, pgTAP 14 tests); literals moved to `lib/copy.ts`; tests `catalog-live`, `expiry`. D46 |
-| Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 | Plan: PLAN Sprint 5.7a, D39 |
+| Sprint 5.5c public catalogue from the database (D43, D44) | **Done**, on `main` (commit b9beed9 + follow-ups); 0009 applied in DEV (10 Dec 2026). Live library and /courses verified after the PGRST201 fix | `lib/backend/catalog.ts`, `lib/services/{catalog,expiry,courses,audio,member,public}.ts`, `app/actions/{admin,member}.ts`, `components/route-view.tsx`, `supabase/migrations/0009_catalog_reads.sql` (+ rollback, pgTAP 14 tests); literals moved to `lib/copy.ts`; tests `catalog-live`, `expiry`. D46 |
+| Sprint 5.6 B2a image upload | Not started. Images are still the A1 mock in live mode (`lib/services/media.ts` TODOs; no `media_assets`/`image_slots`, no sharp): live pages show the default images | Gate 4 |
+| Sprint 5.7 B2b image serving and slots | Not started; needs 5.6 | Gate 4 |
+| Sprint 5.8 audio upload to R2 | Done in code (commit c3c63af), reviewed in D47; 0010 applied in DEV | `lib/r2.ts`, `lib/backend/uploads.ts`, `supabase/migrations/0010_audio_uploads.sql` |
+| Sprint 5.9a manual transcripts | Done in code (commit 822a646); 0011 applied in DEV | `supabase/migrations/0011_manual_transcripts.sql` |
+| Sprint 5.10 signed playback and progress | Done in code (commit 58db04c), review fixes 07702d8 (D47); 0012 applied in DEV. 👤 playback check with real audio (checklist 1C) | `lib/playback.ts`, `lib/backend/playback.ts`, `supabase/migrations/0012_playback_progress.sql` |
+| Live-mode fixes (10 Dec 2026) | `runtime` exports removed from `/auth/confirm` and `/auth/callback` (not allowed with cacheComponents); `tier_prices` embed names its FK (PGRST201 broke the library and /courses) | `app/auth/*/route.ts`, `lib/backend/catalog.ts`, `tests/catalog-live.test.ts` |
+| Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 (Gate 4) | Plan: PLAN Sprint 5.7a, D39 |
+| Sprints 5.11, 5.12, 5.12a, 5.13, 5.14 | Not started (Gates 2, 3, 5) | `docs/TEST-CHECKLIST.md` |
 
 **Still pending, with what blocks it**
 
 | Item | Blocker |
 |---|---|
-| Sprint 5.3 B: sign-up email from her domain, not in spam | 👤 Brevo SMTP + SPF/DKIM/DMARC records at Wix DNS (PLAN Sprint 5.3, owner step 7) |
+| `BACKEND_SPRINT` in `lib/env.ts` is `'5.8'` but 5.9a and 5.10 are committed | Raise to `'5.10'` after checking no variable required from 5.9a/5.10 is missing (checklist 1E) |
 | Google sign-in | 👤 Google OAuth client + Supabase Google provider, then `NEXT_PUBLIC_GOOGLE_SIGN_IN=true` (owner step 8). Hidden until then |
 | C1 task 5 (paste her originals) | Her originals (open question 1) |
 | C2 legal lines 350 and 370 | Her approval (open question 3) |
@@ -97,7 +106,7 @@
 | V2 palette (Sprint 2.3) | D1 |
 | R2 text size (Sprint 3.3) | V2 first. The mini player and purchase bar heights are fixed (`--mini-size`, `--buy-size` in `app/globals.css`) and must scale with the text |
 | Sprint 2.2 "Preview only" labels | Conditional: only if she sees another mock demo |
-| Phase 5 | Sprint 4.5 passed (4 Dec 2026). Supabase and R2 keys are in `.env.local`; Stripe, Cal.com, Brevo and transcription keys are still owed |
+| Phase 5 | Sprint 4.5 passed (4 Dec 2026). Supabase and R2 keys are in `.env.local`; Hostinger Mail SMTP is set (10 Dec 2026, D48); Stripe, Cal.com and transcription keys are still owed |
 
 **Demo note.** Every module of every published tier has at least one published sample lesson (DQ1, D28): Module 1 shows one and Module 2 shows one. The remaining "Coming soon" sample lessons are drafts and stay hidden from the public (F-18).
 
@@ -631,7 +640,7 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - `@supabase/ssr` clients, and session refresh in `proxy.ts`.
   - `signInWithOtp`/`signUp` with onboarding answers in metadata, plus a trigger writing `profiles`.
   - `exchangeCodeForSession` / `verifyOtp` in the two auth routes.
-  - Brevo SMTP in the Supabase dashboard 👤, with a sender domain that has SPF/DKIM/DMARC records on the domain's DNS (registrar: Wix; DNS host to be decided: Wix or Hostinger nameservers) 👤.
+  - Custom SMTP in the Supabase dashboard 👤: Hostinger Mail (`smtp.hostinger.com`, port 465) from a mailbox on her domain, with MX, SPF, DKIM and DMARC records in the domain's DNS at Wix 👤 (owner step 7).
   - A redirect allow-list (site URL, staging URL, localhost).
   - Branded templates for confirm, magic link, invite and email change, using the copy in `lib/services/emails.ts`.
   - Delete `switchIdentity` and the review cookies on non-mock paths.
@@ -645,8 +654,8 @@ Order by dependency: foundations and DB first (everything needs them), then auth
     - Clicking the link lands in My library, signed in. (The library's content stays empty with mocks off until its services are wired.)
     - Request 6 links within a few minutes: the 6th is refused politely (app limit, D38).
     - Automated: `tests/auth-live.test.ts`, `tests/proxy-session.test.ts`, `tests/onboarding.test.ts` (F-20). Smoke-checked against the DEV project: `/auth/confirm` with a bogus token reaches Supabase (`otp_expired`) and goes back to sign-in.
-  - **B. Deliverability from the client's domain, not in spam** — 👤 pending: Brevo account and SMTP, sender-domain records (SPF, DKIM, DMARC) at Wix DNS. Then: sign up with a real Gmail and Outlook address and receive the confirmation within a minute, not in spam.
-    - **Waits on B: staff invite email (service role + Brevo, D43).** Until then (5.5a, D42) a new assistant signs up on the website and the owner adds them by email. Once Brevo works: `inviteAssistant` sends an invitation through `auth.admin.inviteUserByEmail` with the service role (a server-only, owner-only path recorded as an allowed service-role use), the `invite.html` template, and the role set to assistant only after the invite is accepted.
+  - **B. Deliverability from the client's domain, not in spam** — 👤 pending: Hostinger Mail mailboxes (Supabase auth and app alerts, separate), the domain's MX, SPF, DKIM and DMARC records at Wix DNS, and Supabase custom SMTP at `smtp.hostinger.com:465` (owner step 7). Then: sign up with a real Gmail and Outlook address and receive the confirmation within a minute, not in spam.
+    - **Waits on B: staff invite email (service role + custom SMTP, D43).** Until then (5.5a, D42) a new assistant signs up on the website and the owner adds them by email. Once part B works: `inviteAssistant` sends an invitation through `auth.admin.inviteUserByEmail` with the service role (a server-only, owner-only path recorded as an allowed service-role use), the `invite.html` template, and the role set to assistant only after the invite is accepted.
 - **Owner steps (👤), DEV first:**
   1. `.env.local`: add `RATE_LIMIT_SALT` (a long random value, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and `SUPABASE_PROJECT_REF`. Without the salt, sign-in and sign-up refuse every request with mocks off.
   2. Run migrations 0000–0005 in the DEV SQL Editor if not done (`supabase/tests/README.md`).
@@ -654,7 +663,17 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   4. Authentication → Emails → Templates: paste `supabase/templates/confirm-signup.html`, `magic-link.html`, `invite.html`, `email-change.html` (the subject is in each file's first line).
   5. Authentication → Sign In / Providers → Email: enabled, "Confirm email" on.
   6. Try it: `.env.local` with `NEXT_PUBLIC_USE_MOCKS` unset (or `false`) and `DEPLOY_TARGET=local`, `pnpm dev`, sign up with an address that is a member of the Supabase organization, open the link.
-  7. Deliverability (B): Brevo → Senders & Domains → add the domain → copy its SPF, DKIM and DMARC records into Wix DNS → verify. Supabase → Authentication → Emails → SMTP Settings: host `smtp-relay.brevo.com`, port 587, user = the Brevo SMTP login, password = a Brevo SMTP key, sender `no-reply@<domain>`, name "Reset to Sovereignty". Then raise Authentication → Rate Limits → emails per hour.
+  7. Deliverability (B), Hostinger Mail with the domain's DNS at Wix:
+     - **Two mailboxes, kept separate.** hPanel → Emails → the domain: create the **Supabase auth mailbox** (e.g. `no-reply@<domain>`, sign-up, magic-link and recovery emails) and the **app alerts mailbox** (e.g. `alerts@<domain>`, new-device and later ops alerts sent by the app through `lib/email`, D48). Each has its own password and its own daily limit, so a burst of sign-ins can't stop alerts, and one leaked password doesn't unlock the other.
+     - **Daily limits, per mailbox:** 100 emails a day on the trial mailbox bundled with the hosting plan, 1,000 a day on paid Business Starter. Supabase's emails-per-hour limit (below) must stay under the auth mailbox's daily limit.
+     - **DNS records at Wix** (Domains → the domain → DNS records). Copy the exact values hPanel shows for the domain:
+       - MX: `@` → `mx1.hostinger.com` and `mx2.hostinger.com` (the priorities hPanel gives). Remove any other MX record.
+       - SPF: one TXT on `@`, `v=spf1 include:_spf.mail.hostinger.com ~all`. If an SPF record exists, merge into it: two SPF records fail both.
+       - DKIM: three CNAMEs, `hostingermail-a._domainkey`, `hostingermail-b._domainkey`, `hostingermail-c._domainkey`, each pointing to the target hPanel shows.
+       - DMARC: TXT on `_dmarc`, `v=DMARC1; p=none; rua=mailto:<a mailbox that receives reports>`. Tighten to `quarantine` once reports show only Hostinger sending for the domain.
+       - Wait until hPanel shows every record as verified.
+     - **Supabase custom SMTP:** Authentication → Emails → SMTP Settings: host `smtp.hostinger.com`, port 465 (implicit TLS), user = the auth mailbox address, password = its password, sender = that same address, name "Reset to Sovereignty". Then raise Authentication → Rate Limits → emails per hour, staying under the mailbox's daily limit.
+     - **App alerts:** set `SMTP_HOST=smtp.hostinger.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER` = the alerts mailbox address, `SMTP_PASS` = its password, `EMAIL_FROM` = the same address or a Hostinger alias of it, in `.env.local` and in the Hostinger app's environment (`.env.example`). Until they are set, alerts are logged as "pending transport".
   8. Google (optional): Google Cloud → OAuth client (Web), authorised redirect URI `https://<project ref>.supabase.co/auth/v1/callback`; Supabase → Providers → Google: client id and secret; then `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. Until then the button is hidden with mocks off.
 - **Security tasks:**
   - **F-20, account enumeration.** `startSignUp` says when an email already has an account (`lib/services/onboarding.ts`). Acceptance: known and unknown emails get the same response and status. A test compares them.
@@ -697,19 +716,19 @@ Order by dependency: foundations and DB first (everything needs them), then auth
   - **Short staff sessions (D40):** 12 hours from sign-in, enforced by the app, because Supabase's time-boxed sessions need the Pro plan. The session start comes from `auth.sessions` via `public.session_started_at()` (migration **0007**). Past the limit: proxy → `/sign-in?…&ended=1`, and actions answer "Your admin session has ended". An unknown start fails closed.
   - **New-device alerts (D40):**
     - `/auth/confirm` and `/auth/callback` record a salted device hash through `public.note_staff_device()` (0007). On a first-seen device they queue `sendAlert()` with `after()`.
-    - Without `ALERT_EMAIL_API_KEY` the alert is logged as "pending transport", with no personal data. Sign-in is never blocked.
+    - Without the SMTP settings (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`; `lib/email`, D48) the alert is logged as "pending transport", with no personal data. Sign-in is never blocked.
   - **F-15:** a demoted or removed staff member is refused on their next request (proxy and guard). Revoking their sessions is 5.5a's team screen.
 - **Acceptance — A. code-verified:**
   - Every admin action refuses visitor, member and member sign-ups, and every owner-only one also refuses the assistant. The test fails if any action's guard is removed or a new action isn't classified (`tests/admin-guards.test.ts`; a mutation check removing `listMembers`' guard made it fail).
   - Mocks off: the guard trusts only the verified caller (no review cookie, no hint). A stale or unknown staff session start is refused, the time limit doesn't apply to members, and demotion or removal is refused on the next request (`tests/staff-live.test.ts`).
   - `/admin` mocks off: signed out, member, fresh staff, stale staff, unknown start, demoted, forged hints, and no role reads outside `/admin` (`tests/proxy-session.test.ts`). Mock mode: visitor → sign-in, member → `/staff-only`, review owner → through (`tests/env-guard.test.ts`, `tests/context.test.ts`).
-  - Device hash is coarse, salted and stable within a network. A first-seen device queues the alert; known devices and members send nothing. Failures never throw, and `/auth/confirm` still signs in when the device step fails. `sendAlert` logs without the address, and posts to Brevo when a key is set (`tests/staff-device.test.ts`).
+  - Device hash is coarse, salted and stable within a network. A first-seen device queues the alert; known devices and members send nothing. Failures never throw, and `/auth/confirm` still signs in when the device step fails. `sendAlert` logs without the address, and sends through Hostinger Mail SMTP, one email per recipient, when SMTP is set (`tests/staff-device.test.ts`, `tests/email.test.ts`, transport mocked).
   - pgTAP `supabase/tests/0007_staff_sessions.test.sql` (18): session start only for the caller's own session, closed to anon; devices closed to the API roles; new/known/not-staff; malformed refused; demoted refused.
 - **Acceptance — B. 👤 manual, DEV:**
   - Run 0007 and its test file.
   - The owner signs in with a magic link (and Google once enabled) on one device and reaches `/admin`.
   - A member account opening `/admin` sees "This area is for the Reset to Sovereignty team only."
-  - After signing in from a second browser, the server log shows `staff-new-device: pending transport` (an email once Brevo is set up, 5.3 part B).
+  - After signing in from a second browser, the server log shows `staff-new-device: pending transport` (an email once the alerts mailbox is set up, 5.3 part B).
   - With `STAFF_SESSION_HOURS` temporarily lowered on a branch (or a 12-hour wait), `/admin` sends the owner back to sign-in with "Your admin session has ended."
   - The admin screens show their error state until 5.5a wires the data (expected).
 
@@ -1144,7 +1163,7 @@ Q6 (assistant approves transcripts) ──► 5.9a approval setting (default own
 5.5b step 1 registry cleanup ══HARD══► 5.5b step 2 (no copy editable before keys are final)
 5.4 B1b ──► 5.5b site copy (draft writes need staff sign-in)
 5.5a ──► 5.5b first commit (stale transcript saves) and public reads (5.5c if split)
-5.3 part B (Brevo) ──► staff invite email ; 5.6 ──► avatar upload ; 5.12 + 5.6 ──► 5.12a account deletion (pre-launch)
+5.3 part B (Hostinger Mail) ──► staff invite email ; 5.6 ──► avatar upload ; 5.12 + 5.6 ──► 5.12a account deletion (pre-launch)
 5.4 B1b + 5.5b site_copy/publish_page + 5.7 image drafts ──► 5.7a Visual site editor (D39) ──► 5.14 B5 (editing section)
 Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache handler for updateTag
 ```
@@ -1168,7 +1187,7 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 - [x] Every admin action's guard is covered: a table-driven test fails if one is removed (`tests/admin-guards.test.ts`, **5.4**).
 - [ ] Auth cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Session refresh in `proxy.ts`.
 - [ ] Redirect allow-list in Supabase. `safeNext` on every post-auth redirect (`lib/redirect.ts`).
-- [ ] **No second factor exists at launch** (D3 settled: option 3, D33). The database helpers are `private.is_staff()` / `private.is_owner()`, role from `profiles.role`, no `aal` check. Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade. **5.4 (D40):** 12-hour staff sessions enforced by the app (Supabase time-boxing is Pro-plan only); new-device alerts recorded and queued, with email delivery 👤 pending Brevo; owner-only actions tested. Asking staff to turn on 2-Step Verification is 👤.
+- [ ] **No second factor exists at launch** (D3 settled: option 3, D33). The database helpers are `private.is_staff()` / `private.is_owner()`, role from `profiles.role`, no `aal` check. Staff security depends on their email/Google account. Mitigations required: short staff sessions, new-device sign-in alerts, owner-only sensitive actions, and staff asked to turn on 2-Step Verification for their Google/email account. Passkeys are a later upgrade. **5.4 (D40):** 12-hour staff sessions enforced by the app (Supabase time-boxing is Pro-plan only); new-device alerts recorded and queued, with email delivery 👤 pending the Hostinger alerts mailbox; owner-only actions tested. Asking staff to turn on 2-Step Verification is 👤.
 - [ ] Account enumeration avoided (same response for known and unknown emails).
 
 **Authorisation / RLS**
@@ -1247,7 +1266,7 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 9. **[Send now] Accounts (we'll guide you through each).** Who should own each of these: you or us?
    - Supabase (database and sign-in)
    - Cloudflare R2 (audio and image storage)
-   - Brevo (sign-in emails)
+   - Hostinger Mail (sign-in and alert emails)
    - Stripe
    - Cal.com
 
@@ -1290,13 +1309,13 @@ Multiple Hostinger Node processes? (§7) ──► 5.7a needs a shared cache han
 | Next behaviour when `app/media/[key]` and `public/media/*` coexist | Bundled docs cover only the exact-name conflict | Avoid it (use `/img`), or test in a branch |
 | Supabase passkey session assurance level (`aal`) and GA date | Feature is beta/experimental (changelog 28 May 2026) | Supabase passkey docs and changelog at implementation time; test `getAuthenticatorAssuranceLevel()` after a passkey sign-in |
 | Whether Supabase offers an email OTP MFA factor | Docs reviewed mention TOTP and phone only | Check the current Supabase MFA docs before any later second-factor work |
-| Why her confirmation email didn't arrive (beyond "nothing sends") | No backend exists. **Assumption:** even with Supabase, the built-in SMTP only delivers to project team members, so custom SMTP (Brevo) is required | Confirm in the Supabase dashboard Auth → SMTP once the project exists |
+| Why her confirmation email didn't arrive (beyond "nothing sends") | No backend exists. **Assumption:** even with Supabase, the built-in SMTP only delivers to project team members, so custom SMTP (Hostinger Mail) is required | Confirm in the Supabase dashboard Auth → SMTP once the project exists |
 | Speech-to-text provider file size and duration limits | Provider TBC (D4, post-launch) | Provider docs during D4 |
 | R2 single-PUT exact maximum | Cloudflare docs say 5 GiB in one place and 5 GiB minus 5 MiB in another | Irrelevant at the 300 MB cap; recheck only if the cap grows |
 | Whether legal drafts are her text or G10's | No authorship in the repo | Ask her or the G10 brief |
 | Whether the PDFs in `docs/` are safe to commit (Sprint 0.1) | Not opened in this investigation | Check them before un-ignoring `docs/` |
 | Real-device mobile issues | No browser testing by agreement; the list in Sprint 3.1/3.2 comes from code | Manual check on her phone model after Phase 3 |
-| Which nameservers host the domain's DNS | The domain is registered at Wix; DNS can stay with Wix or move to Hostinger's nameservers. The SPF/DKIM/DMARC records for Brevo (Sprint 5.3) go wherever DNS is hosted | Owner decides; check the domain's NS records in the Wix dashboard |
+| Which nameservers host the domain's DNS | Settled: DNS stays at Wix (the registrar). The Hostinger Mail MX, SPF, DKIM and DMARC records (Sprint 5.3, owner step 7) go in Wix DNS | Check the domain's NS records in the Wix dashboard still point to Wix |
 | How many proxies sit in front of the Node app on Hostinger | Rate limits key on the last `X-Forwarded-For` entry (D32), which is right only with one trusted hop | On staging, log the raw `X-Forwarded-For` for a request from a known address |
 | Whether the hosted demo has `NEXT_PUBLIC_REVIEW=1` baked in | Local `.env.local` has it; the Hostinger build env isn't in the repo | Check the Hostinger app environment variables |
 

@@ -5,6 +5,8 @@ import {mocksOn} from '@/lib/runtime-target'
 import {userClient} from '@/lib/supabase/server'
 import {logError} from '@/lib/log'
 import {noteStaffSignIn} from '@/lib/services/staff-signin'
+// D48 — the new-device alert sends SMTP email (lib/email, nodemailer). Route handlers run on Node.js by default; with
+// cacheComponents on, a `runtime` segment export is not allowed, so none is set here. Never move this route to Edge.
 // D12 — where every email link lands (sign-up confirmation, magic link, invite, email change). Sprint 5.3: with mocks
 // off, verifyOtp({token_hash, type}) sets the session cookies on this response; the link works in any browser (no
 // PKCE verifier needed). The templates (supabase/templates/) pass `redirect_to` = the emailRedirectTo the app chose;

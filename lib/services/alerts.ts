@@ -1,36 +1,37 @@
 import 'server-only'
-import {env} from '../env'
+import {sendEmail} from '../email'
 import {logError} from '../log'
 
 // PLAN.md Sprint 5.4, D40 — alert emails (new-device sign-in now; disputes and transcripts later, 5.9b/5.12).
-// The transport is Brevo's transactional email API. Until the owner has a Brevo account (PLAN.md Sprint 5.3 part B, 👤)
-// ALERT_EMAIL_API_KEY or ALERT_EMAIL_FROM (the verified Brevo sender, D41) is unset: the alert is logged as "pending
-// transport" with its kind only, never the address or any detail. An alert never throws: whatever happens, the caller
-// carries on (sign-in is never blocked on it).
+// The transport is Hostinger Mail SMTP through lib/email (D48). Until SMTP_HOST, SMTP_USER, SMTP_PASS and EMAIL_FROM
+// are set (PLAN.md Sprint 5.3 part B, 👤) the alert is logged as "pending transport" with its kind only, never the
+// address or any detail. An alert never throws: whatever happens, the caller carries on (sign-in is never blocked on it).
 
 export type AlertKind='staff-new-device'
-/** `cc`: other people who must see it (D41: every owner, on an assistant's new-device alert). */
+/** `cc`: other people who must see it (D41: every owner, on an assistant's new-device alert). Each gets their own copy:
+ *  lib/email sends to one recipient per call. */
 export type Alert={kind:AlertKind;to:string;cc?:string[];subject:string;text:string}
 export type AlertOutcome='sent'|'pending-transport'|'failed'
 
-const BREVO='https://api.brevo.com/v3/smtp/email'
+/** `to` first, then each copy, without duplicates (case ignored) or blanks. */
+const recipientsOf=(a:Alert)=>{
+  const seen=new Set<string>()
+  return [a.to,...(a.cc??[])].filter(e=>{const k=e?.trim().toLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true})
+}
 
 export async function sendAlert(a:Alert):Promise<AlertOutcome>{
   try{
-    const key=env('ALERT_EMAIL_API_KEY'),from=env('ALERT_EMAIL_FROM')
-    if(!key||!from){
-      console.info(`[rts alert] ${a.kind}: pending transport (ALERT_EMAIL_API_KEY or ALERT_EMAIL_FROM not set)`)
-      return 'pending-transport'
+    let outcome:AlertOutcome='sent'
+    for(const to of recipientsOf(a)){
+      const r=await sendEmail({to,subject:a.subject,text:a.text})
+      if(r.ok)continue
+      if(r.error==='not-configured'){
+        console.info(`[rts alert] ${a.kind}: pending transport (SMTP_HOST, SMTP_USER, SMTP_PASS or EMAIL_FROM not set)`)
+        return 'pending-transport'
+      }
+      outcome='failed'
     }
-    const cc=[...new Set(a.cc??[])].filter(e=>e&&e.toLowerCase()!==a.to.toLowerCase()).map(email=>({email}))
-    const r=await fetch(BREVO,{
-      method:'POST',
-      headers:{'api-key':key,'content-type':'application/json',accept:'application/json'},
-      body:JSON.stringify({sender:{name:'Reset to Sovereignty',email:from},to:[{email:a.to}],...(cc.length?{cc}:{}),subject:a.subject,textContent:a.text}),
-      signal:AbortSignal.timeout(5000),
-    })
-    if(!r.ok)throw Object.assign(new Error('alert transport refused'),{code:r.status})
-    return 'sent'
+    return outcome
   }catch(e){
     logError('alert.'+a.kind,e)
     return 'failed'
