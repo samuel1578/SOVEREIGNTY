@@ -29,6 +29,8 @@ export type CopyEntry={
 }
 
 const AWAITING_ORIGINAL='Awaiting her original text (PLAN.md open question 1).'
+/** Gate 1 (10 Dec 2026): text the developer added for an empty or neutral state. Not hers yet: she approves or replaces it. */
+const AWAITING_APPROVAL='New text added in Gate 1 (10 Dec 2026) for an empty or neutral state: awaiting the client’s approval.'
 const MAX:Record<CopyKind,number>={text:300,longtext:2000,markdown:50_000,seo:300}
 type Extra=Partial<Pick<CopyEntry,'required'|'editable'|'verbatim'|'pending'|'maxLength'>>
 /** One registry entry. */
@@ -151,6 +153,10 @@ export const COPY={
   'courses.faq.5.answer':e('courses','faq','longtext','Answer 5',part(264,2)),
   'courses.faq.6.question':e('courses','faq','text','Question 6',part(265,1)),
   'courses.faq.6.answer':e('courses','faq','longtext','Answer 6',part(265,2)),
+  // Gate 1 — empty and neutral states (docs/reports/member-live-test-2026-12-10.md S2-S4, B2).
+  'courses.empty':e('courses','empty states','text','No tiers published yet','No course tiers are available yet. Please check back soon.',{pending:AWAITING_APPROVAL}),
+  'courses.checkout.none.heading':e('courses','checkout','text','Checkout page without a payment: heading','Nothing to confirm here',{pending:AWAITING_APPROVAL}),
+  'courses.checkout.none.body':e('courses','checkout','longtext','Checkout page without a payment: text','There’s no payment waiting to be confirmed on this page.',{pending:AWAITING_APPROVAL}),
 
   // --- Coaching page ----------------------------------------------------------
   'coaching.seo.title':e('coaching','seo','seo','Search title',text(298)),

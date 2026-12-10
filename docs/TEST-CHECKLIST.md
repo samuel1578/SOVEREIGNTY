@@ -201,6 +201,7 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] Wix DNS: the site's A/CNAME → Hostinger; email records untouched; SSL active
 - [ ] `TRUSTED_PROXY_HOPS` confirmed for Hostinger
 - [ ] CSP enforced with no violations
+- [ ] Route shell reads `params` outside Suspense (B3) + not-found pages return 200 (R2): restructure `makeRoute` and verify real 404s on a production build
 
 ### Email 👤
 - [ ] DEV Supabase moved to a `dev@` mailbox

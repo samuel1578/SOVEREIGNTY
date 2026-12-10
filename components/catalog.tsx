@@ -180,12 +180,26 @@ export function TierCard({tier,owned,extra}:{tier:TierSummary|OwnedTier;owned?:b
   </article>
 }
 
+/** The tier list with the caller's library, for the owned flags. */
+function useTierGrid(){
+  const role=useRole()
+  return useSWR(['tiers',role],()=>Promise.all([read(listTiers()),role==='visitor'?Promise.resolve([] as OwnedTier[]):read(getLibrary())]))
+}
 export function TierGrid({exclude,ownedOnly=false}:{exclude?:string;ownedOnly?:boolean}){
-  const role=useRole(),{data,error,mutate}=useSWR(['tiers',role],()=>Promise.all([read(listTiers()),role==='visitor'?Promise.resolve([] as OwnedTier[]):read(getLibrary())]))
+  const t=useCopy(),{data,error,mutate}=useTierGrid()
   if(error)return <Failure retry={mutate}/>
   if(!data)return <SkeletonCard count={exclude?2:3} tier/>
   const [all,library]=data
-  return <div className={'grid3 door-grid'+(exclude?' two':'')}>{all.filter(t=>t.key!==exclude&&(!ownedOnly||library.some(l=>l.id===t.id))).map(t=>{const own=library.find(l=>l.id===t.id);return <TierCard key={t.id} tier={own||t} owned={!!own}/>})}</div>
+  const shown=all.filter(x=>x.key!==exclude&&(!ownedOnly||library.some(l=>l.id===x.id)))
+  // Gate 1 S4 — never an empty grid: the courses page says so; "other tiers" renders nothing (OtherTiers hides it).
+  if(!shown.length)return exclude?null:<div className="panel" role="status">{t('courses.empty')}</div>
+  return <div className={'grid3 door-grid'+(exclude?' two':'')}>{shown.map(x=>{const own=library.find(l=>l.id===x.id);return <TierCard key={x.id} tier={own||x} owned={!!own}/>})}</div>
+}
+/** "Explore other tiers" on a tier page, hidden when no other tier is published (Gate 1 S4). */
+export function OtherTiers({id}:{id:string}){
+  const {data}=useTierGrid()
+  if(data&&!data[0].some(t=>t.key!==id))return null
+  return <Section title="Explore other tiers"><TierGrid exclude={id}/></Section>
 }
 
 export function Courses(){
@@ -268,7 +282,7 @@ export function TierLanding({id}:{id:string}){
     <div className="surface"><section className="wrap section"><small className="eyebrow">What you get</small>
       <div className="gets">{([[InfinityIcon,'Lifetime access',`Every lesson in ${t.label}, for good.`],[FileText,'Transcripts','Read along, or read later.'],[History,'Progress saved','Pick up where you left off, on any device.']] as const).map(([I,h,b])=><div key={h}><I size={24} strokeWidth={1.4} aria-hidden/><h3>{h}</h3><p>{b}</p></div>)}</div>
       <Refund/><Wellbeing/></section></div>
-    <Section title="Explore other tiers"><TierGrid exclude={id}/></Section>
+    <OtherTiers id={id}/>
     {!owned&&<div className={'buy-bar'+(bar?' show':'')} aria-hidden={!bar}><span className="buy-bar-name">{t.label} · <Plain s={t.name}/></span><b><Copy s={price(t.pricePence)}/></b><button className="pill" tabIndex={bar?0:-1} disabled={!canBuy} onClick={buy}>{buyLabel}</button></div>}
   </>
 }

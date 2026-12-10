@@ -4,6 +4,8 @@ import {useState,useEffect,type ReactNode} from 'react'
 import {useRouter,useSearchParams} from 'next/navigation'
 import Link from 'next/link'
 import {read} from '@/lib/client'
+import {USE_MOCKS} from '@/lib/config'
+import {useCopy} from './copy-context'
 import {getSession,signOut} from '@/app/actions/auth'
 import {getLibrary,getEntitlement,getProgress,listPurchases,updateProfile,deleteAccount,getContinueListening} from '@/app/actions/member'
 import {listAudio} from '@/app/actions/audio'
@@ -109,7 +111,8 @@ export function Library(){
             <div className="actions"><Action href="/listen">Start listening — free</Action><Action quiet href="/courses">View the tiers</Action></div></div></div>
         <ol className="welcome-steps">{[['Listen free','Press play on any free session. No cost.'],['Choose a tier','Pay once, keep it for life.'],['Come back anytime','Your place is saved here, on any device.']].map(([h,b],i)=><li key={h}><small className="eyebrow">0{i+1}</small><h3>{h}</h3><p>{b}</p></li>)}</ol>
       </div>
-      <div className="surface"><Section title="Explore the tiers"><div className="grid3 door-grid">{tiers.map(t=><TierCard key={t.id} tier={t}/>)}</div></Section></div>
+      {/* Gate 1 S3 — no published tier: no section (the welcome card above already links to the courses page). */}
+      {tiers.length>0&&<div className="surface"><Section title="Explore the tiers"><div className="grid3 door-grid">{tiers.map(t=><TierCard key={t.id} tier={t}/>)}</div></Section></div>}
     </>}
   </>
 }
@@ -221,12 +224,20 @@ export function Account(){
 }
 
 export function Checkout(){
-  const role=useRole(),q=useSearchParams(),id=q.get('tier')||'tier-1',[late,setLate]=useState(false)
+  const role=useRole(),q=useSearchParams(),id=q.get('tier')||'tier-1',[late,setLate]=useState(false),t=useCopy()
+  // Gate 1 B2 — only a return from a checkout has anything to confirm: a Stripe `session_id`, or the mock flow's `mock`
+  // marker in a mock build (review builds are mock builds). Anything else gets a neutral page: no polling, and never "your payment went through".
+  // TODO(5.11): verify the Stripe session on the server (paid, for this member and this tier) before showing success.
+  const pending=q.has('session_id')||USE_MOCKS&&q.has('mock')
   // Polls getEntitlement every 2 s (structure M04); success is derived, "slow" after 30 s.
-  const {data:ent}=useSWR(role!=='visitor'?['entitlement',role,id]:null,()=>read(getEntitlement(id)),{refreshInterval:d=>d?0:2000})
+  const {data:ent}=useSWR(pending&&role!=='visitor'?['entitlement',role,id]:null,()=>read(getEntitlement(id)),{refreshInterval:d=>d?0:2000})
   const success=!!ent&&q.get('mock')!=='slow',state=success?'success':late?'slow':'waiting'
-  useEffect(()=>{if(role==='visitor')return;const t=setTimeout(()=>setLate(true),30000);return()=>clearTimeout(t)},[role])
+  useEffect(()=>{if(!pending||role==='visitor')return;const t=setTimeout(()=>setLate(true),30000);return()=>clearTimeout(t)},[pending,role])
   if(role==='visitor')return <SignedOut/>
+  if(!pending)return <div className="section narrow" role="status">
+    <h1>{t('courses.checkout.none.heading')}</h1><p>{t('courses.checkout.none.body')}</p>
+    <div className="actions"><Action href="/account/library">Go to my library</Action><Action quiet href="/courses">View the tiers</Action></div>
+  </div>
   const label=`Tier ${id.slice(-1)}`
   // F-018 — the slow state has body + button only (content.md M04); no invented heading.
   return <div className="section narrow" role="status" aria-live="polite">

@@ -119,6 +119,8 @@ describe('reading copy through pages (5.5b step 3)',()=>{
       'components/shell.tsx':['global'],'components/menu/hamburger-menu.tsx':['global'],'components/catalog.tsx':['global','listen','courses'],
       'components/coaching.tsx':['global','coaching'],'components/contact.tsx':['global','contact'],
       'components/sign-in.tsx':['global','sign-in'],'components/sign-up.tsx':['global','sign-in'],
+      // Gate 1 B2 — the checkout page's neutral state (/checkout/success reads `courses`).
+      'components/member.tsx':['global','courses'],
     }
     const users=files.filter(f=>src(f).includes('t=useCopy()')).map(f=>f.split(String.fromCharCode(92)).join('/')).filter(f=>f!=='components/copy-context.tsx').sort()
     expect(users).toEqual(Object.keys(provided).sort())
@@ -132,6 +134,7 @@ describe('reading copy through pages (5.5b step 3)',()=>{
     expect(routeCopyPage('sign-up')).toBe('sign-in')
     expect(routeCopyPage('privacy')).toBe('privacy')
     expect(routeCopyPage('listen')).toBe('listen')
+    expect(routeCopyPage('checkout')).toBe('courses')
     expect(routeCopyPage('admin')).toBeUndefined()
     expect(routeCopyPage('__proto__')).toBeUndefined()
   })

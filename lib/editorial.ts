@@ -21,8 +21,9 @@ export const time=(v:number)=>`${Math.floor(v/60).toString().padStart(2,'0')}:${
 export const SEO_PAGES=['philosophy','about','listen','coaching','courses','contact'] as const
 export type SeoPage=typeof SEO_PAGES[number]
 export const isSeoPage=(s:string):s is SeoPage=>(SEO_PAGES as readonly string[]).includes(s)
-/** PLAN.md Sprint 5.5b (D39 §3) — the copy page each public route reads, beside `global`. Sign-up shares sign-in's. */
-const ROUTE_COPY:Record<string,CopyPage>={philosophy:'philosophy',about:'about',listen:'listen',courses:'courses',coaching:'coaching',
+/** PLAN.md Sprint 5.5b (D39 §3) — the copy page each public route reads, beside `global`. Sign-up shares sign-in's.
+ *  Gate 1 B2 — /checkout/success reads `courses` (its neutral state's text lives there, with the rest of purchasing). */
+const ROUTE_COPY:Record<string,CopyPage>={philosophy:'philosophy',about:'about',listen:'listen',courses:'courses',checkout:'courses',coaching:'coaching',
   contact:'contact','sign-in':'sign-in','sign-up':'sign-in',privacy:'privacy',terms:'terms',disclaimer:'disclaimer',refunds:'refunds'}
 export const routeCopyPage=(area:string):CopyPage|undefined=>Object.hasOwn(ROUTE_COPY,area)?ROUTE_COPY[area]:undefined
 
