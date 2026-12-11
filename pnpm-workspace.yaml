@@ -3,3 +3,9 @@ pmOnFail: ignore
 minimumReleaseAgeExclude:
   - '@next/*'
   - next
+
+# minimatch 10.x has no patched release and shadcn's ts-morph dependency
+# (@ts-morph/common, dev-only) pins ^10.0.1. Forced onto the patched 11.x line
+# for GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
+overrides:
+  'minimatch@>=10.0.0 <11.0.0': 11.0.12
