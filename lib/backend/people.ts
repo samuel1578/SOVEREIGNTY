@@ -6,6 +6,7 @@ import {PROFILE_COLUMNS,toMember,type ProfileRow} from '../services/live-auth'
 import {check,list,MISSING} from './errors'
 import type {Cols,FunctionRow,IdRow} from './rows'
 import type {ActivityEntry,MemberProfile} from '../types'
+import type {ActivityCursor} from '../activity-page'
 
 // PLAN.md Sprint 5.5a (D37, D41, D42, F-15) — members, access, the team and the activity log with mocks off. Every call
 // uses the signed-in user's client: staff read profiles and entitlements, the owner grants and revokes access and
@@ -88,6 +89,7 @@ export async function addAssistant(email:string){
 
 export const LAST_OWNER='The last owner can\'t be removed.'
 export const NOT_YOURSELF='You can\'t remove yourself from the team.'
+export const BAD_CURSOR='This list has changed. Start again from the newest activity.'
 /** F-15 — demotes to member and ends their sessions (public.remove_staff, one transaction). The app refuses the last
  *  owner and the caller first, so the screen gets the plain reason; the database refuses both again. */
 export async function removeStaff(id:string){
@@ -99,7 +101,7 @@ export async function removeStaff(id:string){
 }
 
 // ---------- Activity (owner only) -----------------------------------------------------------------------------
-type AuditRow=FunctionRow<'admin_activity'>
+type AuditRow=FunctionRow<'admin_activity_page'>
 const TABLES:Record<string,string>={audio_categories:'Category',audio_tracks:'Audio',tiers:'Tier',tier_prices:'Price',course_modules:'Module',lessons:'Lesson',
   entitlements:'Access',pages:'Page',site_settings:'Settings',profiles:'Team'}
 /** A plain "what" for a row: status changes, prices, access and team changes are named; other edits are "Saved". */
@@ -114,11 +116,15 @@ function what(r:AuditRow):string{
   if(r.fields.some(f=>f.startsWith('transcript')))return 'Transcript'
   return 'Saved'
 }
-/** The audit log (public.admin_activity: ids only, no personal data), named with what the owner can already see:
- *  her team and her content. `titles` maps content ids to titles; `names` maps people ids to names. */
-export async function loadActivity(titles:Map<string,string>,names:Map<string,string>,o:{max?:number;before?:number}={}):Promise<ActivityEntry[]>{
+/** The audit log (public.admin_activity_page, 0015: ids only, no personal data), newest first by (created_at, id),
+ *  `max` rows strictly after `before`; named with what the owner can already see: her team and her content.
+ *  `titles` maps content ids to titles; `names` maps people ids to names. */
+export async function loadActivity(titles:Map<string,string>,names:Map<string,string>,o:{max?:number;before?:ActivityCursor|null}={}):Promise<ActivityEntry[]>{
+  const b=o.before??null
+  // Database ids are numbers; any other id in a cursor didn't come from this log.
+  if(b?.id&&!/^\d{1,18}$/.test(b.id))throw new UserError(BAD_CURSOR)
   const c=await db()
-  const rows=list<AuditRow>(await c.rpc('admin_activity',{max_rows:o.max??200,before_id:o.before??null}))
+  const rows=list<AuditRow>(await c.rpc('admin_activity_page',{max_rows:o.max??25,...(b&&{before_at:b.at}),...(b?.id&&{before_id:Number(b.id)})}))
   return rows.map(r=>({
     id:String(r.id),
     actorName:r.actor?names.get(r.actor)||'Former team member':'System',

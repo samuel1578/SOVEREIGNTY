@@ -37,6 +37,10 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
       `publish_page` now publishing a page's images too, `trg_20_avatar` on profiles (only `/img/a/<id>/<width>.webp`
       of the member's own finished photo), `trg_10_limit` (through the Data API: 5 open uploads per person, and 20 new
       ones an hour for a member or 60 for staff) and `media_assets.cleaned_at` (the server's sweep). It needs 0000–0006 and 0013.
+   16. `supabase/migrations/0015_activity_keyset.sql` (Admin → Activity): `audit_log_created_id_idx` on
+      `private.audit_log (created_at desc, id desc)`, replacing 0003's `audit_log_created_idx`, and
+      `public.admin_activity_page(max_rows, before_at, before_id)`, keyset pages newest first, owner only. 0008's
+      `admin_activity` stays. It needs 0000–0008.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.
@@ -55,9 +59,10 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    11. `0011_manual_transcripts.test.sql`: 21 tests (needs 0011)
    12. `0012_playback_progress.test.sql`: 33 tests (needs 0012)
    13. `0013_cache_invalidation.test.sql`: 15 tests (needs 0013; after 0014 it expects `image_slots` among the watched tables)
-   14. `0014_images.test.sql`: 122 tests (needs 0013 and 0014). Case 30 (a deleted image goes back only into a slot whose
+   14. `0014_images.test.sql`: 130 tests (needs 0013 and 0014). Case 30 (a deleted image goes back only into a slot whose
        history holds it) fails on the first version of 0014, whose `slot_asset_usable` read `media_assets.slot_key`
        instead of its parameter.
+   15. `0015_activity_keyset.test.sql`: 16 tests (needs 0015)
 
 ## What "all pass" looks like
 

@@ -235,16 +235,31 @@ describe('database errors become plain sentences; SQL never leaks',()=>{
 describe('activity (owner only, no personal data from the database)',()=>{
   it('rows are named from the team and the content the owner already sees',async()=>{
     fake.respond=answerBy({
-      'rpc:admin_activity':{data:[{id:9,actor:ASSISTANT,action:'update',table_name:'lessons',row_id:L,fields:['status'],created_at:'2026-12-05T10:00:00Z'},
+      'rpc:admin_activity_page':{data:[{id:9,actor:ASSISTANT,action:'update',table_name:'lessons',row_id:L,fields:['status'],created_at:'2026-12-05T10:00:00Z'},
         {id:8,actor:null,action:'insert',table_name:'tier_prices',row_id:'p1',fields:['unit_amount'],created_at:'2026-12-05T09:00:00Z'}]},
       'rpc:admin_lessons':{data:[{id:L,module_id:M,tier_id:T,slug:'one',title:'Lesson one',summary:'',duration_seconds:0,is_preview:false,sort_order:0,status:'draft',transcript_status:'none',updated_at:'x'}]},
       'select:profiles':{data:[{id:ASSISTANT,email:'a@example.org',full_name:'Alex',preferred_name:null,role:'assistant',created_at:'2026-12-01T00:00:00Z',marketing:false}]},
     })
     const r=await as('owner',()=>admin.listActivity())
-    expect(r).toEqual({ok:true,data:[
+    expect(r).toEqual({ok:true,data:{rows:[
       {id:'9',actorName:'Alex',action:'Status',target:'Lesson one',createdAt:'2026-12-05T10:00:00Z'},
       {id:'8',actorName:'System',action:'Price',target:'Price',createdAt:'2026-12-05T09:00:00Z'},
-    ]})
-    expect(fake.ops.find(o=>o.rpc==='admin_activity')?.args).toEqual({max_rows:200,before_id:null})
+    ],next:null}})
+    // 0015: keyset by (created_at, id), read in batches; the first page has no cursor.
+    expect(fake.ops.find(o=>o.rpc==='admin_activity_page')?.args).toEqual({max_rows:100})
+  })
+  it('a cursor becomes before_at and before_id; a cursor the log never gave is refused before any read',async()=>{
+    fake.respond=answerBy({'rpc:admin_activity_page':{data:[]},'rpc:admin_lessons':{data:[]},'select:profiles':{data:[]}})
+    expect(await as('owner',()=>admin.listActivity({cursor:'2026-12-05T09:00:00Z|8'}))).toEqual({ok:true,data:{rows:[],next:null}})
+    expect(fake.ops.find(o=>o.rpc==='admin_activity_page')?.args).toEqual({max_rows:100,before_at:'2026-12-05T09:00:00Z',before_id:8})
+    fake.ops.length=0
+    for(const cursor of ['nonsense','2026-12-05T09:00:00Z|abc','2026-12-05T09:00:00Z|1;drop'])
+      expect(await as('owner',()=>admin.listActivity({cursor}))).toMatchObject({ok:false,error:'This list has changed. Start again from the newest activity.'})
+    expect(fake.ops.some(o=>o.rpc==='admin_activity_page')).toBe(false)
+  })
+  it('the date filter "to" starts the read at the next UTC midnight',async()=>{
+    fake.respond=answerBy({'rpc:admin_activity_page':{data:[]},'rpc:admin_lessons':{data:[]},'select:profiles':{data:[]}})
+    await as('owner',()=>admin.listActivity({to:'2026-12-05'}))
+    expect(fake.ops.find(o=>o.rpc==='admin_activity_page')?.args).toEqual({max_rows:100,before_at:'2026-12-06T00:00:00.000Z'})
   })
 })

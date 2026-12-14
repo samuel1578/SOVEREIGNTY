@@ -20,6 +20,8 @@ import {Messages} from './messages'
 import {useTextSize} from '../hooks'
 import {Avatar} from '../profile'
 import {Dashboard} from './dashboard'
+import {Toasts} from './toast'
+import {MyProfile} from './my-profile'
 export function Workspace({parts}:{parts:string[]}){
   const [area='',item]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
   const {size}=useTextSize(),[askSize,setAskSize]=useState(false)
@@ -45,15 +47,15 @@ export function Workspace({parts}:{parts:string[]}){
   if(error)return shell(<Failure retry={mutate} detail={error instanceof Error?error.message:undefined}/>)
   if(!data)return shell(<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><SkeletonRow rows={6}/></>)
   const [d,stats]=data
-  const run:Run=async(fn,m='Saved.')=>{B(true);const r=await fn();B(false);M(r.ok?m:r.error==='forbidden'&&r.fieldErrors?`Only the owner can change: ${Object.keys(r.fieldErrors).join(', ')}.`:r.error);if(r.ok)await invalidate(()=>true);return r.ok}
+  const run:Run=async(fn,m='Saved.',o={})=>{if(!o.quiet)B(true);const r=await fn();if(!o.quiet){B(false);M(r.ok?m:r.error==='forbidden'&&r.fieldErrors?`Only the owner can change: ${Object.keys(r.fieldErrors).join(', ')}.`:r.error)}if(r.ok)await invalidate(()=>true);return r.ok}
   // F-018 — greeting uses the signed-in staff member's name.
   const h=new Date().getHours(),greeting=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${d.me||'[name]'}.`
-  return <AdminContext.Provider value={{d,owner,run,confirm:(title,label,fn)=>C({title,label,fn})}}>
+  return <Toasts><AdminContext.Provider value={{d,owner,run,confirm:(title,label,fn)=>C({title,label,fn})}}>
     {shell(<>{area!==''&&<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><h1>{sections[area]}</h1></>}
-      <div key={area+'-'+item}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<CourseAdmin id={item}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='images'?<Images section={item}/>:area==='text'?<SiteText page={item}/>:<Settings coaching={area==='coaching'}/>}</div>
+      <div key={area+'-'+item}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<CourseAdmin id={item}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='images'?<Images section={item}/>:area==='text'?<SiteText page={item}/>:area==='profile'?<MyProfile/>:<Settings coaching={area==='coaching'}/>}</div>
       <p className="status" role="status">{busy?'Saving…':msg}</p></>)}
     {/* D13 — ask once, on the first admin visit; the sidebar control reopens it. */}
     {(askSize||size===null)&&<TextSizePrompt close={()=>setAskSize(false)}/>}
     {confirm&&<Dialog title={confirm.title} close={()=>C(null)}><button className="pill" onClick={()=>{const f=confirm.fn;C(null);void f()}}>{confirm.label}</button></Dialog>}
-  </AdminContext.Provider>
+  </AdminContext.Provider></Toasts>
 }

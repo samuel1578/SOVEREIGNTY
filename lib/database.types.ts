@@ -1086,6 +1086,18 @@ export type Database = {
           table_name: string
         }[]
       }
+      admin_activity_page: {
+        Args: { before_at?: string; before_id?: number; max_rows?: number }
+        Returns: {
+          action: string
+          actor: string
+          created_at: string
+          fields: string[]
+          id: number
+          row_id: string
+          table_name: string
+        }[]
+      }
       admin_audio_tracks: {
         Args: Record<PropertyKey, never>
         Returns: {

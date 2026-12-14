@@ -75,6 +75,7 @@ export function Shell({children}:{children:ReactNode}){
   </PlayerProvider></RoleContext.Provider>
 }
 
+export const isAdminPath=(path:string)=>path==='/admin'||path.startsWith('/admin/')
 function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)=>void;path:string}){
   const t=useCopy()
   const router=useRouter(),change=useChangeRole({path})
@@ -99,7 +100,9 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
   const cinema=path==='/'&&!scroll&&!menu,staffRole=role==='assistant'||role==='owner'
   return <>
     <header className={'head '+(cinema?'cinema ':'')+(path==='/'?'homehead':'')}><div className="header-inner">
-      <Link href="/" className="brand"><Logo priority/><Image className="compact-mark logo-light" src="/brand/rts-mark-light.png" alt={brand} width={45} height={42} sizes="45px"/><Image className="compact-mark logo-dark" src="/brand/rts-mark-dark.png" alt={brand} width={45} height={42} sizes="45px"/></Link>
+      <div className="brand-group"><Link href="/" className="brand"><Logo priority/><Image className="compact-mark logo-light" src="/brand/rts-mark-light.png" alt={brand} width={45} height={42} sizes="45px"/><Image className="compact-mark logo-dark" src="/brand/rts-mark-dark.png" alt={brand} width={45} height={42} sizes="45px"/></Link>
+        {/* Admin pages on desktop: the logo always shows, with an Admin badge beside it (CSS hides it below 1024px). */}
+        {staffRole&&isAdminPath(path)&&<Link href="/admin" className="admin-badge">Admin</Link>}</div>
       <nav className="desktop-nav" aria-label="Main">{navLinks.map(l=><Link key={l.slug} aria-current={path.startsWith(l.href)?'page':undefined} className={[path.startsWith(l.href)?'current':'',l.slug==='contact'?'nav-contact':''].filter(Boolean).join(' ')||undefined} href={l.href}>{t(l.label)}</Link>)}</nav>
       <div className="head-right">
         <button className="icon theme-toggle" aria-label={dark?'Switch to light mode':'Switch to dark mode'} onClick={()=>choose(dark?'Light':'Dark')}>{dark?<Sun/>:<Moon/>}</button>

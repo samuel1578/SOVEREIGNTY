@@ -3,7 +3,8 @@ import {createContext,useContext,Children,cloneElement,isValidElement,type React
 import type {getWorkspace} from '@/app/actions/admin'
 import type {Result} from '@/lib/types'
 export type Data=Extract<Awaited<ReturnType<typeof getWorkspace>>,{ok:true}>['data']
-export type Run=(fn:()=>Promise<Result<unknown>>,message?:string)=>Promise<boolean>
+/** `quiet`: the caller gives its own feedback (a toast), so the page's status line stays as it is. */
+export type Run=(fn:()=>Promise<Result<unknown>>,message?:string,o?:{quiet?:boolean})=>Promise<boolean>
 export const AdminContext=createContext<{d:Data;owner:boolean;run:Run;confirm:(title:string,label:string,fn:()=>Promise<unknown>)=>void}>(null!)
 export const useAdmin=()=>useContext(AdminContext)
 export const values=(form:HTMLFormElement)=>Object.fromEntries(Array.from(new FormData(form)).map(([k,v])=>[k,String(v)]))
