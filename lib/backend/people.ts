@@ -13,6 +13,9 @@ import type {ActivityEntry,MemberProfile} from '../types'
 
 const db=()=>userClient()
 const me=()=>actor()?.member.id
+/** Lookup tables are built without a prototype (no inherited keys) but returned as ordinary objects: React refuses to
+ *  send null-prototype objects to the browser, which broke the whole admin workspace live (14 Dec 2026). */
+const plain=<T,>(o:Record<string,T>):Record<string,T>=>Object.fromEntries(Object.entries(o))
 
 /** The signed-in person renames themselves (0004: `profiles_update_own`, column grant on full_name). Returns the profile. */
 export async function renameSelf(name:string):Promise<MemberProfile>{
@@ -36,7 +39,7 @@ export async function loadAccess():Promise<Record<string,string[]>>{
   const rows=list<Cols<'entitlements','user_id'|'tier_id'>>(await c.from('entitlements').select('user_id,tier_id').is('revoked_at',null))
   const out:Record<string,string[]>=Object.create(null)
   for(const r of rows)(out[r.user_id]??=[]).push(r.tier_id)
-  return out
+  return plain(out)
 }
 
 /** Listening positions as "member:lesson" → seconds. RLS gives the owner everyone's and anyone else only their own. */
@@ -45,7 +48,7 @@ export async function loadProgress():Promise<Record<string,number>>{
   const rows=list<Cols<'lesson_progress','user_id'|'lesson_id'|'position_seconds'>>(await c.from('lesson_progress').select('user_id,lesson_id,position_seconds'))
   const out:Record<string,number>=Object.create(null)
   for(const r of rows)out[`${r.user_id}:${r.lesson_id}`]=r.position_seconds
-  return out
+  return plain(out)
 }
 
 /** Members whose name or email contains `q`. Characters that mean something in a PostgREST filter are dropped. */

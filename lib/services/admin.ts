@@ -48,7 +48,7 @@ export const getWorkspace=()=>result(async():Promise<Workspace>=>{
   guard()
   if(live())return liveWorkspace()
   const owner=isOwner()
-  return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:store.access,progress:store.progress,settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
+  return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:{...store.access},progress:{...store.progress},settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
 },LIVE)
 // Sprint 5.8 (F-10) — with mocks off the server issues a single-use ticket and returns its one presigned PUT.
 // D6 — receives the file's name/type/size only; the bytes go straight to R2, never through this action.
