@@ -17,7 +17,7 @@ import {price} from '@/lib/editorial'
 import {clock,formatDuration,isComplete} from '@/lib/format'
 import {useRole} from './shell'
 import {Copy,Plain,Action,Intro,Section} from './editorial'
-import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard} from './states'
+import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,ComingSoon} from './states'
 import {TierCard,Transcript,HeroPlayer,LessonDot,lessonTrack,audioTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
 import {Check,Play} from 'lucide-react'
 import {tierSlot,type SlotKey} from '@/lib/home-media'
@@ -204,7 +204,7 @@ export function Account(){
       <nav className="account-nav" aria-label="Account sections">{ACCOUNT_NAV.map(([id,label])=><a key={id} href={'#'+id} className={id==='delete'?'danger-link':undefined}>{label}</a>)}</nav>
       <div>
         <section className="account-panel" id="profile" aria-labelledby="profile-h"><h2 id="profile-h">Profile</h2><p className="fine">How you appear around the site.</p>
-          <div id="photo"><PhotoPicker value={s.avatarUrl} name={s.name} busy={photoBusy} onChange={savePhoto}/></div>
+          <div id="photo">{USE_MOCKS?<PhotoPicker value={s.avatarUrl} name={s.name} busy={photoBusy} onChange={savePhoto}/>:<ComingSoon compact title="Profile photos are coming soon">For now your initials are shown. Check back for updates.</ComingSoon>}</div>
           <form key={role} className="form-stack account-form" onSubmit={async e=>{e.preventDefault();const r=await updateProfile(String(new FormData(e.currentTarget).get('name')));setMsg(r.ok?'Saved.':r.error);if(r.ok)void refresh(()=>true)}}>
             <label>Name<input name="name" defaultValue={s.name} required/></label>
             <label>Email<input readOnly value={s.email}/><small className="fine">Your sign-in email can&apos;t be changed here.</small></label>

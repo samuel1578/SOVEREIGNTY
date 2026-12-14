@@ -45,7 +45,9 @@
 
 ### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026; updated 10 Dec 2026)
 
-**Launch order and verification (10 Dec 2026, D49):** Gate 1 verify what's built → Gate 2 Cal.com (5.13) → Gate 3 Stripe + account deletion (5.11, 5.12, 5.12a) → Gate 4 images + visual editor (5.6, 5.7, 5.7a) → Gate 5 tutorial + go-live (5.14). The checklist with every check is `docs/TEST-CHECKLIST.md`. Launch sprints done: 10 of 18 (5.9b is post-launch).
+**Launch order changed 14 Dec 2026 (D51):** Phase A (Site text editor, live profile name, coming-soon cards) → images (5.6, 5.7) → visual editor (5.7a) → Cal.com (5.13) → Stripe + account deletion (5.11, 5.12, 5.12a) → go-live (5.14).
+
+**Previous launch order (10 Dec 2026, D49):** Gate 1 verify what's built → Gate 2 Cal.com (5.13) → Gate 3 Stripe + account deletion (5.11, 5.12, 5.12a) → Gate 4 images + visual editor (5.6, 5.7, 5.7a) → Gate 5 tutorial + go-live (5.14). The checklist with every check is `docs/TEST-CHECKLIST.md`. Launch sprints done: 10 of 18 (5.9b is post-launch).
 
 "Done" means the code and tests show it. Manual acceptance checks (a real phone, the client's review) are marked where they are still owed.
 

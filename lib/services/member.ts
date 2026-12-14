@@ -11,6 +11,7 @@ import {limit} from '../rate-limit'
 import {mocksOn} from '../runtime-target'
 import {price} from '../editorial'
 import * as backend from '../backend/catalog'
+import * as people from '../backend/people'
 // PLAN.md Sprint 5.5c (D6, D26, D37, D46) — with mocks off, a member's own rows (entitlements, owned tiers, progress,
 // purchases) are read with their own session and never cached. Signed out, they have none. With mocks on, the store.
 const LIVE={live:true}
@@ -113,7 +114,17 @@ export const saveAudioProgress=(id:string,pos:number,complete:boolean)=>result(a
 },LIVE)
 export const listPurchases=()=>result(async()=>{if(live()){const uid=me();return uid?backend.purchaseLines(uid,price):[]}return store.purchaseHistory[identity()]||[]},LIVE)
 // TODO(backend): Supabase — update own profile only.
-export const updateProfile=(name:string)=>result(()=>{valid(args.updateProfile,[name]);const p=session();if(!p||!name.trim())throw new UserError('Please sign in to continue.');p.name=name.trim().slice(0,120);return p})
+// Live 14 Dec 2026: the name is saved to public.profiles with the member's own session (RLS: own row, full_name only).
+export const updateProfile=(name:string)=>result(async()=>{
+  valid(args.updateProfile,[name])
+  const clean=typeof name==='string'?name.trim().slice(0,120):''
+  if(live()){
+    if(!me())throw new UserError('Please sign in to continue.')
+    if(!clean)throw new UserError('Please enter your name.')
+    return people.renameSelf(clean)
+  }
+  const p=session();if(!p||!clean)throw new UserError('Please sign in to continue.');p.name=clean;return p
+},LIVE)
 // TODO(backend): server-only — anonymise purchases and erase account data.
 /** F-15 — staff can't delete their own account here: the owner removes them from the team first (and the last owner
  *  can never go). Checked before anything else. */

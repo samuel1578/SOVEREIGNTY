@@ -584,3 +584,15 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 ## Copy notes
 
 - `content.md` is authoritative over the audit's copy appendix. `content.md` uses an em dash in `Failed — retry` (A02, line 439) and in the footer placeholder (line 57), so both keep the em dash. The audit's F-030/F-033 hyphen claims were incorrect.
+
+## D51 — Admin Phase A: Site text editor, live profile name, "coming soon" cards; images move ahead of Cal.com and Stripe (14 December 2026)
+
+**Context.** On the live site the owner could not test changing text or images, and a member's name change was not saved (`updateProfile` still wrote to the mock store). The site copy backend (5.5b) was finished but had no admin screen until the visual editor (5.7a). Image upload (5.6, 5.7) is not built.
+
+**Decision.**
+1. **Launch order changes (amends D49):** Phase A (this entry) → images and profile photos (5.6, 5.7) → visual editor (5.7a) → Cal.com (5.13) → Stripe and account deletion (5.11, 5.12, 5.12a) → tutorial and go-live (5.14). The client needs to edit her own words and pictures before the paid features are worth reviewing.
+2. **Site text (`/admin/text`, `components/admin/site-text.tsx`):** a form editor over the existing copy actions: pick a page, edit each field, **Save draft** (sent with the loaded version; a stale draft is refused with `conflict`), **Discard**, and **Publish page** (owner only; hidden for assistants and refused by `publish_page`). Assistants may save drafts, as the 5.5b backend already allows. 5.7a reuses the same actions; this screen stays as the keyboard and screen-reader path.
+3. **Profile name with mocks off** updates the member's own `public.profiles.full_name` through their own session (`lib/backend/people.ts renameSelf`; RLS `profiles_update_own` and the column grant in 0004). Only `full_name` is sent.
+4. **"Coming soon" cards (`ComingSoon` in `components/states.tsx`)** replace screens whose backend isn't connected when mocks are off: Admin → Images and the Account profile photo. A real failure keeps showing the failure message; a "coming soon" card is never used to hide an error.
+
+**Not in this step:** copy history and restore in the UI (the backend keeps revisions), images and avatars (5.6, 5.7), account deletion (5.12a).

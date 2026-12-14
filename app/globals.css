@@ -908,3 +908,23 @@ main>.failure{width:calc(100% - 32px);max-width:68ch;margin:48px auto}
 .image-progress{width:100%;height:10px;accent-color:var(--blue)}
 .image-history li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
 @media(max-width:767px){.image-history li{grid-template-columns:auto minmax(0,1fr)}.image-history li>button{grid-column:1/-1}.image-replace>.pill{width:100%}}
+
+/* Phase A (D51) — Site text editor and "coming soon" cards. */
+.text-pages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.text-pages a{display:block;text-align:left;padding:14px 18px;border-radius:12px;text-decoration:none}
+.text-section{border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2vw,28px);display:grid;gap:22px}
+.text-section legend{font-family:var(--display);font-size:1.1rem;padding:0 8px}
+.text-field{display:grid;gap:6px}
+.text-field label{display:grid;gap:6px}
+.text-field-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.text-field-meta .badge{color:var(--clay-text)}
+.text-field-meta small:last-child{margin-left:auto}
+.publish-bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 -6px 24px rgb(0 0 0/.12)}
+.publish-bar p{margin:0}
+.coming-soon{display:flex;gap:18px;align-items:flex-start;border-style:dashed}
+.coming-soon svg{flex:none;color:var(--clay);margin-top:4px}
+.coming-soon h2{margin:0 0 6px;font-size:1.25rem}
+.coming-soon p{margin:0;color:var(--ink-muted);max-width:60ch}
+.coming-soon.compact{padding:14px 18px;gap:12px}
+.coming-soon.compact h2{font-size:1rem}

@@ -213,6 +213,7 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] Route shell reads `params` outside Suspense (B3) + not-found pages return 200 (R2): restructure `makeRoute` and verify real 404s on a production build
 
 ### Email 👤
+- [ ] **Live sign-up round trip after every deploy or Auth setting change** (14 Dec 2026: `npm test` passed while the live link pointed at `localhost:3000`). On the live domain, sign up with a throwaway inbox (e.g. mail.tm). Check: the email arrives; its link starts `https://resettosovereignty.com/auth/confirm`; clicking it lands on the library, not `/sign-in?expired=1`; the user shows as confirmed in Supabase → Users. Then delete the test user.
 - [ ] DEV Supabase moved to a `dev@` mailbox
 - [ ] ❓ Paid Business Starter (1,000/day) or free (100/day). G10's decision.
 - [ ] Remaining mailboxes: `ceo@`, `support@`, `billing@`, 5th TBD; forwarders
