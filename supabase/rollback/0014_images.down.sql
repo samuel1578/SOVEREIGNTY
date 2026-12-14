@@ -9,7 +9,7 @@
 drop trigger if exists trg_95_revalidate on public.image_slots;
 drop trigger if exists trg_20_avatar on public.profiles;
 drop function if exists private.guard_avatar();
-update public.profiles set avatar_url = null where avatar_url like '/img/%';
+update public.profiles set avatar_url = null where avatar_url like '/img/a/%';
 
 create or replace function public.publish_page(copy_page text)
 returns setof text language plpgsql security definer set search_path = '' as $$
@@ -46,6 +46,8 @@ drop table if exists public.image_slots;
 drop function if exists private.stamp_image_draft();
 drop function if exists private.top_width(jsonb);
 drop function if exists public.claim_image_upload(uuid);
+drop trigger if exists trg_10_limit on public.media_assets;
+drop function if exists private.limit_media_uploads();
 drop table if exists public.media_assets;
 drop function if exists private.image_page_valid(text);
 drop function if exists private.can_edit_images();

@@ -9,13 +9,18 @@
 --           3. public.image_slot_revisions: every published change, append-only. Their assets are never removed.
 --           4. Functions: save_image_draft, discard_image_draft, admin_image_slots, admin_image_history,
 --              delete_image_asset, published_images (anon), and public.publish_page extended to a page's images.
---           5. profiles.avatar_url may only name the member's own finished profile photo (trg_20_avatar).
+--           5. profiles.avatar_url may only name the member's own finished profile photo, at /img/a/<id>/<width>.webp
+--              with a width the photo really has (trg_20_avatar).
 --           6. trg_95_revalidate on image_slots (0013), so an SQL edit expires the public images too.
+--           7. trg_10_limit on media_assets: at most 5 open uploads and 20 new ones an hour per person (API roles).
+--           8. media_assets.cleaned_at: set by the server's sweep (lib/backend/image-sweep.ts) once a failed upload's
+--              or a removed profile photo's R2 objects are gone. No API role can write it.
 -- Requires: 0000-0006 and 0013 (private.notify_revalidate). Independent of 0007-0012.
 -- Re-run  : safe (if not exists, create or replace, drop … if exists before create; grants are idempotent).
 -- Rollback: supabase/rollback/0014_images.down.sql
 -- D45     : 0000-0013 are not edited; this file changes them forward (publish_page is replaced here).
--- Errors  : 42501 not allowed, P0002 not found, 22023 bad argument, RT410 upload ticket expired or used,
+-- Errors  : 42501 not allowed, P0002 not found, 22023 bad argument, RT410 upload ticket expired or used, P0001 too many
+--           uploads (trg_10_limit; the message is shown as it is),
 --           RT423 the image is in use (the slot keys are in DETAIL). lib/backend/errors.ts and lib/backend/images.ts
 --           turn each into a plain sentence.
 -- Windows : the ticket (a pending row) lives one hour; the presigned PUT lives 15 minutes (lib/r2.ts).
@@ -53,7 +58,8 @@ create table if not exists public.media_assets (
   bytes         bigint not null check (bytes > 0 and bytes <= 15728640),
   width         integer check (width > 0 and width <= 12000),
   height        integer check (height > 0 and height <= 12000),
-  -- [{"width":640,"bytes":12345}, …], ascending. Served at /img/<id>/<width>.webp.
+  -- [{"width":640,"bytes":12345}, …], ascending. Site images are served at /img/<id>/<width>.webp (R2 variants/),
+  -- profile photos at /img/a/<id>/<width>.webp (R2 avatars/). The original (R2 originals/) is deleted after finalise.
   variants      jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array'),
   sha256        text check (sha256 ~ '^[0-9a-f]{64}$'),
   created_by    uuid default auth.uid() references public.profiles (id) on delete set null,
@@ -61,6 +67,8 @@ create table if not exists public.media_assets (
   claimed_at    timestamptz,
   created_at    timestamptz not null default now(),
   deleted_at    timestamptz,
+  -- When the sweep removed the R2 objects of a failed upload or a removed profile photo. Service role only.
+  cleaned_at    timestamptz,
   constraint media_assets_slot_purpose check ((purpose = 'slot') = (slot_key is not null)),
   constraint media_assets_ticket_window check (expires_at <= created_at + interval '1 hour'),
   constraint media_assets_ready_has_variants check (status <> 'ready' or (width is not null and height is not null
@@ -86,6 +94,43 @@ drop policy if exists media_assets_insert on public.media_assets;
 create policy media_assets_insert on public.media_assets for insert to authenticated
   with check (created_by = (select auth.uid()) and status = 'pending'
               and (purpose = 'avatar' or (select private.can_edit_images())));
+
+-- ---------- Upload limits (API roles) -------------------------------------------------------------------------
+-- A member can insert pending rows straight through the Data API, so the database caps them, whoever calls:
+-- 5 open uploads (pending and in date, or processing for under 15 minutes; older ones are the sweep's) and 20 new
+-- rows an hour. The app has its own, lower limits in front (lib/rate-limit.ts). The database owner and the service
+-- role are not checked. Security invoker on purpose: current_user is the caller's role, and RLS shows the caller
+-- their own rows.
+create or replace function private.limit_media_uploads()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  uid uuid := (select auth.uid());
+  open_uploads integer;
+  last_hour integer;
+begin
+  if current_user not in ('anon', 'authenticated') then
+    return new;
+  end if;
+  select count(*) into open_uploads from public.media_assets m
+   where m.created_by = uid
+     and ((m.status = 'pending' and m.expires_at > now())
+          or (m.status = 'processing' and m.claimed_at > now() - interval '15 minutes'));
+  if open_uploads >= 5 then
+    raise exception 'Too many uploads are still in progress. Wait for them to finish, then try again.'
+      using errcode = 'P0001';
+  end if;
+  select count(*) into last_hour from public.media_assets m
+   where m.created_by = uid and m.created_at > now() - interval '1 hour';
+  if last_hour >= 20 then
+    raise exception 'Too many uploads in the last hour. Please try again later.' using errcode = 'P0001';
+  end if;
+  return new;
+end
+$$;
+revoke all on function private.limit_media_uploads() from public, anon, authenticated;
+drop trigger if exists trg_10_limit on public.media_assets;
+create trigger trg_10_limit before insert on public.media_assets
+  for each row execute function private.limit_media_uploads();
 
 -- ---------- Claim one upload, atomically ----------------------------------------------------------------------
 -- F-19: the caller's own row, still pending and in date. Anything else gets the same plain refusal. Claiming moves
@@ -212,12 +257,17 @@ create policy image_slot_revisions_select on public.image_slot_revisions for sel
 
 -- ---------- 4. Functions --------------------------------------------------------------------------------------
 -- An asset a slot may show: a finished site image. A deleted one only if it is in this slot's history (a restore).
-create or replace function private.slot_asset_usable(slot_key text, asset uuid)
+-- In a SQL function a column name wins over a parameter of the same name, and media_assets has a slot_key column: the
+-- parameters are prefixed and every reference is qualified, so p_slot_key is always the slot being saved.
+drop function if exists private.slot_asset_usable(text, uuid);
+create or replace function private.slot_asset_usable(p_slot_key text, p_asset uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.media_assets m
-                  where m.id = asset and m.purpose = 'slot' and m.status = 'ready'
+                  where m.id = slot_asset_usable.p_asset and m.purpose = 'slot' and m.status = 'ready'
                     and (m.deleted_at is null
-                         or exists (select 1 from public.image_slot_revisions r where r.key = slot_key and r.asset_id = asset)))
+                         or exists (select 1 from public.image_slot_revisions r
+                                     where r.key = slot_asset_usable.p_slot_key
+                                       and r.asset_id = slot_asset_usable.p_asset)))
 $$;
 revoke all on function private.slot_asset_usable(text, uuid) from public, anon, authenticated;
 
@@ -234,8 +284,16 @@ begin
   if not private.image_page_valid(slot_page) then
     raise exception 'Nothing here yet.' using errcode = '22023';
   end if;
-  if asset is not null and not private.slot_asset_usable(slot_key, asset) then
-    raise exception 'This image is no longer available. Upload it again.' using errcode = 'P0002';
+  if asset is not null then
+    if not private.slot_asset_usable(slot_key, asset) then
+      raise exception 'This image is no longer available. Upload it again.' using errcode = 'P0002';
+    end if;
+    -- Hold the asset until this transaction ends, so a concurrent delete_image_asset (which takes FOR UPDATE) waits,
+    -- then sees this slot using it. Checked again under the lock: a delete that committed first wins.
+    perform 1 from public.media_assets m where m.id = asset for share;
+    if not private.slot_asset_usable(slot_key, asset) then
+      raise exception 'This image is no longer available. Upload it again.' using errcode = 'P0002';
+    end if;
   end if;
   insert into public.image_slots as s (key, page, decorative, draft_asset_id, draft_alt, draft_focal_x, draft_focal_y)
     values (slot_key, slot_page, coalesce(save_image_draft.decorative, false), asset, coalesce(alt, ''),
@@ -291,7 +349,8 @@ $$;
 revoke all on function public.admin_image_slots() from public, anon;
 grant execute on function public.admin_image_slots() to authenticated;
 
--- A slot's published history, newest first, one entry per asset.
+-- A slot's published history, one entry per asset. A deleted image leaves the list (Admin → Images → History → Delete);
+-- its revision rows and R2 objects are kept.
 create or replace function public.admin_image_history(slot_key text)
 returns table (asset_id uuid, width integer, original_name text, alt text, focal_x numeric, focal_y numeric,
                published_at timestamptz, published_by_name text)
@@ -304,7 +363,7 @@ begin
     select distinct on (r.asset_id) r.asset_id, private.top_width(m.variants), m.original_name, r.alt, r.focal_x, r.focal_y,
            r.published_at, coalesce(nullif(u.full_name, ''), nullif(u.preferred_name, ''), '')
       from public.image_slot_revisions r
-      join public.media_assets m on m.id = r.asset_id and m.status = 'ready'
+      join public.media_assets m on m.id = r.asset_id and m.status = 'ready' and m.deleted_at is null
       left join public.profiles u on u.id = r.published_by
      where r.key = slot_key
      order by r.asset_id, r.id desc;
@@ -322,6 +381,7 @@ begin
   if not private.can_edit_images() then
     raise exception 'You don''t have permission to change images.' using errcode = '42501';
   end if;
+  -- Locked before the references are read: a save_image_draft in flight holds FOR SHARE, so this waits for it.
   perform 1 from public.media_assets m where m.id = asset and m.purpose = 'slot' and m.deleted_at is null for update;
   if not found then
     raise exception 'Nothing here yet.' using errcode = 'P0002';
@@ -390,12 +450,15 @@ grant execute on function public.publish_page(text) to authenticated;
 
 -- ---------- 5. Profile photos ---------------------------------------------------------------------------------
 -- D43: the member's own client writes profiles.avatar_url (column grant, 0004). It may only name a finished profile
--- photo that the profile's own member uploaded, at the address the app serves it from. The service role and the
+-- photo that the profile's own member uploaded, at the address the app serves it from (/img/a/<id>/<width>.webp, D53),
+-- with a width the photo was really encoded at. The service role and the
 -- database owner are not checked, as in guard_r2_key. Security invoker on purpose: current_user is the caller's role,
 -- and the member reads their own media_assets rows through RLS.
 create or replace function private.guard_avatar()
 returns trigger language plpgsql set search_path = '' as $$
-declare asset uuid;
+declare
+  asset uuid;
+  width integer;
 begin
   if current_user not in ('anon', 'authenticated') then
     return new;
@@ -403,13 +466,15 @@ begin
   if new.avatar_url is null or (tg_op = 'UPDATE' and new.avatar_url is not distinct from old.avatar_url) then
     return new;
   end if;
-  if new.avatar_url !~ '^/img/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9]{1,5}\.webp$' then
+  if new.avatar_url !~ '^/img/a/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]{0,4}\.webp$' then
     raise exception 'That photo could not be used.' using errcode = '42501';
   end if;
-  asset := substring(new.avatar_url from 6 for 36)::uuid;
+  asset := substring(new.avatar_url from 8 for 36)::uuid;
+  width := substring(new.avatar_url from 45 for (char_length(new.avatar_url) - 49))::integer;
   if not exists (select 1 from public.media_assets m
                   where m.id = asset and m.purpose = 'avatar' and m.status = 'ready' and m.deleted_at is null
-                    and m.created_by = new.id) then
+                    and m.created_by = new.id
+                    and exists (select 1 from jsonb_array_elements(m.variants) e where (e->>'width')::integer = width)) then
     raise exception 'That photo could not be used.' using errcode = '42501';
   end if;
   return new;

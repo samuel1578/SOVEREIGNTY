@@ -574,6 +574,7 @@ export type Database = {
         Row: {
           bytes: number
           claimed_at: string | null
+          cleaned_at: string | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
@@ -593,6 +594,7 @@ export type Database = {
         Insert: {
           bytes: number
           claimed_at?: string | null
+          cleaned_at?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -611,6 +613,7 @@ export type Database = {
         Update: {
           bytes?: number
           claimed_at?: string | null
+          cleaned_at?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
