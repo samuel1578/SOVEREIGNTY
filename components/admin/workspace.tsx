@@ -56,7 +56,7 @@ export function Workspace({parts}:{parts:string[]}){
   </aside><section className="admin-main">{body}</section></div>
   // D40 — the staff session ran past its time box: offer sign-in, coming back to this page.
   if(error?.message===SESSION_ENDED)return <div className="welcome section"><h2>{SESSION_ENDED}</h2><Action href={'/sign-in?ended=1&next='+encodeURIComponent('/admin'+(area?'/'+area:'')+(item?'/'+item:''))}>Sign in</Action></div>
-  if(error)return shell(<Failure retry={mutate}/>)
+  if(error)return shell(<Failure retry={mutate} detail={error instanceof Error?error.message:undefined}/>)
   if(!data)return shell(<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><SkeletonRow rows={6}/></>)
   const [d,stats]=data
   const run:Run=async(fn,m='Saved.')=>{B(true);const r=await fn();B(false);M(r.ok?m:r.error==='forbidden'&&r.fieldErrors?`Only the owner can change: ${Object.keys(r.fieldErrors).join(', ')}.`:r.error);if(r.ok)await invalidate(()=>true);return r.ok}

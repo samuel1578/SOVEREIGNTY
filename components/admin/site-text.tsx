@@ -30,7 +30,7 @@ export function SiteText({page}:{page?:string}){
 function PageText({page}:{page:EditablePage}){
   const {owner,run,confirm}=useAdmin()
   const {data,error,mutate}=useSWR(['site-text',page],()=>read(getDraftCopy(page)))
-  if(error)return <Failure retry={()=>void mutate()}/>
+  if(error)return <Failure retry={()=>void mutate()} detail={error instanceof Error?error.message:undefined}/>
   if(!data)return <SkeletonRow rows={6} cols={2}/>
   const changed=data.filter(f=>f.changed).length
   const sections=[...new Set(data.map(f=>f.section))]
