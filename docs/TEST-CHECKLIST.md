@@ -189,7 +189,12 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] Upload a JPEG in Admin → Images → stored in R2 as WebP variants (no original served) → draft saved → **publish page** (owner) → the public page shows it with no restart → it survives a server restart
 - [ ] SVG, oversize and fake-extension files are refused; EXIF stripped
 - [ ] Avatar upload at sign-up and Account persists; another member can't overwrite it
-- [ ] An asset in use can't be deleted
+- [ ] An asset in use can't be deleted: Images → History → **Delete** (owner only) names the slots that use it; an unused one disappears from the list
+- [ ] After a successful upload, `originals/<id>` is gone from the images bucket; only `variants/<id>/` (site) or `avatars/<id>/` (profile photo) remain
+- [ ] A profile photo is served from `/img/a/<id>/<w>.webp` (`Cache-Control: private`); replace or remove it → the old address returns 404 within a day (browser cache) and its `avatars/<id>/` objects are deleted
+- [ ] Six uploads started at once: the sixth is refused ("Too many uploads are still in progress…")
+- [ ] Empty a required text on the Home page in Site text, then **Publish page** from Images → the publish is refused and the bar links to that field
+- [ ] `POST /api/cron/images-sweep` with the DEV `CRON_SECRET` returns counts; without the header → 401
 
 ### 5.7a combined check (visual editor)
 - [ ] The owner opens a page in the editor → the real page renders in the iframe (draft mode, staff only) → edit a text and an image → autosaved draft → desktop/mobile toggle works → **Publish page** → visitors see it; other pages are unchanged
@@ -209,6 +214,9 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] PROD: custom SMTP (`accounts@`), **repo email templates pasted**, Site URL `https://resettosovereignty.com`, redirect `https://resettosovereignty.com/**` (no localhost), Google provider if used
 - [ ] PROD Vault secrets for 0013 (`rts_revalidate_url`, `rts_revalidate_secret`)
 - [ ] R2 PROD buckets + scoped token
+- [ ] R2 images bucket **lifecycle rule**: prefix `originals/`, delete objects 1 day after upload (D53). Finalise deletes each original itself; the rule catches the ones it couldn't
+- [ ] **`CRON_SECRET`** set in hPanel (a long random value), and the image sweep scheduled **every 15 minutes**: `POST https://resettosovereignty.com/api/cron/images-sweep` with `Authorization: Bearer <CRON_SECRET>` (Hostinger has no cron: use hPanel's cron if the plan has one, else a GitHub Actions schedule). Expect `200 {"expired":…,"stuck":…,"cleaned":…,"failed":0}`; `404` means the secret isn't set
+- [ ] **`node_modules` installed on the Linux host** (`pnpm install --frozen-lockfile` there, then `pnpm build`), never uploaded from Windows: sharp needs its Linux binary (`@img/sharp-linux-x64`, glibc). `pnpm-workspace.yaml` `supportedArchitectures` keeps it installable from Windows too
 - [ ] Hostinger Node.js app: env vars in hPanel; `DEPLOY_TARGET=production` at **build and runtime**; mocks/review unset
 - [ ] **R-02 closed** (`DEPLOY_TARGET=local` can't reach a host)
 - [ ] Wix DNS: the site's A/CNAME → Hostinger; email records untouched; SSL active
