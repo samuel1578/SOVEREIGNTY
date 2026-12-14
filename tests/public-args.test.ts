@@ -36,6 +36,8 @@ const rows:Record<keyof typeof publicArgs,Row>={
   startSignUp:{fn:onboarding.startSignUp,ok:[signUp],wrongType:[{...signUp,terms:'yes'}],oversized:[{...signUp,name:long(501)}],unknownField:[{...signUp,role:'owner'}]},
   confirmSignUp:{fn:onboarding.confirmSignUp,ok:['0'.repeat(32)],wrongType:[null],oversized:[long(65)]},
   updateAvatar:{fn:onboarding.updateAvatar,who:'member',ok:[null],wrongType:[42],oversized:['data:image/png;base64,'+'A'.repeat(500_001)]},
+  requestAvatarUpload:{fn:onboarding.requestAvatarUpload,who:'member',ok:[{name:'me.jpg',type:'image/jpeg',size:1000}],wrongType:[42],oversized:[{name:long(256),type:'image/jpeg',size:1000}],unknownField:[{name:'me.jpg',type:'image/jpeg',size:1000,url:'x'}]},
+  finaliseAvatarUpload:{fn:onboarding.finaliseAvatarUpload,who:'member',ok:['00000000-0000-4000-8000-000000000000'],wrongType:[42],oversized:[long(5000)]},
   getEntitlement:{fn:member.getEntitlement,who:'member',ok:['tier-1'],wrongType:[1],oversized:[long(201)]},
   getProgress:{fn:member.getProgress,who:'member',ok:['l1'],wrongType:[{id:'l1'}],oversized:[long(201)]},
   listProgress:{fn:member.listProgress,who:'member',ok:[['l1','l2']],wrongType:['l1'],oversized:[Array(501).fill('l1')]},

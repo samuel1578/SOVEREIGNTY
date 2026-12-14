@@ -1,5 +1,5 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- avatars are small data URLs (mock); next/image adds nothing here */
+/* eslint-disable @next/next/no-img-element -- avatars are small: a data URL (mock) or one 320 px WebP variant from /img (PLAN.md 5.6); next/image adds nothing here */
 import {useRef,useState} from 'react'
 import {Camera} from 'lucide-react'
 

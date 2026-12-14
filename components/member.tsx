@@ -17,7 +17,7 @@ import {price} from '@/lib/editorial'
 import {clock,formatDuration,isComplete} from '@/lib/format'
 import {useRole} from './shell'
 import {Copy,Plain,Action,Intro,Section} from './editorial'
-import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard,ComingSoon} from './states'
+import {SignedOut,Failure,Dialog,Missing,SkeletonPage,SkeletonCard} from './states'
 import {TierCard,Transcript,HeroPlayer,LessonDot,lessonTrack,audioTrack,Rail,ArtCard,NextLine,NextLessonCard} from './catalog'
 import {Check,Play} from 'lucide-react'
 import {tierSlot,type SlotKey} from '@/lib/home-media'
@@ -26,6 +26,7 @@ import {usePlayer} from './player'
 import {useMedia,useThemePreference,useTextSize,useKnownRole,TEXT_SIZES,type Theme,type TextSize} from './hooks'
 import {Avatar,PhotoPicker} from './profile'
 import {updateAvatar} from '@/app/actions/onboarding'
+import {uploadAvatar} from '@/lib/avatar-upload'
 
 /** First name, unless the name is still a `[PLACEHOLDER]`. */
 const firstName=(name?:string)=>!name?'there':name.startsWith('[')?name:name.split(' ')[0]
@@ -195,7 +196,8 @@ export function Account(){
   const {session:s,purchases:bills,tiers}=data
   if(!s)return <SignedOut/>
   const leave=()=>{window.dispatchEvent(new Event('rts-role'));void refresh(()=>true);router.push('/')}
-  const savePhoto=async(v:string|null)=>{setPhotoBusy(true);const r=await updateAvatar(v);setPhotoBusy(false);setMsg(r.ok?(v?'Photo saved.':'Photo removed.'):r.error);if(r.ok)void mutate()}
+  // Mocks off a new photo goes to R2 through the image upload path (D43); removing one clears the profile's address.
+  const savePhoto=async(v:string|null)=>{setPhotoBusy(true);const r=v&&!USE_MOCKS?await uploadAvatar(v):await updateAvatar(v);setPhotoBusy(false);setMsg(r.ok?(v?'Photo saved.':'Photo removed.'):r.error);if(r.ok)void mutate()}
   // Purchase lines are "[Tier name] · £[amount] · [date]"; match the tier for its photo.
   const tierFor=(line:string)=>tiers.find(t=>line.startsWith(t.name)||line.includes(t.label))
   return <>
@@ -204,7 +206,7 @@ export function Account(){
       <nav className="account-nav" aria-label="Account sections">{ACCOUNT_NAV.map(([id,label])=><a key={id} href={'#'+id} className={id==='delete'?'danger-link':undefined}>{label}</a>)}</nav>
       <div>
         <section className="account-panel" id="profile" aria-labelledby="profile-h"><h2 id="profile-h">Profile</h2><p className="fine">How you appear around the site.</p>
-          <div id="photo">{USE_MOCKS?<PhotoPicker value={s.avatarUrl} name={s.name} busy={photoBusy} onChange={savePhoto}/>:<ComingSoon compact title="Profile photos are coming soon">For now your initials are shown. Check back for updates.</ComingSoon>}</div>
+          <div id="photo"><PhotoPicker value={s.avatarUrl} name={s.name} busy={photoBusy} onChange={savePhoto}/></div>
           <form key={role} className="form-stack account-form" onSubmit={async e=>{e.preventDefault();const r=await updateProfile(String(new FormData(e.currentTarget).get('name')));setMsg(r.ok?'Saved.':r.error);if(r.ok)void refresh(()=>true)}}>
             <label>Name<input name="name" defaultValue={s.name} required/></label>
             <label>Email<input readOnly value={s.email}/><small className="fine">Your sign-in email can&apos;t be changed here.</small></label>

@@ -1,7 +1,7 @@
 import 'server-only'
 import {requireEnv} from './env'
 import {PLAYBACK_SECONDS} from './playback'
-import {amzDate, encodeKey, presignUrl, signRequest, UNSIGNED} from './sigv4'
+import {amzDate, encode, encodeKey, presignUrl, signRequest, UNSIGNED} from './sigv4'
 
 // PLAN.md Sprint 5.8 — R2 speaks the S3 API, so it is signed here with node:crypto instead of adding an SDK.
 // The browser gets exactly one thing from this file: a presigned PUT for one staging key, valid for 15 minutes and
@@ -17,9 +17,11 @@ const PRESIGN_SECONDS = 900
 // a permanent key. The player asks again before it lapses (components/player.tsx).
 
 type R2 = {endpoint: string; host: string; bucket: string; accessKey: string; secretKey: string}
+/** D31 — paid audio and site images live in separate buckets, under separate CORS and lifecycle rules. */
+export type Bucket = 'audio' | 'images'
 
-/** The five required variables (D31). `requireEnv` throws an `EnvError` naming the missing one, never a value. */
-function r2(): R2 {
+/** The required variables (D31). `requireEnv` throws an `EnvError` naming the missing one, never a value. */
+function r2(which: Bucket = 'audio'): R2 {
   const endpoint = requireEnv('R2_ENDPOINT').replace(/\/+$/, '')
   // Read as well as used through the endpoint: the contract checks each variable on its own.
   requireEnv('R2_ACCOUNT_ID')
@@ -27,7 +29,7 @@ function r2(): R2 {
   return {
     endpoint,
     host: url.host,
-    bucket: requireEnv('R2_BUCKET_AUDIO'),
+    bucket: requireEnv(which === 'images' ? 'R2_BUCKET_IMAGES' : 'R2_BUCKET_AUDIO'),
     accessKey: requireEnv('R2_ACCESS_KEY_ID'),
     secretKey: requireEnv('R2_SECRET_ACCESS_KEY'),
   }
@@ -79,8 +81,8 @@ export function presignGet(key: string, expiresSeconds = PLAYBACK_SECONDS): stri
 }
 
 /** One signed request. `extra` headers take part in the signature, so the server must receive exactly these values. */
-async function send(method: 'HEAD' | 'GET' | 'PUT' | 'DELETE', key: string, extra: Record<string, string> = {}): Promise<Response> {
-  const c = r2()
+async function send(method: 'HEAD' | 'GET' | 'PUT' | 'DELETE', key: string, extra: Record<string, string> = {}, which: Bucket = 'audio', body?: Uint8Array): Promise<Response> {
+  const c = r2(which)
   const date = new Date()
   const path = `/${c.bucket}/${encodeKey(key)}`
   const signed = signRequest({
@@ -101,6 +103,7 @@ async function send(method: 'HEAD' | 'GET' | 'PUT' | 'DELETE', key: string, extr
     headers: {...headers, authorization: signed.authorization},
     // Never follow a redirect with a signed request: the Authorization header would go to another host.
     redirect: 'manual',
+    ...(body && {body: body as unknown as BodyInit}),
   })
 }
 
@@ -173,7 +176,115 @@ export async function copyObject(source: string, destination: string, verified: 
 }
 
 /** Best-effort removal (a failed verify, a refused save, or a deleted audio row). */
-export async function deleteObject(key: string): Promise<void> {
-  const r = await send('DELETE', key)
+export async function deleteObject(key: string, which: Bucket = 'audio'): Promise<void> {
+  const r = await send('DELETE', key, {}, which)
   if (!r.ok && r.status !== 404) throw new Error(`R2 DELETE ${r.status}`)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Images (PLAN.md Sprints 5.6 and 5.7). The originals bucket prefix is never served (SECURITY-REVIEW.md F-05, F-06):
+// only the WebP variants that finalise wrote, through the /img route.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A presigned PUT for one original. Both the byte length and the declared type are part of the signature. */
+export function presignImagePut(key: string, contentLength: number, contentType: string): string {
+  const c = r2('images')
+  return presignUrl({
+    method: 'PUT',
+    origin: c.endpoint,
+    host: c.host,
+    path: `/${c.bucket}/${encodeKey(key)}`,
+    headers: {'content-length': String(contentLength), 'content-type': contentType},
+    region: REGION,
+    service: SERVICE,
+    accessKey: c.accessKey,
+    secretKey: c.secretKey,
+    date: new Date(),
+    expiresSeconds: PRESIGN_SECONDS,
+  })
+}
+
+/**
+ * The whole object, once, or null when it isn't there or is larger than `max` (read stops at `max + 1` bytes, so an
+ * oversized or swapped object is never buffered whole). Finalise reads the original with this and uses only these bytes.
+ */
+export async function readImageObject(key: string, max: number): Promise<Uint8Array | null> {
+  const r = await send('GET', key, {}, 'images')
+  if (r.status === 404) return null
+  if (!r.ok) throw new Error(`R2 GET ${r.status}`)
+  if (!r.body) {
+    const all = new Uint8Array(await r.arrayBuffer())
+    return all.length > max ? null : all
+  }
+  const reader = r.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const {done, value} = await reader.read()
+      if (done) break
+      if (!value) continue
+      total += value.length
+      if (total > max) return null
+      chunks.push(value)
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.length
+  }
+  return out
+}
+
+/** Writes one server-made object (a re-encoded variant) with its real type. */
+export async function putImageObject(key: string, body: Uint8Array, contentType: string): Promise<void> {
+  const r = await send('PUT', key, {'content-type': contentType}, 'images', body)
+  if (!r.ok) throw new Error(`R2 PUT ${r.status}`)
+}
+
+/** The stored object as a stream for the /img route, or null when it isn't there. */
+export async function getImageStream(key: string): Promise<{body: ReadableStream<Uint8Array>; size: number | null; etag: string} | null> {
+  const r = await send('GET', key, {}, 'images')
+  if (r.status === 404 || r.status === 403) return null
+  if (!r.ok || !r.body) throw new Error(`R2 GET ${r.status}`)
+  const size = Number(r.headers.get('content-length'))
+  return {body: r.body, size: Number.isFinite(size) && size > 0 ? size : null, etag: r.headers.get('etag') ?? ''}
+}
+
+/** Every key under a prefix in the images bucket (ListObjectsV2, followed through continuation tokens). */
+export async function listImageKeys(prefix: string): Promise<string[]> {
+  const c = r2('images')
+  const keys: string[] = []
+  let token: string | undefined
+  do {
+    const query: Record<string, string> = {'list-type': '2', prefix, 'max-keys': '1000', ...(token && {'continuation-token': token})}
+    const date = new Date()
+    const path = `/${c.bucket}`
+    const signed = signRequest({
+      method: 'GET', path, query,
+      headers: {host: c.host, 'x-amz-content-sha256': UNSIGNED, 'x-amz-date': amzDate(date)},
+      region: REGION, service: SERVICE, accessKey: c.accessKey, secretKey: c.secretKey, date,
+    })
+    const headers = {...signed.headers} as Record<string, string>
+    delete headers.host
+    // The same encoding and order as the signature's canonical query.
+    const qs = Object.keys(query).sort().map(k => `${encode(k)}=${encode(query[k])}`).join('&')
+    const r = await fetch(`${c.endpoint}${path}?${qs}`, {headers: {...headers, authorization: signed.authorization}, redirect: 'manual'})
+    if (!r.ok) throw new Error(`R2 LIST ${r.status}`)
+    const xml = await r.text()
+    for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(m[1].replace(/&amp;/g, '&'))
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined
+  } while (token)
+  return keys
+}
+
+/** Deletes every object under a prefix in the images bucket. Missing objects are not an error. */
+export async function deleteImagePrefix(prefix: string): Promise<number> {
+  const keys = await listImageKeys(prefix)
+  for (const key of keys) await deleteObject(key, 'images')
+  return keys.length
 }

@@ -14,11 +14,14 @@ import type {FocalPoint,ImageAspect,ImageErrorCode,ImageSection,ImageSlotDef,Ima
 import type {Result} from '@/lib/types'
 import {useAdmin} from './shared'
 import {useRole} from '../shell'
-import {ComingSoon,Dialog,Failure,Missing,SkeletonCard,SkeletonText} from '../states'
+import {Dialog,Failure,Missing,SkeletonCard,SkeletonText} from '../states'
 import {USE_MOCKS} from '@/lib/config'
+import {blockingFields,type BlockingField} from '@/lib/copy'
 import {Action} from '../editorial'
 
 // PLAN.md Sprint 4.2 — the owner replaces any site image, section by section.
+// Mocks off (PLAN.md 5.6/5.7, D39): a change is a draft. The site changes when the owner publishes the section's page
+// here or in Site text, which publishes that page's text and images together.
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`
 const ratio=(a:ImageAspect)=>a==='free'?undefined:a.replace(':',' / ')
 const shape=(a:ImageAspect)=>a==='free'?'Any shape':`Shape ${a}`
@@ -27,11 +30,6 @@ const explain=(r:{error:string;fieldErrors?:Record<string,string>},def:ImageSlot
 async function attempt<T>(fn:()=>Promise<Result<T>>):Promise<Result<T>>{try{return await fn()}catch{return{ok:false,error:'stopped'}}}
 
 export function Images({section}:{section?:string}){
-  // Phase A (D51): image upload is Sprint 5.6/5.7. With mocks off, say so instead of a screen that can only fail.
-  if(!USE_MOCKS)return <ComingSoon title="Image changes are coming soon">Replacing the photos on the website is the next part we&apos;re building. Until then the site keeps its current images. You can already change the words on every page in <Link href="/admin/text">Site text</Link>.</ComingSoon>
-  return <ImagesLive section={section}/>
-}
-function ImagesLive({section}:{section?:string}){
   const role=useRole(),{data,error,mutate}=useSWR(canEditImages(role)?['images',role]:null,()=>read(api.listImageSections()))
   // UX only — the service re-checks the role and MFA on every call.
   if(!canEditImages(role)||error?.message==='forbidden')return <div className="panel"><p>{imageErrorMessage('forbidden')}</p><Action href="/admin">Dashboard</Action></div>
@@ -46,16 +44,20 @@ function Sections({sections}:{sections:ImageSection[]}){
   if(!sections.length)return <p>No images yet.</p>
   return <><p>Choose a part of the site to change its images.</p>
     <ul className="image-sections">{sections.map(s=>{const unset=s.slots.filter(x=>x.isDefault).length
+      const pending=s.slots.filter(x=>x.pending).length
       return <li key={s.key} className="image-card"><Link href={'/admin/images/'+s.key}>
         <span className="image-strip" aria-hidden>{s.slots.slice(0,4).map(x=><span key={x.def.key}><Image src={x.src} alt="" fill sizes="120px" style={focalStyle(x.value.focal)}/></span>)}</span>
-        <b>{s.label}</b><small>{plural(s.slots.length,'image')} · {unset} using default</small>
+        <b>{s.label}</b><small>{plural(s.slots.length,'image')} · {unset} using default{pending?` · ${pending} not published`:''}</small>
       </Link></li>})}</ul></>
 }
 
 type Open={kind:'replace'|'history';key:string}
 function SectionSlots({section}:{section:ImageSection}){
-  const {run,confirm}=useAdmin(),[open,O]=useState<Open|null>(null),opener=useRef<HTMLButtonElement|null>(null)
+  const {run,confirm,owner}=useAdmin(),pending=section.slots.filter(s=>s.pending).length,[open,O]=useState<Open|null>(null),opener=useRef<HTMLButtonElement|null>(null)
   const show=(kind:Open['kind'],key:string,el:HTMLButtonElement)=>{opener.current=el;O({kind,key})}
+  // A publish the copy rules stop (required text left empty) names each field, with a link to it in Site text.
+  const [blocked,setBlocked]=useState<BlockingField[]>([])
+  const publish=()=>run(async()=>{const r=await attempt(()=>api.publishImages(section.key));setBlocked(r.ok?[]:blockingFields(r.fieldErrors));return r},'Published. The website now shows the new images.')
   const close=()=>{O(null);requestAnimationFrame(()=>opener.current?.focus())}
   const at=section.slots.find(s=>s.def.key===open?.key)
   return <>
@@ -66,15 +68,26 @@ function SectionSlots({section}:{section:ImageSection}){
       <span className="image-shot" style={{aspectRatio:ratio(s.def.aspect)??'3 / 2'}}>
         <Image src={s.src} alt={s.alt} fill sizes="(max-width:767px) 100vw, 400px" style={focalStyle(s.value.focal)}/>
       </span>
-      <div className="image-card-top"><h3>{s.def.label}</h3>{s.isDefault&&<span className="badge">Default</span>}</div>
+      <div className="image-card-top"><h3>{s.def.label}</h3>{s.isDefault&&<span className="badge">Default</span>}{s.pending&&<span className="badge">Not published</span>}</div>
       <p className="fine">Where it shows: {s.def.usage}</p>
       <p className="fine">{shape(s.def.aspect)} · At least {s.def.minWidth} px wide{s.def.decorative?' · Decorative':''}</p>
       <div className="image-actions">
         <button type="button" className="pill" onClick={e=>show('replace',s.def.key,e.currentTarget)}>Replace<span className="sr-only"> {s.def.label}</span></button>
         <button type="button" className="outline" onClick={e=>show('history',s.def.key,e.currentTarget)}>History<span className="sr-only"> of {s.def.label}</span></button>
-        {!s.isDefault&&<button type="button" className="textlink" onClick={()=>confirm(`Reset ${s.def.label} to the default image? Your image stays in its history.`,'Reset to default',()=>run(async()=>{const r=await attempt(()=>api.resetSlot(s.def.key));return r.ok?r:{...r,error:explain(r,s.def)}}))}>Reset to default<span className="sr-only">: {s.def.label}</span></button>}
+        {!s.isDefault&&<button type="button" className="textlink" onClick={()=>confirm(USE_MOCKS?`Reset ${s.def.label} to the default image? Your image stays in its history.`:`Use the default image for ${s.def.label}? It goes live when the page is published.`,'Reset to default',()=>run(async()=>{const r=await attempt(()=>api.resetSlot(s.def.key));return r.ok?r:{...r,error:explain(r,s.def)}},USE_MOCKS?'Saved.':'Draft saved. Publish the page to show it on the website.'))}>Reset to default<span className="sr-only">: {s.def.label}</span></button>}
+        {s.pending&&<button type="button" className="textlink" onClick={()=>confirm(`Throw away the unpublished change to ${s.def.label}?`,'Discard change',()=>run(()=>attempt(()=>api.discardSlotDraft(s.def.key)),'Change discarded.'))}>Discard change<span className="sr-only">: {s.def.label}</span></button>}
       </div>
     </li>)}</ul>
+    {!USE_MOCKS&&<div className="publish-bar" role="region" aria-label="Publish">
+      <p>{pending?`${pending} unpublished image change${pending===1?'':'s'} in ${section.label}.`:'No unpublished changes. The website shows these images.'}</p>
+      {pending>0&&<div className="actions">{owner
+        ?<button type="button" className="pill" onClick={()=>confirm(`Publish the ${section.label} page? Its unpublished text changes go live too.`,'Publish page',publish)}>Publish page</button>
+        :<p className="fine">The owner publishes these changes.</p>}</div>}
+      {blocked.length>0&&<div className="publish-blocked" role="alert">
+        <p>The page wasn&rsquo;t published. Fix this text in Site text first:</p>
+        <ul>{blocked.map(b=><li key={b.key}><Link href={b.href}>{b.label}</Link> <span className="fine">({b.section})</span>: {b.why}</li>)}</ul>
+      </div>}
+    </div>}
     {at&&open?.kind==='replace'&&<Replace slot={at} close={close}/>}
     {at&&open?.kind==='history'&&<History slot={at} close={close}/>}
   </>
@@ -156,7 +169,7 @@ function Replace({slot:{def,value,isDefault,alt:was},close}:{slot:ImageSlotView;
     if(stop.signal.aborted)return
     S('processing')
     let out:Result<unknown>={ok:false,error:'stopped'}
-    await run(async()=>{out=await attempt(()=>api.assignSlot(def.key,{assetId:uploaded.current,alt,focal}));return out.ok?out:{...out,error:explain(out,def)}},'Image replaced.')
+    await run(async()=>{out=await attempt(()=>api.assignSlot(def.key,{assetId:uploaded.current,alt,focal}));return out.ok?out:{...out,error:explain(out,def)}},USE_MOCKS?'Image replaced.':'Draft saved. Publish the page to show it on the website.')
     const r=out as Result<unknown>
     if(!r.ok)return fail(r)
     if(!stop.signal.aborted)S('done')
@@ -164,7 +177,7 @@ function Replace({slot:{def,value,isDefault,alt:was},close}:{slot:ImageSlotView;
   // Clears the mock failure switch first, as the page-level "Try again" does with ?mockError.
   function retry(){const u=new URL(location.href);if(u.searchParams.has('mockUpload')){u.searchParams.delete('mockUpload');history.replaceState(null,'',u)}void save()}
 
-  if(step==='done')return <Dialog title={'Replace '+def.label} close={close} closeLabel="Done"><p ref={finished} tabIndex={-1} role="status">Image replaced. It now shows on the site.</p></Dialog>
+  if(step==='done')return <Dialog title={'Replace '+def.label} close={close} closeLabel="Done"><p ref={finished} tabIndex={-1} role="status">{USE_MOCKS?'Image replaced. It now shows on the site.':'Image saved as a draft. Publish the page to show it on the website.'}</p></Dialog>
   return <Dialog title={'Replace '+def.label} close={close}>
     <form className="form-stack image-replace" noValidate onSubmit={e=>{e.preventDefault();void save()}}>
       <p className="fine">{shape(def.aspect)} · At least {def.minWidth} px wide</p>
@@ -221,8 +234,11 @@ function FocalPicker({url,focal,change,disabled}:{url:string;focal:FocalPoint;ch
 }
 
 function History({slot:{def},close}:{slot:ImageSlotView;close:()=>void}){
-  const {run}=useAdmin(),[busy,B]=useState(false),[msg,M]=useState('')
+  const {run,owner}=useAdmin(),[busy,B]=useState(false),[msg,M]=useState('')
   const {data,error,mutate}=useSWR(['image-history',def.key],()=>read(api.listSlotHistory(def.key)))
+  // Delete asks first, inside this dialog: focus moves to the confirm button, and back to the row's Delete on cancel.
+  const [asking,setAsking]=useState<SlotHistoryEntry|null>(null),opener=useRef<HTMLButtonElement|null>(null),yes=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(asking)yes.current?.focus()},[asking])
   async function use(h:SlotHistoryEntry){
     B(true);M('')
     let failed=''
@@ -230,12 +246,31 @@ function History({slot:{def},close}:{slot:ImageSlotView;close:()=>void}){
     B(false)
     if(ok)close();else M(failed)
   }
+  function ask(h:SlotHistoryEntry,el:HTMLButtonElement){opener.current=el;M('');setAsking(h)}
+  function cancel(){setAsking(null);requestAnimationFrame(()=>opener.current?.focus())}
+  async function remove(h:SlotHistoryEntry){
+    B(true);M('')
+    let failed=''
+    // in-use (RT423) carries the slots' labels; any other failure gets its plain message.
+    const ok=await run(async()=>{const r=await attempt(()=>api.deleteAsset(h.assetId));if(r.ok)return r;failed=explain(r,def);return{...r,error:failed}},'Image deleted.')
+    B(false);setAsking(null)
+    if(ok){await mutate();requestAnimationFrame(()=>document.querySelector<HTMLElement>('dialog.dialog[open] button')?.focus())}
+    else{M(failed);requestAnimationFrame(()=>opener.current?.focus())}
+  }
   return <Dialog title={`History of ${def.label}`} close={close} closeLabel="Close">
     {error?(isImageError(error.message)?<p>{imageErrorMessage(error.message)}</p>:<Failure retry={()=>void mutate()}/>):!data?<SkeletonText/>:!data.length?<p>No previous images yet.</p>:
       <ul className="image-history">{data.map(h=><li key={h.assetId}>
         <span className="content-thumb"><Image src={h.src} alt={h.alt} fill sizes="72px" style={focalStyle(h.focal)}/></span>
         <div className="content-main"><span className="image-name">{h.originalName}</span><small>{new Date(h.assignedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · {h.assignedBy}</small></div>
         <button type="button" className="outline compact" disabled={busy} onClick={()=>void use(h)}>Use this one<span className="sr-only">: {h.originalName}</span></button>
+        {owner&&<button type="button" className="textlink" disabled={busy} aria-expanded={asking?.assetId===h.assetId} onClick={e=>ask(h,e.currentTarget)}>Delete<span className="sr-only">: {h.originalName}</span></button>}
+        {asking?.assetId===h.assetId&&<div className="image-confirm" role="group" aria-label={`Delete ${h.originalName}`}>
+          <p>Delete {h.originalName} for good? It can&rsquo;t be used again.</p>
+          <div className="actions">
+            <button ref={yes} type="button" className="pill" disabled={busy} aria-busy={busy} onClick={()=>void remove(h)}>{busy?'Deleting…':'Delete image'}</button>
+            <button type="button" className="textlink" disabled={busy} onClick={cancel}>Keep it</button>
+          </div>
+        </div>}
       </li>)}</ul>}
     <p role="alert">{msg}</p>
   </Dialog>

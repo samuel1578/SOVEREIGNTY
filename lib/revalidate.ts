@@ -3,6 +3,7 @@ import {createHmac,timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
 import {COPY_PAGES} from './copy'
 import {copyTags} from './services/copy'
+import {IMAGE_PAGES,slotTag} from './images'
 import type {Database} from './database.types'
 
 // Cache invalidation (PLAN.md "Cache invalidation", D50) — the server side of migration 0013. A statement-level trigger on
@@ -16,19 +17,26 @@ import type {Database} from './database.types'
 //                                                 tier a statement touched, so it expires them all.
 //   audio_categories, audio_tracks                `audio`: the free-audio list.
 //   site_copy                                     `copy:<page>` for every page (a statement may touch any page).
-// Images and site settings are not read from the database yet (5.6/5.7, mock store), so no table maps to them.
+//   image_slots (trigger in 0014, D53)            `slots:<page>` for every image page (lib/images.ts IMAGE_PAGES), for
+//                                                 the same reason. There is no `global` image page and no read is
+//                                                 tagged `slots:global`, so none is expired.
+// Site settings are not read from the database yet (mock store), so no table maps to them.
 // Per-user data (entitlements, progress, purchases) is never cached, so it is never listed.
 
 type Table=keyof Database['public']['Tables']
 const tables=<const T extends readonly Table[]>(t:T)=>t
-/** Every table the 0013 triggers watch. tests/revalidate.test.ts checks the migration lists exactly these. */
-export const REVALIDATE_TABLES=tables(['tiers','tier_prices','course_modules','lessons','audio_categories','audio_tracks','site_copy'])
+/** Every table a trg_95_revalidate trigger watches (0013, and 0014 for image_slots). tests/revalidate.test.ts checks the
+ *  migrations list exactly these. */
+export const REVALIDATE_TABLES=tables(['tiers','tier_prices','course_modules','lessons','audio_categories','audio_tracks','site_copy','image_slots'])
+/** The tables whose trigger is created by 0013; image_slots gets its own in 0014, after the table exists. */
+export const TABLES_IN_0013=REVALIDATE_TABLES.filter(t=>t!=='image_slots')
 export type RevalidateTable=typeof REVALIDATE_TABLES[number]
 const ALL_COPY=COPY_PAGES.flatMap(p=>copyTags(p))
 export const TABLE_TAGS:{readonly [K in RevalidateTable]:readonly string[]}={
   tiers:['catalog'],tier_prices:['catalog'],course_modules:['catalog'],lessons:['catalog'],
   audio_categories:['audio'],audio_tracks:['audio'],
   site_copy:ALL_COPY,
+  image_slots:IMAGE_PAGES.map(slotTag),
 }
 
 /** Bytes. A body listing every table is about 120. */

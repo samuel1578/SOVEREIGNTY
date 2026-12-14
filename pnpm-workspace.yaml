@@ -9,3 +9,11 @@ minimumReleaseAgeExclude:
 # for GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
 overrides:
   'minimatch@>=10.0.0 <11.0.0': 11.0.12
+
+# D53 — sharp loads a native binary for the machine it runs on. Production is Hostinger's Linux x64 (glibc), so the
+# Linux package is installed next to this machine's own. Install node_modules on the Linux host itself (pnpm install
+# --frozen-lockfile there); never upload a node_modules folder built on Windows or macOS.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64]
+  libc: [current, glibc]

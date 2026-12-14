@@ -83,7 +83,7 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
 - [ ] Agent report reviewed: tag map table, tests pass
 - [ ] 👤 `0013_cache_invalidation.sql` applied in DEV; `select version from private.schema_migrations` shows `0013`
 - [ ] 👤 `REVALIDATE_SECRET` in `.env.local`; `pnpm dev` restarted
-- [ ] 👤 pgTAP test for 0013 passes (rolled-back transaction)
+- [x] 👤 pgTAP test for 0013 passes (rolled-back transaction) — passed in the DEV SQL Editor, 14 Dec 2026
 - ✅ **Combined check 👤:** `update public.tiers set tagline='Cache test '||now()::time where slug='tier-1';` → `pnpm cache:refresh` → `/courses` shows the new tagline with **no restart**, and `/account/library` "Explore the tiers" lists 3 tiers
   - Evidence (agent, 10 Dec, DOM via CDP): `/courses` showed "Cache test 19:58:11.216839" (= DB value) on the first reload, no restart; `/account/library` "Explore the tiers" lists Tier 1 — Foundations, Tier 2 — Deepening, Tier 3 — Sovereignty (sample), links `/courses/tier-1..3`; no non-CSP console errors
 
@@ -185,11 +185,19 @@ Decision still open (4 Dec): **Cal.com's own Stripe payment on the event** (reco
 The client's requirement (4 Dec): she edits **every** text and image herself, on the real page, with a Site → Page → Section → Field stack.
 
 ### 5.6 + 5.7 combined check
-- [ ] 👤 Migration(s) for `media_assets` / `image_slots` applied in DEV; pgTAP passes
+- [x] 👤 Migration(s) for `media_assets` / `image_slots` applied in DEV; pgTAP passes — 0014 applied in DEV; 0014 and 0013 pgTAP passed in the Supabase SQL Editor, 14 Dec 2026
+- [x] 👤 R2 CORS set on both buckets (audio and images) for the site origin — 14 Dec 2026
+- [x] 👤 `scripts/r2-presign-check.ts` against the DEV images bucket: signed PUT 200; one byte more and another Content-Type both 403 `SignatureDoesNotMatch` — 14 Dec 2026 (D53)
 - [ ] Upload a JPEG in Admin → Images → stored in R2 as WebP variants (no original served) → draft saved → **publish page** (owner) → the public page shows it with no restart → it survives a server restart
 - [ ] SVG, oversize and fake-extension files are refused; EXIF stripped
 - [ ] Avatar upload at sign-up and Account persists; another member can't overwrite it
-- [ ] An asset in use can't be deleted
+- [ ] An asset in use can't be deleted: Images → History → **Delete** (owner only) names the slots that use it; an unused one disappears from the list
+- [ ] After a successful upload, `originals/<id>` is gone from the images bucket; only `variants/<id>/` (site) or `avatars/<id>/` (profile photo) remain
+- [ ] A profile photo is served from `/img/a/<id>/<w>.webp` (`Cache-Control: private`); replace or remove it → the old address returns 404 within a day (browser cache) and its `avatars/<id>/` objects are deleted
+- [ ] Six uploads started at once: the sixth is refused ("Too many uploads are still in progress…")
+- [ ] Empty a required text on the Home page in Site text, then **Publish page** from Images → the publish is refused and the bar links to that field
+- [ ] `POST /api/cron/images-sweep` with the DEV `CRON_SECRET` returns counts; without the header or with a wrong token → 401; with `CRON_SECRET` unset → 404
+- [ ] Upload limits (`trg_10_limit`): a member's 21st upload in an hour is refused; the owner's 21st is allowed and the 61st refused; a sixth open upload is refused for both
 
 ### 5.7a combined check (visual editor)
 - [ ] The owner opens a page in the editor → the real page renders in the iframe (draft mode, staff only) → edit a text and an image → autosaved draft → desktop/mobile toggle works → **Publish page** → visitors see it; other pages are unchanged
@@ -209,6 +217,25 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] PROD: custom SMTP (`accounts@`), **repo email templates pasted**, Site URL `https://resettosovereignty.com`, redirect `https://resettosovereignty.com/**` (no localhost), Google provider if used
 - [ ] PROD Vault secrets for 0013 (`rts_revalidate_url`, `rts_revalidate_secret`)
 - [ ] R2 PROD buckets + scoped token
+- [x] R2 images bucket **lifecycle rule**: prefix `originals/`, delete objects 1 day after upload (D53). Finalise deletes each original itself; the rule catches the ones it couldn't — set 14 Dec 2026
+- [ ] **Image sweep on hPanel cron (D53)**, every 15 minutes. hPanel cron jobs run in UTC (irrelevant for `*/15`), get **none** of the app's environment variables, and are stopped after 30 minutes. The app sleeps when idle; the POST wakes it, and the script waits up to 60 s. The sweep is safe to repeat, so a missed run is caught by the next one.
+  1. **Secret file**, outside the deploy directory (a redeploy must never replace or publish it). Over SSH, in the account's home directory:
+     ```sh
+     mkdir -p ~/.secrets && chmod 700 ~/.secrets
+     (umask 077 && openssl rand -hex 32 > ~/.secrets/rts-cron-secret)
+     chmod 600 ~/.secrets/rts-cron-secret
+     ```
+     The script refuses the file if group or others can read it.
+  2. **`CRON_SECRET`** in hPanel → the Node.js app's environment variables: the same value (`cat ~/.secrets/rts-cron-secret` once, copy it, clear the terminal). Restart the app. Without it the route answers 404 and nothing is swept.
+  3. **Find Node's path** for the cron line: over SSH, `command -v node` (or `ls /opt/alt/alt-nodejs*/root/usr/bin/node`). Use an absolute path; cron has no `PATH` from your shell. Node 18 or later.
+  4. **Run it once by hand** with the exact command from step 5 (without the `>>` part) and check `echo $?` is `0`. It prints one line: `2026-12-14T10:15:00.000Z images-sweep {"expired":0,"stuck":0,"cleaned":0,"failed":0}`.
+  5. **hPanel → Advanced → Cron Jobs → Custom**, schedule `*/15 * * * *` (minute `*/15`, every hour, day, month and weekday), command, on one line, with the placeholders filled in:
+     ```
+     <NODE> /home/<USER>/<DEPLOY_DIR>/scripts/cron-images-sweep.mjs /home/<USER>/.secrets/rts-cron-secret https://resettosovereignty.com/api/cron/images-sweep >> /home/<USER>/logs/images-sweep.log 2>&1
+     ```
+     `<NODE>` is the path from step 3, `<USER>` the hosting account's user (`u` and digits, as in `pwd` over SSH), `<DEPLOY_DIR>` the app's directory under it. Create `~/logs` first (`mkdir -p ~/logs`). The secret is read from the file, never written on the command line, so it doesn't appear in hPanel or a process list.
+  6. **Reading the output.** Each run appends one line to `~/logs/images-sweep.log` (`tail -n 20 ~/logs/images-sweep.log`); hPanel's Cron Jobs list can also show a job's last output. Exit codes: `0` swept; `1` the route answered non-2xx (`HTTP 401` = the file doesn't match `CRON_SECRET`; `HTTP 404` = `CRON_SECRET` unset or the URL is wrong; `HTTP 500` = the sweep failed, see the app log); `2` bad arguments or secret file (including "readable by group or others": `chmod 600`); `3` network error or no answer in 60 s. A steadily rising `failed` count means R2 deletes are failing: check the R2 token. Trim the log now and then (`: > ~/logs/images-sweep.log`).
+- [ ] **`node_modules` installed on the Linux host** (`pnpm install --frozen-lockfile` there, then `pnpm build`), never uploaded from Windows: sharp needs its Linux binary (`@img/sharp-linux-x64`, glibc). `pnpm-workspace.yaml` `supportedArchitectures` keeps it installable from Windows too
 - [ ] Hostinger Node.js app: env vars in hPanel; `DEPLOY_TARGET=production` at **build and runtime**; mocks/review unset
 - [ ] **R-02 closed** (`DEPLOY_TARGET=local` can't reach a host)
 - [ ] Wix DNS: the site's A/CNAME → Hostinger; email records untouched; SSL active

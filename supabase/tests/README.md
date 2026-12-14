@@ -32,6 +32,11 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
       `private.notify_revalidate()` and the statement-level `trg_95_revalidate` triggers that ask the app to expire
       its cache after any write on a cached table. It needs 0000–0006. Then the one-off Vault secrets in its header
       (production; leave DEV's unset and use `pnpm cache:refresh`).
+   15. `supabase/migrations/0014_images.sql` (Sprints 5.6/5.7, D53): `media_assets` (the pending row is the upload
+      ticket; `claim_image_upload`), `image_slots` with draft and published values, `image_slot_revisions`,
+      `publish_page` now publishing a page's images too, `trg_20_avatar` on profiles (only `/img/a/<id>/<width>.webp`
+      of the member's own finished photo), `trg_10_limit` (through the Data API: 5 open uploads per person, and 20 new
+      ones an hour for a member or 60 for staff) and `media_assets.cleaned_at` (the server's sweep). It needs 0000–0006 and 0013.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.
@@ -49,7 +54,10 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    10. `0010_audio_uploads.test.sql`: 30 tests (needs 0010)
    11. `0011_manual_transcripts.test.sql`: 21 tests (needs 0011)
    12. `0012_playback_progress.test.sql`: 33 tests (needs 0012)
-   13. `0013_cache_invalidation.test.sql`: 15 tests (needs 0013)
+   13. `0013_cache_invalidation.test.sql`: 15 tests (needs 0013; after 0014 it expects `image_slots` among the watched tables)
+   14. `0014_images.test.sql`: 122 tests (needs 0013 and 0014). Case 30 (a deleted image goes back only into a slot whose
+       history holds it) fails on the first version of 0014, whose `slot_asset_usable` read `media_assets.slot_key`
+       instead of its parameter.
 
 ## What "all pass" looks like
 
@@ -62,7 +70,7 @@ and the pgtap extension, if the file had to create it.
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
 - **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008;
-  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012; 0013's expects 0013. Check `select * from private.schema_migrations`.
+  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012; 0013's expects 0013; 0014's expects 0013 and 0014. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 

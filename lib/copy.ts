@@ -313,3 +313,17 @@ export function copyValueError(k:CopyKey,v:string|null):string|null{
 export function copyPublishError(k:CopyKey,draft:string|null):string|null{
   return (COPY[k] as CopyEntry).required&&draft!==null&&!draft.trim()?'This can’t be empty.':null
 }
+
+// ---------- Pointing at a field (Images publish, D53) -------------------------------------------------------------
+/** The id of a key's input in Site text, so a link can land on it: home.hero.title → copy-home-hero-title. */
+export const copyFieldId=(k:string)=>'copy-'+k.replace(/\./g,'-')
+export type BlockingField={key:CopyKey;label:string;section:string;why:string;href:string}
+/** A refused publish's field errors as the text fields that stopped it, each with a link to it in Site text.
+ *  Keys that aren't copy keys are left out (other fields stay with the error message). */
+export function blockingFields(fieldErrors:Record<string,string>|undefined):BlockingField[]{
+  return Object.entries(fieldErrors??{}).flatMap(([k,why])=>{
+    if(!isCopyKey(k))return []
+    const e=entry(k)
+    return [{key:k,label:e.label,section:e.section,why,href:`/admin/text/${e.page}#${copyFieldId(k)}`}]
+  })
+}

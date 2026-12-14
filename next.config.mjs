@@ -12,8 +12,9 @@ const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://js.stripe.com https://app.cal.com",
   "style-src 'self' 'unsafe-inline'",
-  // images.unsplash.com: placeholder home photos (lib/home-media.ts) until the owner's own images are on R2.
-  "img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://images.unsplash.com https://images.pexels.com",
+  // Uploaded images are same-origin (/img). Unsplash and Pexels: the placeholder defaults (lib/home-media.ts) until the
+  // owner's own photos replace them (PLAN.md 5.7 "remove the placeholder hosts").
+  "img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com",
   "font-src 'self'",
   "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://app.cal.com https://*.r2.cloudflarestorage.com",
@@ -58,8 +59,11 @@ const nextConfig = {
       ],
     }]
   },
-  // F-028 — next/image optimisation on. TODO(backend): R2 — add images.remotePatterns for cover art.
-  images: { formats: ['image/avif', 'image/webp'], remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com', pathname: '/**' }, { protocol: 'https', hostname: 'images.pexels.com', pathname: '/**' }] },
+  // PLAN.md Sprint 5.7 — a custom loader instead of Next's optimiser: uploaded images already have sharp-made WebP
+  // variants on R2, served by /img (lib/image-loader.ts). No remote host is fetched by the server any more, so there
+  // are no remotePatterns. The placeholder defaults (Unsplash, Pexels) load straight from their CDNs until her own
+  // photos replace them; img-src in the CSP keeps those two hosts until then.
+  images: { loader: 'custom', loaderFile: './lib/image-loader.ts' },
 }
 
 export default nextConfig

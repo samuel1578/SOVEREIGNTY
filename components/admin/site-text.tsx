@@ -2,13 +2,13 @@
 // Phase A (14 Dec 2026, D51) — "Site text": a form-based editor over the finished Sprint 5.5b copy backend (D39).
 // Staff save drafts field by field; the owner publishes a page in one step, which expires only that page's cache tag.
 // The visual editor (5.7a) can later reuse the same actions. Nothing here decides permissions: every action re-checks.
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {ArrowLeft} from 'lucide-react'
 import {getDraftCopy,saveCopyDraft,publishPage,discardPage} from '@/app/actions/copy'
 import {read} from '@/lib/client'
-import {EDITABLE_PAGES,isEditablePage,type EditablePage} from '@/lib/copy'
+import {EDITABLE_PAGES,copyFieldId,isEditablePage,type EditablePage} from '@/lib/copy'
 import {useAdmin} from './shared'
 import {Failure,Missing,SkeletonRow} from '../states'
 
@@ -30,6 +30,13 @@ export function SiteText({page}:{page?:string}){
 function PageText({page}:{page:EditablePage}){
   const {owner,run,confirm}=useAdmin()
   const {data,error,mutate}=useSWR(['site-text',page],()=>read(getDraftCopy(page)))
+  // A link from a refused publish (Images) names a field by its id: once the fields exist, go to it.
+  const loaded=!!data
+  useEffect(()=>{
+    if(!loaded||!location.hash)return
+    const el=document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    if(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement){el.scrollIntoView?.({block:'center'});el.focus()}
+  },[loaded])
   if(error)return <Failure retry={()=>void mutate()} detail={error instanceof Error?error.message:undefined}/>
   if(!data)return <SkeletonRow rows={6} cols={2}/>
   const changed=data.filter(f=>f.changed).length
@@ -62,8 +69,8 @@ function TextField({f,save}:{f:Field;save:(v:string|null)=>Promise<boolean>}){
   const custom=f.draft!==null||f.published!==null
   return <div className="text-field">
     <label>{f.label}{f.required&&<span className="fine"> (required)</span>}
-      {long?<textarea rows={Math.min(12,Math.max(3,Math.ceil(v.length/80)))} maxLength={f.maxLength} value={v} onChange={e=>setV(e.target.value)}/>
-        :<input maxLength={f.maxLength} value={v} onChange={e=>setV(e.target.value)}/>}
+      {long?<textarea id={copyFieldId(f.key)} rows={Math.min(12,Math.max(3,Math.ceil(v.length/80)))} maxLength={f.maxLength} value={v} onChange={e=>setV(e.target.value)}/>
+        :<input id={copyFieldId(f.key)} maxLength={f.maxLength} value={v} onChange={e=>setV(e.target.value)}/>}
     </label>
     <div className="text-field-meta">
       {f.changed&&<span className="badge">Unpublished change</span>}

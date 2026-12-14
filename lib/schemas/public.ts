@@ -32,6 +32,9 @@ export const publicArgs={
   startSignUp:z.tuple([z.strictObject({name:text(500),email:text(320),terms:z.boolean(),answers:answers.optional(),avatarUrl:avatar.optional(),next:text(2048).optional()})]),
   confirmSignUp:z.tuple([text(64)]),
   updateAvatar:z.tuple([avatar.nullable()]),
+  // D43 (PLAN.md 5.6) — mocks off, a profile photo takes the image upload path: a ticket, a PUT to R2, then finalise.
+  requestAvatarUpload:z.tuple([z.strictObject({name:text(255),type:text(100),size:z.number().min(0)})]),
+  finaliseAvatarUpload:z.tuple([z.uuid()]),
   // member
   getEntitlement:z.tuple([lookup]),
   getProgress:z.tuple([lookup]),

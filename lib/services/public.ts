@@ -5,7 +5,7 @@ import {defaultPageCopy,type CopyMap,type CopyPage} from '../copy'
 import {catalogAudio,catalogTiers,CONTENT} from './catalog'
 import {store} from './store'
 import {publicSlotImages} from './media'
-import {slotDefs} from '../home-media'
+import {IMAGE_PAGES,slotTag} from '../images'
 import {logError} from '../log'
 // D7 — cookie-less public reads, cached in the static shell and invalidated by tag from save actions.
 // Called from Server Components, metadata, sitemap and generateStaticParams. No request context → Visitor.
@@ -39,11 +39,22 @@ export async function getPublicTiers(){
   const r=await catalogTiers()
   return r.ok?r.data:[]
 }
-/** Uploaded images by slot key. Empty slots are absent and fall back to their default in `getImage`. */
+/** PLAN.md Sprint 5.7 (D39 §3) — published images by slot key; empty slots are absent and fall back to their default in
+ *  `getImage`. One read for every page, because the layout gives every component the same map; it carries every page's
+ *  `slots:<page>` tag, so publishing any page refreshes it, and a draft never does. Mocks off: anon client, published
+ *  values only. A failed read shows the defaults and is tried again within a minute. */
 export async function getPublicImages(){
   'use cache'
-  cacheLife('max');cacheTag('images',...slotDefs.map(d=>'slot:'+d.key))
-  return publicSlotImages()
+  cacheTag(...IMAGE_PAGES.map(slotTag))
+  try{
+    const images=await publicSlotImages()
+    cacheLife(CONTENT)
+    return images
+  }catch(e){
+    logError('images',e)
+    cacheLife('minutes')
+    return {}
+  }
 }
 export async function getSiteSettings(){
   'use cache'

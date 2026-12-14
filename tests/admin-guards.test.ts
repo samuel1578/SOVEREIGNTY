@@ -27,7 +27,7 @@ const LEVELS:Record<string,Record<string,Level>>={
     setStatus:'owner',setTierStatus:'owner',removeAudio:'owner',setTierPrice:'owner',grantAccess:'owner',removeAccess:'owner',inviteAssistant:'owner',
     removeStaff:'owner',listActivity:'owner',saveSiteSettings:'owner',
   },
-  media:{listImageSections:'owner',getSlot:'owner',requestImageUpload:'owner',finaliseImageUpload:'owner',assignSlot:'owner',resetSlot:'owner',deleteAsset:'owner',listSlotHistory:'owner'},
+  media:{listImageSections:'owner',getSlot:'owner',requestImageUpload:'owner',finaliseImageUpload:'owner',assignSlot:'owner',resetSlot:'owner',deleteAsset:'owner',listSlotHistory:'owner',discardSlotDraft:'owner',publishImages:'owner'},
   coaching:{saveCoachingSettings:'staff',getCoachingSettings:'public'},
   contact:{setMessageStatus:'staff',sendContactMessage:'public'},
   copy:{getDraftCopy:'staff',saveCopyDraft:'staff',discardPage:'staff',publishPage:'owner'},

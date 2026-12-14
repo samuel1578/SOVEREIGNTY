@@ -3,7 +3,7 @@
 import {describe,it,expect} from 'vitest'
 import {readFileSync,readdirSync,statSync} from 'node:fs'
 import {join} from 'node:path'
-import {COPY,COPY_PAGES,COPY_KEY_PATTERN,copyKeys,copyEntry,editableKeys,copyValueError,copyPublishError,isCopyKey,textOf,defaultPageCopy,type CopyKey} from '@/lib/copy'
+import {COPY,COPY_PAGES,COPY_KEY_PATTERN,copyKeys,copyEntry,editableKeys,copyValueError,copyPublishError,isCopyKey,blockingFields,copyFieldId,textOf,defaultPageCopy,type CopyKey} from '@/lib/copy'
 import {navLinks,memberLinks,legalLinks,LEGAL_SLUGS,legalTitleKey,routeCopyPage} from '@/lib/editorial'
 import {TOPICS} from '@/lib/contact'
 
@@ -59,6 +59,21 @@ describe('copy registry',()=>{
       expect(copyEntry(`courses.faq.${n}.question`).value).toMatch(/\?$/)
       expect(copyEntry(`courses.faq.${n}.answer`).value).not.toBe('')
     }
+  })
+})
+
+describe('pointing at a field (D53: a publish the copy rules stop)',()=>{
+  it('names the field, its section and a link to its input in Site text',()=>{
+    expect(blockingFields({'home.coaching.cta':'This can’t be empty.'})).toEqual([
+      {key:'home.coaching.cta',label:'Coaching button',section:'coaching',why:'This can’t be empty.',href:'/admin/text/home#copy-home-coaching-cta'}])
+    expect(copyFieldId('nav.about')).toBe('copy-nav-about')
+  })
+  it('leaves out keys that are not copy keys, and nothing in, nothing out',()=>{
+    expect(blockingFields({slots:'About portrait','not.a.key':'x'})).toEqual([])
+    expect(blockingFields(undefined)).toEqual([])
+  })
+  it('every field id is unique',()=>{
+    expect(new Set(copyKeys.map(copyFieldId)).size).toBe(copyKeys.length)
   })
 })
 

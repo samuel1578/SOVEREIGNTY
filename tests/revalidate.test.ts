@@ -5,7 +5,8 @@ import {createHmac} from 'node:crypto'
 const fake=vi.hoisted(()=>({tags:[] as [string,unknown][]}))
 vi.mock('next/cache',()=>({revalidateTag:(t:string,p:unknown)=>{fake.tags.push([t,p])},updateTag:()=>{},cacheLife:()=>{},cacheTag:()=>{}}))
 import {POST,GET,PUT,DELETE} from '@/app/api/revalidate/route'
-import {REVALIDATE_TABLES,TABLE_TAGS,MAX_BODY,tagsFor,validSignature,sign} from '@/lib/revalidate'
+import {REVALIDATE_TABLES,TABLES_IN_0013,TABLE_TAGS,MAX_BODY,tagsFor,validSignature,sign} from '@/lib/revalidate'
+import {IMAGE_PAGES} from '@/lib/images'
 import {COPY_PAGES} from '@/lib/copy'
 import {resetRateLimits,LIMITS} from '@/lib/rate-limit'
 
@@ -36,7 +37,7 @@ describe('POST /api/revalidate',()=>{
   })
   it('every table at once: each distinct tag once',async()=>{
     expect((await POST(req(body([...REVALIDATE_TABLES])))).status).toBe(204)
-    expect(tags().sort()).toEqual(['audio','catalog',...COPY_PAGES.map(p=>'copy:'+p)].sort())
+    expect(tags().sort()).toEqual(['audio','catalog',...COPY_PAGES.map(p=>'copy:'+p),...IMAGE_PAGES.map(p=>'slots:'+p)].sort())
   })
   it.each([
     ['no signature',null],
@@ -101,6 +102,21 @@ describe('lib/revalidate',()=>{
     expect(Object.keys(TABLE_TAGS).sort()).toEqual([...REVALIDATE_TABLES].sort())
     expect(tagsFor(['tiers','nope'])).toEqual({tables:['tiers'],tags:['catalog']})
   })
+  it('image_slots (D53) expires the slots tag of every image page, and nothing else',()=>{
+    const {tables,tags}=tagsFor(['image_slots'])
+    expect(tables).toEqual(['image_slots'])
+    expect(tags.sort()).toEqual(IMAGE_PAGES.map(p=>'slots:'+p).sort())
+    expect(tags).toContain('slots:courses')
+    expect(tags).toContain('slots:library')
+    expect(tags.some(t=>t.startsWith('copy:'))).toBe(false)
+    expect(tags).not.toContain('slots:global')
+  })
+  it('site_copy and image_slots together expire both kinds, without duplicates',()=>{
+    const {tags}=tagsFor(['site_copy','image_slots','image_slots'])
+    expect(tags).toContain('copy:global')
+    expect(tags).toContain('slots:home')
+    expect(new Set(tags).size).toBe(tags.length)
+  })
   it('checks a signature in constant time and only as 64 hex characters',()=>{
     const raw=body(['tiers'])
     expect(validSignature(raw,sign(raw,SECRET),SECRET)).toBe(true)
@@ -113,9 +129,13 @@ describe('lib/revalidate',()=>{
 describe('the allowlist, the migration and the dev script agree',()=>{
   const listIn=(file:string,re:RegExp)=>{const m=re.exec(readFileSync(file,'utf8'));expect(m,file).not.toBeNull();return [...m![1].matchAll(/'([a-z_]+)'/g)].map(x=>x[1]).sort()}
   const tables=[...REVALIDATE_TABLES].sort()
-  it('0013 puts a trigger on exactly the allowlisted tables, and its rollback removes the same',()=>{
-    expect(listIn('supabase/migrations/0013_cache_invalidation.sql',/foreach t in array array\[([^\]]+)\]/)).toEqual(tables)
-    expect(listIn('supabase/rollback/0013_cache_invalidation.down.sql',/foreach t in array array\[([^\]]+)\]/)).toEqual(tables)
+  it('0013 puts a trigger on exactly the allowlisted tables but image_slots, and its rollback removes the same',()=>{
+    expect(listIn('supabase/migrations/0013_cache_invalidation.sql',/foreach t in array array\[([^\]]+)\]/)).toEqual([...TABLES_IN_0013].sort())
+    expect(listIn('supabase/rollback/0013_cache_invalidation.down.sql',/foreach t in array array\[([^\]]+)\]/)).toEqual([...TABLES_IN_0013].sort())
+  })
+  it('0014 puts the same trigger on image_slots, and its rollback removes it',()=>{
+    expect(readFileSync('supabase/migrations/0014_images.sql','utf8')).toMatch(/create trigger trg_95_revalidate after insert or update or delete on public\.image_slots\s+for each statement execute function private\.notify_revalidate\(\)/)
+    expect(readFileSync('supabase/rollback/0014_images.down.sql','utf8')).toContain('drop trigger if exists trg_95_revalidate on public.image_slots;')
   })
   it('pnpm cache:refresh lists every allowlisted table',()=>{
     expect(listIn('scripts/cache-refresh.mjs',/const TABLES = \[([^\]]+)\]/)).toEqual(tables)
