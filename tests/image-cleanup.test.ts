@@ -122,6 +122,12 @@ describe('POST /api/cron/images-sweep',()=>{
     expect(r.headers.get('cache-control')).toBe('no-store')
     vi.unstubAllEnvs()
   })
+  it('is a 404 when CRON_SECRET is only whitespace, even with that same token',async()=>{
+    vi.stubEnv('CRON_SECRET','   ')
+    expect((await call('Bearer    ')).status).toBe(404)
+    expect(fake.queries).toEqual([])
+    vi.unstubAllEnvs()
+  })
   it('refuses a missing or wrong token, and returns the counts for the right one',async()=>{
     vi.stubEnv('CRON_SECRET','a-long-made-up-cron-secret-123')
     fake.respond=()=>({data:[],error:null})
@@ -143,10 +149,12 @@ describe('upload limits',()=>{
     await as('member',()=>onboarding.finaliseAvatarUpload(OLD))
     expect(fake.limited).toEqual(['imageUpload:00000000-0000-4000-a000-000000000001','avatarFinaliseSite:site'])
   })
-  it('the database caps (trg_10_limit) are shown in plain words',async()=>{
+  it('the database caps (trg_10_limit: 5 open for everyone, 20 an hour for members, 60 for staff) are shown in plain words',async()=>{
     for(const message of ['Too many uploads are still in progress. Wait for them to finish, then try again.','Too many uploads in the last hour. Please try again later.']){
       fake.respond=()=>({data:null,error:{code:'P0001',message}})
       expect(await as('member',()=>onboarding.requestAvatarUpload({name:'a.jpg',type:'image/jpeg',size:10}))).toMatchObject({ok:false,error:message})
+      // Staff reach the same trigger through a site image ticket (their cap is 60 an hour, not 20; same words).
+      expect(await as('owner',()=>media.requestImageUpload({slotKey:'page.about',name:'a.jpg',type:'image/jpeg',size:10}))).toMatchObject({ok:false,error:message})
     }
     // Any other P0001 is not shown: it is logged with a reference.
     fake.respond=()=>({data:null,error:{code:'P0001',message:'select * from secrets'}})
