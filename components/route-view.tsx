@@ -96,7 +96,7 @@ async function Page({pattern,path}:{pattern:string;path:string[]}){
 
 async function Route({pattern,path}:{pattern:string;path:string[]}){
   const [area,b,c,e]=path
-  if(area==='admin'){if(path.length>3||c&&!['audio','courses','transcripts','messages','images'].includes(b))notFound();return lazy(<Workspace parts={path.slice(1)}/>)}
+  if(area==='admin'){if(path.length>3||c&&!['audio','courses','transcripts','messages','images','text'].includes(b))notFound();return lazy(<Workspace parts={path.slice(1)}/>)}
   if(area==='listen'&&path.length<=3){
     if(b){
       // PLAN.md 5.5c — an address the catalogue doesn't have is a 404. If the catalogue couldn't be read, the page

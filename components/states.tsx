@@ -3,6 +3,7 @@ import Image from 'next/image'
 import {Button} from './ui/button'
 import {Action} from './editorial'
 import {useEffect,useRef,type ReactNode} from 'react'
+import {Hourglass} from 'lucide-react'
 
 // F-010 — skeleton primitives. Each mirrors the layout it replaces so nothing jumps on load.
 // `Pending` (dots) stays only for surfaces with no known layout (route-level fallback).
@@ -20,3 +21,6 @@ export function SignedOut(){return <section className="section narrow"><h1>Pleas
 /** `closeLabel` renames the closing button. A file picker's own `cancel` event bubbles up here and must not close the dialog. */
 export function Dialog({title,children,close,closeLabel='Cancel'}:{title:string;children:ReactNode;close:()=>void;closeLabel?:string}){const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal()},[]);return <dialog className="dialog" aria-label={title} ref={ref} onCancel={e=>{if(e.target===e.currentTarget)close()}}><h3>{title}</h3>{children}<button className="textlink" onClick={close}>{closeLabel}</button></dialog>}
 export function Missing(){return <section className="welcome section"><Image className="mark mark-light" src="/brand/rts-mark-light.png" width={70} height={65} sizes="70px" alt=""/><Image className="mark mark-dark" src="/brand/rts-mark-dark.png" width={70} height={65} sizes="70px" alt=""/><h1>This page has drifted out of the simulation.</h1><p>It may have moved, or the link may be wrong.</p><div className="actions"><Action href="/">Go home</Action><Action quiet href="/listen">Listen to free audio</Action></div></section>}
+
+/** Phase A (D51) — a feature whose backend isn't connected yet, shown in place of a screen that would only fail. */
+export function ComingSoon({title='Coming soon',children,compact=false}:{title?:string;children?:ReactNode;compact?:boolean}){return <div className={'panel coming-soon'+(compact?' compact':'')} role="note"><Hourglass aria-hidden size={compact?20:28}/><div><h2>{title}</h2><p>{children??'We\u2019re still building this part. Check back for updates.'}</p></div></div>}

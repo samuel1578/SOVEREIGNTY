@@ -14,6 +14,16 @@ import type {ActivityEntry,MemberProfile} from '../types'
 const db=()=>userClient()
 const me=()=>actor()?.member.id
 
+/** The signed-in person renames themselves (0004: `profiles_update_own`, column grant on full_name). Returns the profile. */
+export async function renameSelf(name:string):Promise<MemberProfile>{
+  const uid=me()
+  if(!uid)throw new UserError('Please sign in to continue.')
+  const c=await db()
+  const row=check(await c.from('profiles').update({full_name:name}).eq('id',uid).select(PROFILE_COLUMNS).maybeSingle<ProfileRow>())
+  if(!row)throw new UserError(MISSING)
+  return toMember(row)
+}
+
 /** Everyone the staff may see (0004: staff read all profiles), oldest first. */
 export async function loadPeople():Promise<MemberProfile[]>{
   const c=await db()

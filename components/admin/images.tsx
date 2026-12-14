@@ -14,7 +14,8 @@ import type {FocalPoint,ImageAspect,ImageErrorCode,ImageSection,ImageSlotDef,Ima
 import type {Result} from '@/lib/types'
 import {useAdmin} from './shared'
 import {useRole} from '../shell'
-import {Dialog,Failure,Missing,SkeletonCard,SkeletonText} from '../states'
+import {ComingSoon,Dialog,Failure,Missing,SkeletonCard,SkeletonText} from '../states'
+import {USE_MOCKS} from '@/lib/config'
 import {Action} from '../editorial'
 
 // PLAN.md Sprint 4.2 — the owner replaces any site image, section by section.
@@ -26,6 +27,11 @@ const explain=(r:{error:string;fieldErrors?:Record<string,string>},def:ImageSlot
 async function attempt<T>(fn:()=>Promise<Result<T>>):Promise<Result<T>>{try{return await fn()}catch{return{ok:false,error:'stopped'}}}
 
 export function Images({section}:{section?:string}){
+  // Phase A (D51): image upload is Sprint 5.6/5.7. With mocks off, say so instead of a screen that can only fail.
+  if(!USE_MOCKS)return <ComingSoon title="Image changes are coming soon">Replacing the photos on the website is the next part we&apos;re building. Until then the site keeps its current images. You can already change the words on every page in <Link href="/admin/text">Site text</Link>.</ComingSoon>
+  return <ImagesLive section={section}/>
+}
+function ImagesLive({section}:{section?:string}){
   const role=useRole(),{data,error,mutate}=useSWR(canEditImages(role)?['images',role]:null,()=>read(api.listImageSections()))
   // UX only — the service re-checks the role and MFA on every call.
   if(!canEditImages(role)||error?.message==='forbidden')return <div className="panel"><p>{imageErrorMessage('forbidden')}</p><Action href="/admin">Dashboard</Action></div>
