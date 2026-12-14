@@ -997,3 +997,10 @@ body:has(.admin-layout) footer{display:none}
   .admin-side{position:sticky;top:97px;height:calc(100vh - 97px);height:calc(100dvh - 97px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
   .admin-side nav{position:static}
 }
+/* Admin badge beside the logo in the site header: desktop admin pages only. The logo never shrinks there. */
+.brand-group{display:flex;align-items:center;gap:14px;flex:none}.brand-group .brand{flex:none}
+.admin-badge{display:none}
+@media(min-width:1024px){
+  .admin-badge{display:inline-flex;align-items:center;min-height:28px;padding:2px 12px;border-radius:999px;background:var(--blue-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--blue) 35%,transparent);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+  .admin-badge:hover{background:var(--surface)}
+}
