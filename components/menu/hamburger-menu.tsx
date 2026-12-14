@@ -3,11 +3,12 @@ import {useCopy} from '@/components/copy-context'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import {ArrowUpRight,ArrowRight,X,UserRound,Sun,Moon,LogOut} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,X,UserRound,Sun,Moon,LogOut,Globe,ALargeSmall} from 'lucide-react'
 import {brand,navLinks} from '@/lib/editorial'
 import {useMedia} from '../hooks'
 import type {Identity} from '@/lib/types'
 import {SovereigntySymbol} from './sovereignty-symbol'
+import {AdminLinks,areaOf,TEXT_SIZE_EVENT} from '../admin/nav'
 import './menu.css'
 
 const CLOSE_MS=480
@@ -43,7 +44,7 @@ function useDialogBehaviour(open:boolean,panel:React.RefObject<HTMLDivElement|nu
     const prev={overflow:html.style.overflow,pad:body.style.paddingRight}
     html.style.overflow='hidden';if(gap>0)body.style.paddingRight=gap+'px'
     const el=panel.current
-    el?.querySelector<HTMLElement>('.hm-nav a')?.focus({preventScroll:true})
+    el?.querySelector<HTMLElement>('.hm-nav a,.hm-admin a')?.focus({preventScroll:true})
     function onKey(e:KeyboardEvent){
       if(e.key==='Escape'){e.preventDefault();close.current();return}
       if(e.key!=='Tab'||!el)return
@@ -61,13 +62,14 @@ export function HamburgerMenu(props:MenuProps){
   const {open,onClose}=props,panel=useRef<HTMLDivElement>(null),shown=usePresence(open)
   useDialogBehaviour(open,panel,onClose)
   if(!shown)return null
-  const visitor=props.role==='visitor'
-  return <div ref={panel} id="site-menu" className="hmenu" data-state={open?'open':'closed'} role="dialog" aria-modal="true" aria-label="Menu">
+  const visitor=props.role==='visitor',admin=isAdminMode(props.role,props.path)
+  return <div ref={panel} id="site-menu" className={'hmenu'+(admin?' hm-admin-mode':'')} data-state={open?'open':'closed'} role="dialog" aria-modal="true" aria-label={admin?'Admin menu':'Menu'}>
     <div className="hm-inner">
       <MenuHeader onClose={onClose} onNavigate={props.onNavigate}/>
       <div className="hm-body">
-        <SovereigntySymbol className="hm-symbol"/>
-        <NavigationLinks path={props.path} onNavigate={props.onNavigate}/>
+        {admin?<AdminMenuLinks role={props.role} path={props.path} onNavigate={props.onNavigate}/>:<>
+          <SovereigntySymbol className="hm-symbol"/>
+          <NavigationLinks path={props.path} onNavigate={props.onNavigate}/></>}
       </div>
       <div className={'hm-foot'+(visitor?'':' hm-foot-member')}>
         <AccountActions {...props}/>
@@ -75,6 +77,15 @@ export function HamburgerMenu(props:MenuProps){
       </div>
     </div>
   </div>
+}
+
+/** D52 — staff on an /admin page get the admin areas in the menu, the same list as the desktop sidebar. */
+export const isAdminMode=(role:Identity,path:string)=>(role==='owner'||role==='assistant')&&(path==='/admin'||path.startsWith('/admin/'))
+
+export function AdminMenuLinks({role,path,onNavigate}:{role:Identity;path:string;onNavigate:()=>void}){
+  return <nav className="hm-admin" aria-label="Admin"><small className="eyebrow hm-admin-title">{role==='owner'?'Owner':'Assistant'} · Admin</small>
+    <AdminLinks area={areaOf(path)} owner={role==='owner'} pick={onNavigate}/>
+  </nav>
 }
 
 export function MenuHeader({onClose,onNavigate}:{onClose:()=>void;onNavigate:()=>void}){
@@ -99,14 +110,17 @@ export function NavigationLinks({path,onNavigate}:{path:string;onNavigate:()=>vo
   </ol></nav>
 }
 
-export function AccountActions({role,dark,onTheme,onSignOut,onNavigate}:MenuProps){
-  const staff=role==='owner'||role==='assistant'
+export function AccountActions({role,path,dark,onTheme,onSignOut,onNavigate}:MenuProps){
+  const staff=role==='owner'||role==='assistant',admin=isAdminMode(role,path)
   return <div className="hm-utility">
     {role==='visitor'
       ?<Link className="hm-util" href="/sign-in" onClick={onNavigate}><UserRound aria-hidden/>Sign in</Link>
       :<>
-        <Link className="hm-util" href={staff?'/admin':'/account/library'} onClick={onNavigate}><UserRound aria-hidden/>{staff?'Dashboard':'My library'}</Link>
-        <Link className="hm-util" href="/account" onClick={onNavigate}>Account</Link>
+        {/* D52 — staff have no member pages: admin, or the public website from admin. */}
+        {admin?<Link className="hm-util" href="/" onClick={onNavigate}><Globe aria-hidden/>View website</Link>
+          :<Link className="hm-util" href={staff?'/admin':'/account/library'} onClick={onNavigate}><UserRound aria-hidden/>{staff?'Dashboard':'My library'}</Link>}
+        {!staff&&<Link className="hm-util" href="/account" onClick={onNavigate}>Account</Link>}
+        {admin&&<button type="button" className="hm-util" onClick={()=>{onNavigate();window.dispatchEvent(new Event(TEXT_SIZE_EVENT))}}><ALargeSmall aria-hidden/>Text size</button>}
         <button type="button" className="hm-util" onClick={onSignOut}><LogOut aria-hidden/>Sign out</button>
       </>}
     <button type="button" className="hm-util" onClick={onTheme} aria-label={dark?'Switch to light mode':'Switch to dark mode'}>{dark?<Sun aria-hidden/>:<Moon aria-hidden/>}{dark?'Light mode':'Dark mode'}</button>
