@@ -10,6 +10,7 @@ import {valid} from './fields'
 import {adminArgs as args} from '../schemas/admin'
 import type {FocalPoint,ImageErrorCode,ImageSection,ImageSlotDef,ImageSlotValue,ImageSlotView,MediaAsset,SectionKey,SlotHistoryEntry,SlotImages,UploadTicket} from '../media-types'
 import * as backend from '../backend/images'
+import {limit} from '../rate-limit'
 import {publish as publishCopyPage} from '../backend/copy'
 import {publishPage as publishCopy} from './copy'
 import {isEditablePage} from '../copy'
@@ -85,6 +86,8 @@ export const requestImageUpload=(input:ImageFile&{slotKey:string})=>result(async
   defOf(slotKey)
   const bad=validateImage({name,type,size});if(bad||!isImageFormat(type))throw new ImageError(bad??'type')
   if(live()){
+    // D53 — 60 tickets an hour per staff member (the database also caps open and hourly uploads, trg_10_limit).
+    await limit('imageUpload',[actor()?.member.id??''])
     const t=await backend.createUpload('slot',slotKey,{name,type,size})
     return {assetId:t.assetId,uploadUrl:t.uploadUrl,headers:{'Content-Type':type},expiresAt:new Date(Date.now()+15*60_000).toISOString(),maxBytes:MAX_IMAGE_BYTES}
   }

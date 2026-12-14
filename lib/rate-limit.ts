@@ -31,6 +31,10 @@ export const LIMITS={
   revalidate:{max:120,windowMs:60_000},
   /** PLAN.md 5.6 (D43) — profile photo upload tickets, per member. Each one may cost a sharp decode at finalise. */
   avatarUpload:{max:10,windowMs:60*60_000},
+  /** D53 — profile photo finalises across the whole site (key `site`): each one is a sharp decode. */
+  avatarFinaliseSite:{max:120,windowMs:60*60_000},
+  /** D53 — site image upload tickets, per staff member. */
+  imageUpload:{max:60,windowMs:60*60_000},
 } as const satisfies Record<string,Limit>
 export type LimitName=keyof typeof LIMITS
 /** The memory cap: once reached, expired windows go first, then the oldest. */

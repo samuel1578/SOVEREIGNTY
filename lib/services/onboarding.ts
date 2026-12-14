@@ -86,7 +86,10 @@ export const updateAvatar=(dataUrl:string|null)=>result(async()=>{
     const uid=me()
     if(!uid)throw new UserError(SIGN_IN)
     if(dataUrl!==null)throw new UserError('That photo could not be used. Please choose a JPG, PNG or WebP image.')
+    const old=await images.ownAvatarUrl(uid)
     await images.setOwnAvatar(uid,null)
+    // D53 — a removed photo is revoked: its asset is marked deleted and its R2 objects go.
+    await images.revokeAvatar(uid,old)
     return null
   }
   const p=session();if(!p)throw new UserError(SIGN_IN);p.avatarUrl=checkAvatar(dataUrl);return p.avatarUrl||null
@@ -112,6 +115,10 @@ export const finaliseAvatarUpload=(assetId:string)=>result(async():Promise<strin
   if(mocksOn())throw new UserError('Profile photos are saved directly in the demo.')
   const uid=me()
   if(!uid)throw new UserError(SIGN_IN)
+  // D53 — every member's finalise decodes an image with sharp, so the whole site shares one hourly budget (the shared
+  // limiter in the database; this process's memory only if the database can't be reached). Checked before the ticket
+  // is claimed, so a refused member can try the same upload again later.
+  await limit('avatarFinaliseSite',['site'])
   let done:images.Finalised
   try{done=await images.finaliseUpload(id,()=>undefined)}
   catch(e){
@@ -120,6 +127,9 @@ export const finaliseAvatarUpload=(assetId:string)=>result(async():Promise<strin
     throw e
   }
   if(done.purpose!=='avatar')throw new UserError(images.TICKET_EXPIRED)
+  const old=await images.ownAvatarUrl(uid)
   await images.setOwnAvatar(uid,done.src)
+  // D53 — the replaced photo is revoked once the profile no longer points at it.
+  if(old!==done.src)await images.revokeAvatar(uid,old)
   return done.src
 },{live:true})

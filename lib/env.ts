@@ -47,6 +47,8 @@ export const ENV=[
   // Cache invalidation (D50) — signs the database trigger's POST to /api/revalidate. The same value is stored in Supabase
   // Vault as rts_revalidate_secret (migration 0013).
   v('REVALIDATE_SECRET','server',true,'5.8','token'),
+  // D53 — Bearer token for POST /api/cron/images-sweep. Unset: the route answers 404 (no sweep runs).
+  v('CRON_SECRET','server',true,'optional','token'),
   v('TRUSTED_PROXY_HOPS','server',false,'optional','hops'),
   v('ALERT_EMAIL_TO','server',false,'5.12','email'),
   // D48 — app email (alerts) goes through Hostinger Mail SMTP (lib/email). Until host, user, password and sender are

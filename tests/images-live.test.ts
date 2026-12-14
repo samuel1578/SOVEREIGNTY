@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 // only variants. Fake Supabase and R2 record each call.
 const fake=vi.hoisted(()=>({
   rpc:{} as Record<string,{data?:unknown;error?:{code:string;message:string;details?:string}|null}>,
-  asset:null as null|{width:number;status:string;purpose:string},calls:[] as string[],stamps:[] as Record<string,unknown>[],object:null as Uint8Array|null,puts:[] as string[],
+  asset:null as null|{width:number;status:string;purpose:string},calls:[] as string[],stamps:[] as Record<string,unknown>[],object:null as Uint8Array|null,puts:[] as string[],deleted:[] as string[],failDelete:false,putFailAt:0,stream:false,
 }))
 vi.mock('next/server',async o=>({...await o<object>(),connection:async()=>{}}))
 vi.mock('@/lib/runtime-target',()=>({mocksOn:()=>false,reviewOn:()=>false}))
@@ -31,8 +31,9 @@ vi.mock('@/lib/supabase/service',()=>({serviceClient:()=>client('service')}))
 vi.mock('@/lib/r2',()=>({
   presignImagePut:(key:string,size:number,type:string)=>`https://r2.example/${key}?size=${size}&type=${type}`,
   readImageObject:async()=>fake.object,
-  putImageObject:async(key:string)=>{fake.puts.push(key)},
-  getImageStream:async(key:string)=>{fake.calls.push('stream:'+key);return null},
+  putImageObject:async(key:string)=>{if(fake.putFailAt&&fake.puts.length+1===fake.putFailAt)throw new Error('R2 PUT 500');fake.puts.push(key)},
+  deleteObject:async(key:string,bucket:string)=>{if(bucket!=='images')throw new Error('wrong bucket');if(fake.failDelete)throw new Error('R2 DELETE 500');fake.deleted.push(key)},
+  getImageStream:async(key:string)=>{fake.calls.push('stream:'+key);return fake.stream?{body:new ReadableStream({start(c){c.enqueue(new Uint8Array([1,2,3,4]));c.close()}}),size:4,etag:'"e"'}:null},
 }))
 vi.mock('@/lib/rate-limit',async o=>({...await o<object>(),limit:async()=>{}}))
 import sharp from 'sharp'
@@ -43,6 +44,7 @@ import {IMAGE_PAGES,SECTION_PAGE,parseVariantPath,pickVariant} from '@/lib/image
 import {sectionLabels,slotDefs} from '@/lib/home-media'
 import imageLoader from '@/lib/image-loader'
 import {GET} from '@/app/img/[id]/[file]/route'
+import {GET as GET_AVATAR} from '@/app/img/a/[id]/[file]/route'
 import type {Role} from '@/lib/types'
 
 const ID='11111111-1111-4111-8111-111111111111'
@@ -51,7 +53,7 @@ function as<T>(r:Role,fn:()=>Promise<T>):Promise<T>{
   return runWith({cookies:{},mockError:false,writes:[],actor:{member,staffSessionFresh:true}},fn)
 }
 const jpeg=async(w:number,h:number)=>new Uint8Array(await sharp({create:{width:w,height:h,channels:3,background:'#789'}}).jpeg().toBuffer())
-beforeEach(()=>{fake.asset=null;fake.rpc={};fake.calls=[];fake.stamps=[];fake.object=null;fake.puts=[];vi.spyOn(console,'error').mockImplementation(()=>{})})
+beforeEach(()=>{fake.asset=null;fake.rpc={};fake.calls=[];fake.stamps=[];fake.object=null;fake.puts=[];fake.deleted=[];fake.failDelete=false;fake.putFailAt=0;fake.stream=false;vi.spyOn(console,'error').mockImplementation(()=>{})})
 
 describe('upload ticket and finalise (F-19)',()=>{
   it('a ticket is a pending row by the caller, and the PUT is bound to its size and type',async()=>{
@@ -80,7 +82,10 @@ describe('upload ticket and finalise (F-19)',()=>{
     expect(await as('owner',()=>media.finaliseImageUpload(ID))).toMatchObject({ok:false,error:'stopped'})
     fake.rpc.claim_image_upload={data:[{purpose:'slot',slot_key:'page.about',mime:'image/png',bytes:bytes.length}]}
     expect(await as('owner',()=>media.finaliseImageUpload(ID))).toMatchObject({ok:false,error:'type'})
-    expect(fake.stamps).toEqual([{status:'failed'},{status:'failed'}])
+    // Nothing was written; the original is deleted, so each failure is stamped already cleaned.
+    expect(fake.stamps.map(x=>x.status)).toEqual(['failed','failed'])
+    expect(fake.stamps.every(x=>typeof x.cleaned_at==='string')).toBe(true)
+    expect(fake.deleted).toEqual([`originals/${ID}`,`originals/${ID}`])
     expect(fake.puts).toEqual([])
   })
   it("refuses an image narrower than the slot's minimum",async()=>{
@@ -98,6 +103,28 @@ describe('upload ticket and finalise (F-19)',()=>{
     expect(fake.puts).toEqual([`variants/${ID}/640.webp`,`variants/${ID}/1024.webp`,`variants/${ID}/1300.webp`])
     expect(fake.stamps).toHaveLength(1)
     expect(fake.stamps[0]).toMatchObject({status:'ready',mime:'image/jpeg',width:1300,height:1000})
+    // D53 — the original (EXIF, GPS) is deleted once the variants exist and the row is ready.
+    expect(fake.deleted).toEqual([`originals/${ID}`])
+  })
+  it('still succeeds when the original cannot be deleted (the lifecycle rule is the backstop)',async()=>{
+    const bytes=await jpeg(1300,1000)
+    fake.rpc.claim_image_upload={data:[{purpose:'slot',slot_key:'page.about',mime:'image/jpeg',bytes:bytes.length}]}
+    fake.object=bytes
+    fake.failDelete=true
+    expect((await as('owner',()=>media.finaliseImageUpload(ID))).ok).toBe(true)
+    expect(console.error).toHaveBeenCalled()
+  })
+  it('a failure after some variants were written removes them all and the original, then marks the asset failed',async()=>{
+    const bytes=await jpeg(1300,1000)
+    fake.rpc.claim_image_upload={data:[{purpose:'slot',slot_key:'page.about',mime:'image/jpeg',bytes:bytes.length}]}
+    fake.object=bytes
+    fake.putFailAt=3
+    expect((await as('owner',()=>media.finaliseImageUpload(ID))).ok).toBe(false)
+    expect(fake.puts).toEqual([`variants/${ID}/640.webp`,`variants/${ID}/1024.webp`])
+    // The third key was attempted too, so it is removed as well (a PUT can fail after R2 stored it).
+    expect(fake.deleted.sort()).toEqual([`originals/${ID}`,`variants/${ID}/1024.webp`,`variants/${ID}/1300.webp`,`variants/${ID}/640.webp`].sort())
+    expect(fake.stamps.at(-1)).toMatchObject({status:'failed'})
+    expect(typeof fake.stamps.at(-1)!.cleaned_at).toBe('string')
   })
   it('an assistant is refused (D23)',async()=>{
     expect(await as('assistant',()=>media.requestImageUpload({slotKey:'page.about',name:'me.jpg',type:'image/jpeg',size:1}))).toMatchObject({ok:false,error:'forbidden'})
@@ -149,8 +176,8 @@ describe('profile photos (D43)',()=>{
     fake.rpc.claim_image_upload={data:[{purpose:'avatar',slot_key:null,mime:'image/jpeg',bytes:bytes.length}]}
     fake.object=bytes
     const r=await as('member',()=>onboarding.finaliseAvatarUpload(ID))
-    expect(r).toEqual({ok:true,data:`/img/${ID}/320.webp`})
-    expect(fake.puts).toEqual([`variants/${ID}/320.webp`])
+    expect(r).toEqual({ok:true,data:`/img/a/${ID}/320.webp`})
+    expect(fake.puts).toEqual([`avatars/${ID}/320.webp`])
     expect(fake.calls.at(-1)).toBe('user:update:profiles')
   })
   it('a site-image ticket cannot become a profile photo',async()=>{
@@ -174,6 +201,30 @@ describe('/img route and loader (5.7)',()=>{
     expect(fake.calls).toEqual([])
     await get(ID,'640.webp')
     expect(fake.calls).toEqual([`stream:variants/${ID}/640.webp`])
+  })
+  it('profile photos have their own route and prefix; neither route reaches the other’s keys (D53)',async()=>{
+    const avatar=(id:string,file:string)=>GET_AVATAR(new Request('https://x/img/a'),{params:Promise.resolve({id,file})})
+    await avatar(ID,'320.webp')
+    await get(ID,'320.webp')
+    expect(fake.calls).toEqual([`stream:avatars/${ID}/320.webp`,`stream:variants/${ID}/320.webp`])
+    fake.calls=[]
+    for(const [id,file] of [['a',`${ID}`],['a','320.webp'],[ID,'0.webp'],['avatars',ID]])expect((await get(id,file)).status).toBe(404)
+    for(const [id,file] of [['variants',ID],[ID,'320.png'],[ID,'00320.webp']])expect((await avatar(id,file)).status).toBe(404)
+    expect(fake.calls).toEqual([])
+  })
+  it('site images are public and immutable; profile photos are cached privately for a day; both nosniff and sandboxed',async()=>{
+    fake.stream=true
+    const site=await get(ID,'640.webp')
+    const avatar=await GET_AVATAR(new Request('https://x/img/a'),{params:Promise.resolve({id:ID,file:'320.webp'})})
+    expect(site.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(avatar.headers.get('cache-control')).toBe('private, max-age=86400')
+    for(const r of [site,avatar]){
+      expect(r.status).toBe(200)
+      expect(r.headers.get('content-type')).toBe('image/webp')
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(r.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
+      expect(r.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+    }
   })
   it('the loader picks the smallest variant wide enough',()=>{
     const src=`/img/${ID}/1300.webp`

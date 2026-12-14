@@ -4,12 +4,13 @@ import {userClient} from '../supabase/server'
 import {anonClient} from '../supabase/anon'
 import {serviceClient} from '../supabase/service'
 import {check,dbError,list} from './errors'
-import {presignImagePut,putImageObject,readImageObject} from '../r2'
+import {deleteObject,presignImagePut,putImageObject,readImageObject} from '../r2'
 import {readImageInfo} from '../image-info'
 import {MAX_IMAGE_BYTES,validatePixels,validateWidth} from '../image-upload'
-import {AVATAR_MIN,imgSrc,originalKey,variantKey} from '../images'
+import {AVATAR_MIN,avatarKey,avatarSrc,imgSrc,originalKey,parseAvatarSrc,variantKey} from '../images'
 import {encodeAvatar,encodeSlotImage,oneAtATime,type Encoded} from '../image-process'
 import {UserError} from '../services/errors'
+import {logError} from '../log'
 import type {FocalPoint,ImageErrorCode,ImageFormat} from '../media-types'
 import type {Database} from '../database.types'
 
@@ -30,9 +31,12 @@ export const TICKET_EXPIRED='This upload link has expired or was already used. P
 export const AVATAR_REFUSED='That photo could not be used. Please choose a JPG, PNG or WebP image.'
 const GONE='This image is no longer available. Upload it again.'
 
+/** trg_10_limit (0014): written for people, shown as they are. */
+const UPLOAD_LIMITS=new Set(['Too many uploads are still in progress. Wait for them to finish, then try again.','Too many uploads in the last hour. Please try again later.'])
 /** 42501 from 0014 means "not allowed to change images"; every other refusal is mapped as usual. */
 function imageDbError(e:{code?:string;message?:string;details?:string},m:{missing?:string}={}):Error{
   if(e.code==='42501'&&/permission to change images/.test(e.message??''))return new ImageError('forbidden')
+  if(e.code==='P0001'&&UPLOAD_LIMITS.has(e.message??''))return new UserError(e.message!)
   if(e.code==='RT410')return new UserError(TICKET_EXPIRED)
   return dbError(e,m)
 }
@@ -58,6 +62,14 @@ async function stamp(id:string,patch:Record<string,unknown>){
   const r=await serviceClient().from('media_assets').update(patch).eq('id',id).eq('status','processing')
   if(r.error)throw dbError(r.error)
 }
+/** Deletes these image-bucket objects; true when every delete succeeded. Failures are logged, never thrown. */
+async function removeObjects(keys:string[],why:string):Promise<boolean>{
+  let ok=true
+  for(const key of keys){
+    try{await deleteObject(key,'images')}catch(e){ok=false;logError(why,e)}
+  }
+  return ok
+}
 
 /**
  * Finalise (PLAN.md 5.6): claim the ticket once (F-19: someone else's, an expired or a used ticket is refused the same
@@ -71,7 +83,15 @@ export async function finaliseUpload(id:string,minWidthFor:(slotKey:string)=>num
   if(claim.error)throw imageDbError(claim.error)
   const t=(Array.isArray(claim.data)?claim.data[0]:undefined) as Claimed|undefined
   if(!t)throw new UserError(TICKET_EXPIRED)
-  const fail=async(code:ImageErrorCode):Promise<never>=>{await stamp(id,{status:'failed'}).catch(()=>{});throw new ImageError(code)}
+  const keyFor=t.purpose==='avatar'?avatarKey:variantKey
+  /** Every variant written so far: a failure removes them all, with the original, before the row is marked failed. */
+  const written:string[]=[]
+  const abort=async()=>{
+    const clean=await removeObjects([...written,originalKey(id)],'image-abort')
+    // Cleaned now, so the sweep has nothing left to do; if a delete failed it tries again later.
+    await stamp(id,{status:'failed',...(clean&&{cleaned_at:new Date().toISOString()})}).catch(e=>logError('image-abort',e))
+  }
+  const fail=async(code:ImageErrorCode):Promise<never>=>{await abort();throw new ImageError(code)}
   try{
     const bytes=await readImageObject(originalKey(id),MAX_IMAGE_BYTES)
     // Nothing arrived (the upload stopped), or more than the cap, or not the size that was signed.
@@ -90,14 +110,22 @@ export async function finaliseUpload(id:string,minWidthFor:(slotKey:string)=>num
     catch{return await fail('processing-failed')}
     // The decoder's size after orientation, checked again (the header reader and sharp must agree on the limits).
     if(validatePixels(out.width,out.height))return await fail('too-large')
-    for(const v of out.variants)await putImageObject(variantKey(id,v.width),v.body,'image/webp')
+    for(const v of out.variants){
+      const key=keyFor(id,v.width)
+      written.push(key)
+      await putImageObject(key,v.body,'image/webp')
+    }
     const variants=out.variants.map(v=>({width:v.width,bytes:v.body.length}))
     await stamp(id,{status:'ready',mime:info.mime,width:out.width,height:out.height,variants,sha256})
+    // F-05/F-06: the original (with its EXIF and GPS) is never needed again. A failed delete is logged and left to the
+    // bucket's lifecycle rule on originals/ (1 day); the upload still succeeds.
+    await removeObjects([originalKey(id)],'image-original')
     const top=Math.max(...variants.map(v=>v.width))
-    return {id,purpose:t.purpose,slotKey:t.slot_key,mime:info.mime,bytes:bytes.length,width:out.width,height:out.height,variants,sha256,src:imgSrc(id,top)}
+    return {id,purpose:t.purpose,slotKey:t.slot_key,mime:info.mime,bytes:bytes.length,width:out.width,height:out.height,variants,sha256,
+      src:t.purpose==='avatar'?avatarSrc(id,top):imgSrc(id,top)}
   }catch(e){
     if(e instanceof UserError)throw e
-    await stamp(id,{status:'failed'}).catch(()=>{})
+    await abort()
     throw e
   }
 }
@@ -143,6 +171,36 @@ export async function softDelete(id:string):Promise<string[]|null>{
 export async function loadPublished():Promise<PublishedRow[]>{
   return list<PublishedRow>(await anonClient().rpc('published_images'))
 }
+/** The member's current profile photo address, read with their own session. */
+export async function ownAvatarUrl(uid:string):Promise<string|null>{
+  const r=await (await userClient()).from('profiles').select('avatar_url').eq('id',uid).maybeSingle<{avatar_url:string|null}>()
+  if(r.error)throw dbError(r.error)
+  return r.data?.avatar_url??null
+}
+
+/**
+ * D53 — profile photos are revocable. After the profile stopped using a photo (replaced or removed), mark its asset
+ * deleted and delete its R2 objects at once; /img/a answers `private, max-age=86400`, so a browser may keep its own copy
+ * for up to a day, and no shared cache keeps it. Service role, because members can't update media_assets; the row is
+ * matched to the member's own avatar only. Never throws: the profile change already succeeded, and the sweep finishes
+ * anything left (deleted avatars with no cleaned_at).
+ */
+export async function revokeAvatar(uid:string,oldSrc:string|null):Promise<void>{
+  const old=parseAvatarSrc(oldSrc)
+  if(!old)return
+  try{
+    const db=serviceClient()
+    const r=await db.from('media_assets').update({deleted_at:new Date().toISOString()})
+      .eq('id',old.id).eq('purpose','avatar').eq('created_by',uid).is('deleted_at',null).select('variants')
+    if(r.error)throw dbError(r.error)
+    const rows=(r.data??[]) as {variants:{width:number}[]|null}[]
+    if(!rows.length)return
+    const widths=new Set([old.width,...(rows[0].variants??[]).map(v=>v.width)])
+    if(await removeObjects([...widths].map(w=>avatarKey(old.id,w)),'avatar-revoke'))
+      await db.from('media_assets').update({cleaned_at:new Date().toISOString()}).eq('id',old.id)
+  }catch(e){logError('avatar-revoke',e)}
+}
+
 /** The member's own profile photo address (0004 column grant; trg_20_avatar checks the asset is theirs and ready). */
 export async function setOwnAvatar(uid:string,src:string|null):Promise<void>{
   const r=await (await userClient()).from('profiles').update({avatar_url:src}).eq('id',uid)

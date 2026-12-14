@@ -1,7 +1,7 @@
 import 'server-only'
 import {requireEnv} from './env'
 import {PLAYBACK_SECONDS} from './playback'
-import {amzDate, encodeKey, presignUrl, signRequest, UNSIGNED} from './sigv4'
+import {amzDate, encode, encodeKey, presignUrl, signRequest, UNSIGNED} from './sigv4'
 
 // PLAN.md Sprint 5.8 — R2 speaks the S3 API, so it is signed here with node:crypto instead of adding an SDK.
 // The browser gets exactly one thing from this file: a presigned PUT for one staging key, valid for 15 minutes and
@@ -253,4 +253,38 @@ export async function getImageStream(key: string): Promise<{body: ReadableStream
   if (!r.ok || !r.body) throw new Error(`R2 GET ${r.status}`)
   const size = Number(r.headers.get('content-length'))
   return {body: r.body, size: Number.isFinite(size) && size > 0 ? size : null, etag: r.headers.get('etag') ?? ''}
+}
+
+/** Every key under a prefix in the images bucket (ListObjectsV2, followed through continuation tokens). */
+export async function listImageKeys(prefix: string): Promise<string[]> {
+  const c = r2('images')
+  const keys: string[] = []
+  let token: string | undefined
+  do {
+    const query: Record<string, string> = {'list-type': '2', prefix, 'max-keys': '1000', ...(token && {'continuation-token': token})}
+    const date = new Date()
+    const path = `/${c.bucket}`
+    const signed = signRequest({
+      method: 'GET', path, query,
+      headers: {host: c.host, 'x-amz-content-sha256': UNSIGNED, 'x-amz-date': amzDate(date)},
+      region: REGION, service: SERVICE, accessKey: c.accessKey, secretKey: c.secretKey, date,
+    })
+    const headers = {...signed.headers} as Record<string, string>
+    delete headers.host
+    // The same encoding and order as the signature's canonical query.
+    const qs = Object.keys(query).sort().map(k => `${encode(k)}=${encode(query[k])}`).join('&')
+    const r = await fetch(`${c.endpoint}${path}?${qs}`, {headers: {...headers, authorization: signed.authorization}, redirect: 'manual'})
+    if (!r.ok) throw new Error(`R2 LIST ${r.status}`)
+    const xml = await r.text()
+    for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(m[1].replace(/&amp;/g, '&'))
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined
+  } while (token)
+  return keys
+}
+
+/** Deletes every object under a prefix in the images bucket. Missing objects are not an error. */
+export async function deleteImagePrefix(prefix: string): Promise<number> {
+  const keys = await listImageKeys(prefix)
+  for (const key of keys) await deleteObject(key, 'images')
+  return keys.length
 }

@@ -32,19 +32,33 @@ export function variantWidths(source:number):number[]{
 }
 
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const IMG=new RegExp(`^/img/(${UUID})/([0-9]{1,5})\\.webp$`)
-/** R2 keys. Originals are private and never served; variants are served by app/img/[id]/[file]/route.ts. */
+const WIDTH='[1-9][0-9]{0,4}'
+const IMG=new RegExp(`^/img/(${UUID})/(${WIDTH})\\.webp$`)
+const AVATAR=new RegExp(`^/img/a/(${UUID})/(${WIDTH})\\.webp$`)
+/**
+ * R2 keys (D53). Three prefixes that never overlap:
+ *  - originals/<id>             the upload; private, read once by finalise, then deleted.
+ *  - variants/<id>/<w>.webp     site images; served at /img/<id>/<w>.webp, public and immutable (capability URLs).
+ *  - avatars/<id>/<w>.webp      profile photos; served at /img/a/<id>/<w>.webp, privately cached, deleted on removal.
+ */
 export const originalKey=(id:string)=>`originals/${id}`
 export const variantKey=(id:string,width:number)=>`variants/${id}/${width}.webp`
-/** The public address of an asset: its widest variant. The loader picks a smaller one by the width asked for. */
+export const avatarKey=(id:string,width:number)=>`avatars/${id}/${width}.webp`
+/** The public address of a site image: its widest variant. The loader picks a smaller one by the width asked for. */
 export const imgSrc=(id:string,top:number)=>`/img/${id}/${top}.webp`
+/** The address of a profile photo. */
+export const avatarSrc=(id:string,width:number)=>`/img/a/${id}/${width}.webp`
 export function parseImgSrc(src:string):{id:string;top:number}|null{
   const m=IMG.exec(src)
   return m?{id:m[1],top:Number(m[2])}:null
 }
-/** The /img route's two path parts, checked. */
+export function parseAvatarSrc(src:string|null|undefined):{id:string;width:number}|null{
+  const m=src?AVATAR.exec(src):null
+  return m?{id:m[1],width:Number(m[2])}:null
+}
+/** An /img route's two path parts, checked: a UUID and `<width>.webp`. Each route maps them to its own prefix only. */
 export function parseVariantPath(id:string,file:string):{id:string;width:number}|null{
-  const m=/^([0-9]{1,5})\.webp$/.exec(file)
+  const m=new RegExp(`^(${WIDTH})\\.webp$`).exec(file)
   return new RegExp(`^${UUID}$`).test(id)&&m?{id,width:Number(m[1])}:null
 }
 
