@@ -34,8 +34,13 @@ export type ImageErrorCode = 'type' | 'size' | 'too-small' | 'too-large' | 'stop
 
 // Read models used by the screens and public pages (additions to the PLAN.md 4.1 list).
 /** A slot as the admin sees it: its definition, its value and the image showing now. `isDefault` when nothing is assigned. */
-export interface ImageSlotView { def: ImageSlotDef; value: ImageSlotValue; src: string; alt: string; isDefault: boolean }
-export interface ImageSection { key: SectionKey; label: string; slots: ImageSlotView[] }
+export interface ImageSlotView {
+  def: ImageSlotDef; value: ImageSlotValue; src: string; alt: string; isDefault: boolean
+  /** Mocks off (D39): `value` is the draft, and this is true while the draft differs from what the site shows. */
+  pending?: boolean
+}
+/** `page` is the page its images are published with (lib/images.ts SECTION_PAGE). */
+export interface ImageSection { key: SectionKey; label: string; page: string; slots: ImageSlotView[] }
 /** A previous image of a slot, with the alt text and focal point it had there. */
 export interface SlotHistoryEntry { assetId: string; src: string; originalName: string; alt: string; focal: FocalPoint; assignedAt: string; assignedBy: string }
 /** What public pages receive for a slot that has an uploaded image. */

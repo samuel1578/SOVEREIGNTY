@@ -68,4 +68,7 @@ export const adminArgs={
   finaliseImageUpload:z.tuple([id]),
   requestImageUpload:z.tuple([upload.extend({slotKey:text(100)})]),
   assignSlot:z.tuple([text(100),z.strictObject({assetId:id,alt:text(2000),focal})]),
+  // PLAN.md 5.6/5.7 (D39) — a slot's draft back to what is live, and publishing a section's page.
+  discardSlotDraft:z.tuple([text(100)]),
+  publishImages:z.tuple([text(40)]),
 }

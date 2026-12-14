@@ -333,6 +333,98 @@ export type Database = {
           },
         ]
       }
+      image_slot_revisions: {
+        Row: {
+          alt: string
+          asset_id: string | null
+          focal_x: number
+          focal_y: number
+          id: number
+          key: string
+          page: string
+          published_at: string
+          published_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt?: string
+          asset_id?: string | null
+          focal_x?: number
+          focal_y?: number
+          id?: number
+          key: string
+          page: string
+          published_at?: string
+          published_by?: string | null
+        }
+        Update: {
+          alt?: string
+          asset_id?: string | null
+          focal_x?: number
+          focal_y?: number
+          id?: number
+          key?: string
+          page?: string
+          published_at?: string
+          published_by?: string | null
+        }
+        Relationships: []
+      }
+      image_slots: {
+        Row: {
+          created_at: string
+          decorative: boolean
+          draft_alt: string
+          draft_asset_id: string | null
+          draft_focal_x: number
+          draft_focal_y: number
+          key: string
+          page: string
+          published_alt: string
+          published_asset_id: string | null
+          published_at: string | null
+          published_focal_x: number
+          published_focal_y: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decorative?: boolean
+          draft_alt?: string
+          draft_asset_id?: string | null
+          draft_focal_x?: number
+          draft_focal_y?: number
+          key: string
+          page: string
+          published_alt?: string
+          published_asset_id?: string | null
+          published_at?: string | null
+          published_focal_x?: number
+          published_focal_y?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          decorative?: boolean
+          draft_alt?: string
+          draft_asset_id?: string | null
+          draft_focal_x?: number
+          draft_focal_y?: number
+          key?: string
+          page?: string
+          published_alt?: string
+          published_asset_id?: string | null
+          published_at?: string | null
+          published_focal_x?: number
+          published_focal_y?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       lesson_progress: {
         Row: {
           completed_at: string | null
@@ -477,6 +569,64 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      media_assets: {
+        Row: {
+          bytes: number
+          claimed_at: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          expires_at: string
+          height: number | null
+          id: string
+          mime: string
+          original_name: string
+          purpose: string
+          sha256: string | null
+          slot_key: string | null
+          status: string
+          variants: Json
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bytes: number
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          expires_at?: string
+          height?: number | null
+          id?: string
+          mime: string
+          original_name: string
+          purpose: string
+          sha256?: string | null
+          slot_key?: string | null
+          status?: string
+          variants?: Json
+          width?: number | null
+        }
+        Update: {
+          bytes?: number
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          expires_at?: string
+          height?: number | null
+          id?: string
+          mime?: string
+          original_name?: string
+          purpose?: string
+          sha256?: string | null
+          slot_key?: string | null
+          status?: string
+          variants?: Json
+          width?: number | null
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -966,6 +1116,39 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      admin_image_history: {
+        Args: { slot_key: string }
+        Returns: {
+          asset_id: string
+          alt: string
+          focal_x: number
+          focal_y: number
+          original_name: string
+          published_at: string
+          published_by_name: string
+          width: number
+        }[]
+      }
+      admin_image_slots: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          draft_alt: string
+          draft_asset_id: string | null
+          draft_focal_x: number
+          draft_focal_y: number
+          draft_width: number | null
+          key: string
+          page: string
+          published_alt: string
+          published_asset_id: string | null
+          published_at: string | null
+          published_focal_x: number
+          published_focal_y: number
+          published_width: number | null
+          updated_at: string
+          updated_by_name: string
+        }[]
+      }
       admin_lessons: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1015,6 +1198,15 @@ export type Database = {
         Args: { item: string; kind: string; version: string }
         Returns: string
       }
+      claim_image_upload: {
+        Args: { asset: string }
+        Returns: {
+          bytes: number
+          mime: string
+          purpose: string
+          slot_key: string | null
+        }[]
+      }
       claim_upload_ticket: {
         Args: { ticket: string }
         Returns: {
@@ -1024,6 +1216,8 @@ export type Database = {
           r2_key: string
         }[]
       }
+      delete_image_asset: { Args: { asset: string }; Returns: undefined }
+      discard_image_draft: { Args: { slot_key: string }; Returns: boolean }
       discard_page: { Args: { copy_page: string }; Returns: string[] }
       discard_transcript: {
         Args: { item: string; kind: string; version: string }
@@ -1044,6 +1238,18 @@ export type Database = {
         }[]
       }
       publish_page: { Args: { copy_page: string }; Returns: string[] }
+      published_images: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          alt: string
+          asset_id: string
+          focal_x: number
+          focal_y: number
+          key: string
+          page: string
+          width: number
+        }[]
+      }
       rate_limit_hit: {
         Args: { key: string; max: number; window_seconds: number }
         Returns: boolean
@@ -1054,6 +1260,18 @@ export type Database = {
         Returns: undefined
       }
       restore_revision: { Args: { revision: number }; Returns: string }
+      save_image_draft: {
+        Args: {
+          alt: string
+          asset: string | null
+          decorative: boolean
+          focal_x: number
+          focal_y: number
+          slot_key: string
+          slot_page: string
+        }
+        Returns: string
+      }
       save_copy_draft: {
         Args: {
           copy_key: string

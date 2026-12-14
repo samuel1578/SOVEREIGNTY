@@ -176,7 +176,7 @@ describe('assign, reset and history', ()=>{
   it('assigns, trims the alt text and clamps the focal point', async()=>{
     const a=await ready('page.about')
     ok(await assign('page.about',a.id,'  A shore ',{x:.2,y:9}))
-    expect(media.publicSlotImages()).toEqual({'page.about':{src:a.variants[0].key,alt:'A shore',focal:{x:.2,y:1}}})
+    expect(await media.publicSlotImages()).toEqual({'page.about':{src:a.variants[0].key,alt:'A shore',focal:{x:.2,y:1}}})
     expect(ok(await as('owner',()=>media.getSlot('page.about')))).toMatchObject({isDefault:false,src:a.variants[0].key,alt:'A shore'})
   })
   it('needs alt text on a meaningful slot only', async()=>{
@@ -198,7 +198,7 @@ describe('assign, reset and history', ()=>{
     const a=await ready('page.about');ok(await assign('page.about',a.id,'First',{x:.1,y:.2}))
     expect(ok(await as('owner',()=>media.listSlotHistory('page.about')))).toEqual([])
     ok(await as('owner',()=>media.resetSlot('page.about')))
-    expect(media.publicSlotImages()).toEqual({})
+    expect(await media.publicSlotImages()).toEqual({})
     expect(ok(await as('owner',()=>media.getSlot('page.about')))).toMatchObject({isDefault:true,src:getImage('page.about').src})
     expect(ok(await as('owner',()=>media.listSlotHistory('page.about')))).toMatchObject([{assetId:a.id,alt:'First',focal:{x:.1,y:.2}}])
   })
@@ -240,8 +240,9 @@ describe('slot definitions and getImage', ()=>{
   it('has a default alt exactly where the slot is meaningful, and no film posters (D2)', ()=>{
     for(const d of slotDefs){expect(!!d.defaultAlt).toBe(!d.decorative);expect(d.minWidth).toBeGreaterThan(600);expect(d.key).not.toMatch(/film|poster/)}
   })
-  it('falls back to the default for every empty slot', ()=>{
-    for(const d of slotDefs)expect(getImage(d.key,media.publicSlotImages())).toEqual({src:d.defaultSrc,alt:d.defaultAlt,focal:CENTRE,decorative:d.decorative})
+  it('falls back to the default for every empty slot', async()=>{
+    const images=await media.publicSlotImages()
+    for(const d of slotDefs)expect(getImage(d.key,images)).toEqual({src:d.defaultSrc,alt:d.defaultAlt,focal:CENTRE,decorative:d.decorative})
   })
   it('uses the uploaded image when there is one', ()=>{
     expect(getImage('page.about',{'page.about':{src:'/x',alt:'A',focal:{x:0,y:1}}})).toEqual({src:'/x',alt:'A',focal:{x:0,y:1},decorative:true})

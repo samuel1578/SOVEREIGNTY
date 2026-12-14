@@ -32,6 +32,9 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
       `private.notify_revalidate()` and the statement-level `trg_95_revalidate` triggers that ask the app to expire
       its cache after any write on a cached table. It needs 0000–0006. Then the one-off Vault secrets in its header
       (production; leave DEV's unset and use `pnpm cache:refresh`).
+   15. `supabase/migrations/0014_images.sql` (Sprints 5.6/5.7, D53): `media_assets` (the pending row is the upload
+      ticket; `claim_image_upload`), `image_slots` with draft and published values, `image_slot_revisions`,
+      `publish_page` now publishing a page's images too, and `trg_20_avatar` on profiles. It needs 0000–0006 and 0013.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.

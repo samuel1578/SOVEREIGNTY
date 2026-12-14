@@ -4,12 +4,14 @@
 import {updateTag} from 'next/cache'
 import * as svc from '@/lib/services/copy'
 import {withRequest} from '@/lib/services/request'
+import {slotTag} from '@/lib/images'
 
 export async function getDraftCopy(...args:Parameters<typeof svc.getDraftCopy>){return withRequest(()=>svc.getDraftCopy(...args))}
 export async function saveCopyDraft(...args:Parameters<typeof svc.saveCopyDraft>){return withRequest(()=>svc.saveCopyDraft(...args))}
 export async function discardPage(...args:Parameters<typeof svc.discardPage>){return withRequest(()=>svc.discardPage(...args))}
 export async function publishPage(...args:Parameters<typeof svc.publishPage>){
   const r=await withRequest(()=>svc.publishPage(...args))
-  if(r.ok&&r.data.length)svc.copyTags(String(args[0])).forEach(t=>updateTag(t))
+  // public.publish_page publishes the page's text and images together (0014), so both tags expire.
+  if(r.ok&&r.data.length)[...svc.copyTags(String(args[0])),slotTag(String(args[0]))].forEach(t=>updateTag(t))
   return r
 }

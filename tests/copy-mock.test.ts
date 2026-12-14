@@ -42,7 +42,7 @@ describe('draft, publish, discard (mocks on)',()=>{
     expect(r).toEqual({ok:true,data:['home.closing']})
     expect((await page())('home.closing')).toBe('A better closing line.')
     expect(store.copyRevisions.map(x=>[x.key,x.value])).toEqual([['home.closing','A better closing line.']])
-    expect(req.tags).toEqual(['copy:home'])
+    expect(req.tags).toEqual(['copy:home','slots:home']) // publish_page publishes the page's text and images (0014)
     req.tags=[]
     expect(await copy.publishPage('home')).toEqual({ok:true,data:[]})
     expect(req.tags).toEqual([])
