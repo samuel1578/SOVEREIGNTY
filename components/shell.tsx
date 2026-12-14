@@ -106,7 +106,7 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
         {role==='visitor'?<><Link className="signin signin-visitor" href="/sign-in"><UserRound size={15}/>Sign in</Link><Link className="signup" href="/sign-up">Sign up</Link></>:<>
           <Link className="signin" href={staffRole?'/admin':'/account/library'}>{staffRole?'Dashboard':'My library'}</Link>
           <button ref={avatarButton} className="icon" onClick={()=>setAvatar(!avatar)} aria-label="Account" aria-expanded={avatar} aria-controls="profile-menu" aria-haspopup="true"><UserRound/></button>
-          {avatar&&<div ref={avatarPanel} id="profile-menu" className="popover profile"><Link href="/account">Account</Link><button onClick={()=>{void change('visitor').then(()=>router.push('/'))}}>Sign out</button></div>}
+          {avatar&&<div ref={avatarPanel} id="profile-menu" className="popover profile">{!staffRole&&<Link href="/account">Account</Link>}<button onClick={()=>{void change('visitor').then(()=>router.push('/'))}}>Sign out</button></div>}
         </>}
         <button ref={menuButton} className="mobile-button icon menu-trigger" aria-expanded={menu} aria-controls="site-menu" aria-haspopup="dialog" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></button>
       </div>

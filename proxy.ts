@@ -27,6 +27,7 @@ function previewGate(request:NextRequest):NextResponse|null{
 
 // D8 — request-time gate (Next 16 `proxy`, formerly middleware). Server actions re-check role on every call; this
 // only stops the staff/member shells being served to the wrong people.
+// D52 — staff who open /account (My library, Account) are sent to /admin.
 // Sprint 5.4 (D33, D40) — /admin, in both modes: signed out → sign-in (keeping the page); a member → /staff-only
 // ("not available", no admin chrome, no data); staff → through. There is no security-code step. Mocks off, the
 // session is refreshed here from verified claims, the role read from public.profiles and the staff session must be
@@ -41,7 +42,7 @@ export async function proxy(request:NextRequest){
   if(!mocksOn()){
     // Static files and build assets carry no session work.
     if(pathname.startsWith('/_next/')||/\.[a-z0-9]{2,5}$/i.test(pathname))return NextResponse.next()
-    const {response,userId,role,startedAt}=await refreshSession(request,{staff:isAdmin})
+    const {response,userId,role,startedAt}=await refreshSession(request,{staff:isAdmin||isAccount})
     syncHint(request,response,!!userId)
     if(isAdmin){
       const g=adminGate({signedIn:!!userId,role,startedAt})
@@ -51,6 +52,8 @@ export async function proxy(request:NextRequest){
       return response
     }
     if(isAccount&&!userId)return redirectWith(response,new URL('/sign-in?next='+encodeURIComponent(pathname),request.url))
+    // D52 — staff always land in admin: the member pages are not theirs.
+    if(isAccount&&(role==='owner'||role==='assistant'))return redirectWith(response,new URL('/admin',request.url))
     return response
   }
   const id=reviewOn()?parseIdentity(request.cookies.get('rts-review')?.value):'visitor'
@@ -59,6 +62,7 @@ export async function proxy(request:NextRequest){
     // Review identities have no session age: the gate is the role only (D6).
     return to(adminGateTarget(id==='visitor'?'sign-in':'not-staff',pathname))
   }
+  if(isAccount&&staff)return to('/admin')
   if(isAccount&&!(isMemberIdentity(id)||staff))
     return to('/sign-in?next='+encodeURIComponent(pathname))
   return NextResponse.next()

@@ -596,3 +596,10 @@ There is also a top progress line (clay) and chapter dots (desktop only). The he
 4. **"Coming soon" cards (`ComingSoon` in `components/states.tsx`)** replace screens whose backend isn't connected when mocks are off: Admin → Images and the Account profile photo. A real failure keeps showing the failure message; a "coming soon" card is never used to hide an error.
 
 **Not in this step:** copy history and restore in the UI (the backend keeps revisions), images and avatars (5.6, 5.7), account deletion (5.12a).
+
+## D52 — Staff always land in admin; one admin menu at every width; dashboard option B (14 December 2026)
+
+- **Staff never see member pages.** `proxy.ts` reads the role on `/account*` too, and sends an owner or assistant to `/admin`. The sign-in default (`/account/library`) therefore lands staff in admin. Staff menus offer Dashboard and View website, with no My library or Account links. Members are unchanged.
+- **One admin menu.** The admin areas are listed once (`components/admin/nav.tsx`). The desktop sidebar shows from 1024 px. Below that (phones and tablets) the sidebar is hidden, and on `/admin` pages the header hamburger shows the grouped admin areas, Text size, View website, Sign out and the theme. The separate phone "Menu · …" sheet is removed.
+- **Dashboard option B** (chosen from the three design options), plus navigation cards. It has a greeting with Upload audio, a band of four numbers, the charts on the left, and a side rail with what needs you, quick actions and recent activity (as plain sentences). Below these is a card for every admin area the person can use, with a live status where there is one. The photo hero, the tile row and "Content at a glance" are removed; their information now sits in the band and the cards.
+- The public footer is hidden inside admin.

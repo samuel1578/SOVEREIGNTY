@@ -175,7 +175,7 @@ footer .fine{color:var(--footer-muted)}footer .fine a{color:#A7C4DE}footer img{w
 .admin-side .current{background:var(--blue-soft);font-weight:500}
 .admin-main{padding:clamp(24px,4.5vw,72px);min-width:0}.admin-main h1{font-size:calc(clamp(38px,3.6vw,54px)*var(--ts));margin-bottom:40px}.admin-main h3{font-size:calc(clamp(26px,2.2vw,34px)*var(--ts));margin:48px 0 16px}
 .admin-main .filters{margin:32px 0;gap:16px}.admin-main .panel{margin:24px 0}.admin-main p{margin:16px 0 28px}.admin-main .form-stack{max-width:68ch}
-.admin-main a:not(.pill):not(.textlink):not(.outline){color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.admin-main a:not(.pill):not(.textlink):not(.outline):not(.plain){color:var(--link);text-decoration:underline;text-underline-offset:3px}
 .editor-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);gap:clamp(20px,3vw,48px);align-items:start}
 .editor-side{position:sticky;top:115px;display:grid;gap:14px}.editor-side p{margin:0}
 .savebar{grid-column:1/-1;position:sticky;bottom:var(--lift-mini);z-index:5;display:flex;justify-content:flex-end;gap:12px;padding:14px 0 calc(14px + var(--edge-safe));background:var(--bg);border-top:1px solid var(--line)}
@@ -235,7 +235,7 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
 /* D14 — six header links only fit from 1100 px; below that Contact stays in the menu and footer. */
 @media(max-width:1099px){.desktop-nav .nav-contact{display:none}}
 @media(max-width:1279px){.desktop-nav{gap:20px}.footer-grid{grid-template-columns:2fr 1fr 1fr 1fr}.footer-grid>div:last-child{grid-column:1/-1}}
-@media(max-width:1023px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.brand img{width:150px}.header-inner{gap:12px;height:80px}.admin-layout{grid-template-columns:calc(190px*var(--ts)) minmax(0,1fr)}.editor-grid,.split-editor,.learn-grid{grid-template-columns:1fr}.editor-side{position:static}.read-layout{grid-template-columns:1fr}.read-layout aside{display:none}.split{gap:48px}}
+@media(max-width:1023px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.brand img{width:150px}.header-inner{gap:12px;height:80px}.admin-layout{grid-template-columns:minmax(0,1fr)}.admin-side{display:none}.admin-main{padding:clamp(24px,4vw,40px) clamp(16px,4vw,40px)}.editor-grid,.split-editor,.learn-grid{grid-template-columns:1fr}.editor-side{position:static}.read-layout{grid-template-columns:1fr}.read-layout aside{display:none}.split{gap:48px}}
 @media(max-width:767px){
   .desktop-nav{display:none}.head-right .mobile-button{display:inline-grid}.header-inner{height:74px}.head-right{gap:4px}.signin{min-height:44px;padding:6px 14px}
   .mobile-nav{position:fixed;inset:74px 0 0;background:var(--bg);color:var(--ink);z-index:24;padding:30px 24px;display:flex;flex-direction:column;overflow:auto}
@@ -245,7 +245,7 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
   .grid3,.grid2,.split,.admin-layout{grid-template-columns:1fr}.read-layout{padding-block:48px}
   .footer-grid{grid-template-columns:1fr 1fr}.footer-grid>div:first-child{grid-column:span 2}.footer-end select{margin-left:0}
   .tier-card{min-height:240px}.mini{padding:9px 12px calc(9px + var(--mini-safe))}.mini .row{gap:4px;flex-wrap:nowrap}.mini>.row>svg,.mini>.row>small,.mini-time{display:none}.mini strong{font-size:14px;max-width:12ch}.mini .icon{width:44px}.mini .controls .row{flex-wrap:wrap}
-  .admin-side{padding:8px 16px;border-right:0;border-bottom:1px solid var(--line)}.admin-side>nav{display:none}.admin-nav-button{display:inline-flex}.admin-main{padding:30px 16px}
+  .admin-main{padding:24px 16px}
   .filters{gap:7px}.auth-surface{padding-block:40px}.way>svg{margin-bottom:20px}.actions{gap:10px}.dialog{padding:20px 16px}
   /* F-026 — admin tables as labelled cards */
   table.cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -869,11 +869,6 @@ main>.failure{width:calc(100% - 32px);max-width:68ch;margin:48px auto}
   .contents-mobile nav a{display:flex;align-items:center;min-height:44px}
   .contents-mobile nav [aria-current=location]{color:var(--clay-text);font-weight:500}
 }
-/* Admin navigation on phones: a menu button opens a sheet with every area and the text-size control. */
-.admin-nav-button{display:none;align-items:center;gap:10px}
-.admin-sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:16px 16px 0 0;max-height:85svh;padding:16px 16px calc(20px + var(--safe-b))}
-.admin-sheet-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
-.admin-sheet nav{display:grid;gap:4px}
 
 /* ============================================================================
    PLAN.md Sprint 4.2 — admin Images. No new fixed or sticky bars, so the bottom stack is unchanged.
@@ -928,3 +923,65 @@ main>.failure{width:calc(100% - 32px);max-width:68ch;margin:48px auto}
 .coming-soon p{margin:0;color:var(--ink-muted);max-width:60ch}
 .coming-soon.compact{padding:14px 18px;gap:12px}
 .coming-soon.compact h2{font-size:1rem}
+
+/* ============================================================================
+   D52 — admin dashboard, design option B: head, number band, charts + side rail, navigation cards.
+   ========================================================================== */
+.dash{display:grid;gap:calc(28px*var(--ts))}
+.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+.admin-main .dash-head h1{margin:6px 0 4px;font-size:calc(clamp(30px,3.2vw,44px)*var(--ts));line-height:1.1}
+.admin-layout .dash-sub{margin:0;color:var(--ink-muted)}
+.dash-head .pill{display:inline-flex;align-items:center;gap:8px}
+.dash-band{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line)}
+.dash-band>div{display:flex;align-items:baseline;gap:10px;padding:calc(16px*var(--ts)) 20px;min-width:0}
+.dash-band>div:first-child{padding-left:0}.dash-band>div+div{border-left:1px solid var(--line)}
+.dash-band b{font-family:var(--display),Georgia,serif;font-weight:400;font-size:calc(32px*var(--ts));line-height:1}
+.dash-band span{color:var(--ink-muted);font-size:calc(15px*var(--ts))}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(calc(260px*var(--ts)),340px);gap:28px;align-items:start}
+.dash-main{display:grid;gap:20px;min-width:0}
+.dash-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:12px}
+.admin-main .dash-card-head h2,.admin-main .dash-nav h3{font-size:calc(21px*var(--ts));margin:0}
+.dash-card-head small,.dash-later{color:var(--ink-muted)}.dash-later{display:block;margin-top:14px}
+.dash-rail{display:grid;gap:28px}
+.admin-main .rail-h{margin:0 0 10px;font-family:var(--body),sans-serif;font-size:calc(13px*var(--ts));letter-spacing:.14em;text-transform:uppercase;color:var(--clay-text,var(--clay));font-weight:500}
+.dash-rail ul,.dash-rail ol,.dash-nav ul{list-style:none;margin:0;padding:0}
+.admin-layout .rail-clear{display:flex;align-items:center;gap:12px;margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+.rail-clear .st{flex:none}
+.rail-needs{display:grid;gap:8px}
+.rail-needs a{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.rail-needs b{font-family:var(--display),Georgia,serif;font-weight:400;font-size:calc(24px*var(--ts));line-height:1;color:var(--warning)}
+.rail-needs svg,.rail-links svg{margin-left:auto;flex:none;color:var(--ink-muted)}
+.rail-needs a:hover{border-color:var(--clay)}
+.rail-links a{display:flex;align-items:center;gap:12px;min-height:calc(48px*var(--ts));border-bottom:1px solid var(--line);color:var(--ink)}
+.rail-links a:hover svg{color:var(--clay);transform:translateX(3px)}.rail-links svg{transition:transform .2s}
+.rail-recent{display:grid;gap:12px;margin-bottom:12px!important}
+.rail-recent li{display:grid;grid-template-columns:calc(48px*var(--ts)) minmax(0,1fr);gap:10px;font-size:calc(15px*var(--ts))}
+.rail-recent time{color:var(--ink-muted);font-size:calc(14px*var(--ts))}.rail-recent b{font-weight:500}
+.dash-nav{display:grid;gap:24px;padding-top:28px;border-top:1px solid var(--line)}
+.nav-group{display:grid;gap:12px}
+.nav-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(250px*var(--ts)),1fr));gap:12px}
+.nav-card{display:flex;align-items:flex-start;gap:14px;height:100%;padding:calc(16px*var(--ts)) calc(18px*var(--ts));border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);transition:border-color .2s,transform .2s}
+.nav-card:hover{border-color:var(--clay);transform:translateY(-2px)}
+.nav-card-ic{display:grid;place-items:center;flex:none;width:calc(42px*var(--ts));height:calc(42px*var(--ts));border-radius:12px;background:var(--surface);color:var(--clay)}
+.nav-card-ic svg{width:calc(20px*var(--ts));height:calc(20px*var(--ts))}
+.nav-card-body{display:grid;gap:2px;min-width:0}
+.nav-card-body b{font-weight:500;font-size:calc(17px*var(--ts))}
+.nav-card-body small{color:var(--ink-muted)}
+.nav-card-body .st{margin-top:6px;font-size:calc(13px*var(--ts))}
+.nav-card .st:not(.ok):not(.wa):not(.no){color:var(--ink-muted)}
+.nav-card-go{margin-left:auto;flex:none;width:18px;height:18px;color:var(--ink-muted);align-self:center;transition:transform .2s}
+.nav-card:hover .nav-card-go{color:var(--clay);transform:translateX(3px)}
+.admin-main a.plain{text-decoration:none}
+@media(max-width:1199px){.dash-grid{grid-template-columns:1fr}.dash-rail{grid-template-columns:repeat(auto-fit,minmax(calc(240px*var(--ts)),1fr))}}
+@media(max-width:767px){
+  .dash-band{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-band>div{padding:14px 12px}.dash-band>div:nth-child(odd){padding-left:0;border-left:0}
+  .dash-band>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .dash-head .pill{width:100%;justify-content:center}
+  .nav-cards{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.nav-card,.nav-card-go,.rail-links svg{transition:none}.nav-card:hover{transform:none}}
+/* D52 — the public footer is not part of the admin workspace. */
+body:has(.admin-layout) footer{display:none}
+/* Settings on phones: fields never run past the screen edge. */
+.admin-main .form-stack{min-width:0}.admin-main .form-stack :is(input,textarea,select){max-width:100%;min-width:0;box-sizing:border-box}

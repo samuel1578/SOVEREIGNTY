@@ -80,10 +80,19 @@ describe('proxy with mocks off',()=>{
   it('a forged staff hint or review cookie opens nothing',async()=>{
     expect((await proxy(req('/admin','rts-staff=owner; rts-auth=1; rts-review=owner'))).headers.get('location')).toContain('/sign-in')
   })
-  it('the role is read only for /admin pages',async()=>{
+  it('the role is read only for /admin and /account pages',async()=>{
     claims.sub=ID;claims.role='owner'
-    await proxy(req('/'));await proxy(req('/account'))
+    await proxy(req('/'));await proxy(req('/courses'))
     expect(claims.reads).toBe(0)
+  })
+  it('D52 — staff who open a member page are sent to admin; members stay',async()=>{
+    claims.sub=ID;claims.started=hoursAgo(1)
+    for(const role of ['owner','assistant'] as const){
+      claims.role=role
+      for(const path of ['/account','/account/library'])expect((await proxy(req(path))).headers.get('location')).toBe('https://site.test/admin')
+    }
+    claims.role='member'
+    expect((await proxy(req('/account/library'))).headers.get('x-middleware-next')).toBe('1')
   })
   it('static files do no session work',async()=>{
     await proxy(req('/_next/static/chunk.js'));await proxy(req('/brand/rts-logo-dark.png'))

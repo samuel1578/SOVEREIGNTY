@@ -112,3 +112,17 @@ html[data-mode=dark] .hmenu{
   .hmenu,.hmenu *{animation:none!important;transition:none!important}
   .hmenu{clip-path:none}
 }
+
+/* --- Admin mode (D52): staff on /admin get the admin areas, grouped like the desktop sidebar --- */
+.hm-admin-mode .hm-body{display:block;align-content:start;padding-block:8px 24px}
+.hm-admin{display:grid;gap:18px;animation:hm-rise .5s var(--m-ease) .16s both}
+.hm-admin-title{color:var(--m-terra);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+.hm-admin .admin-group{display:grid;gap:2px}
+.hm-admin .admin-group-label{color:var(--m-muted);text-transform:uppercase;letter-spacing:.16em;font-size:12px;padding:0 4px 6px;border-bottom:1px solid var(--m-line);margin-bottom:4px}
+.hm-admin a{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border-radius:12px;color:var(--m-ink);text-decoration:none;font-size:18px}
+.hm-admin a svg{width:20px;height:20px;flex:none;color:var(--m-terra)}
+.hm-admin a:hover{background:color-mix(in srgb,var(--m-ink) 6%,transparent)}
+.hm-admin a[aria-current=page]{background:color-mix(in srgb,var(--m-olive) 14%,transparent);box-shadow:inset 3px 0 0 var(--m-olive);font-weight:500}
+.hm-admin .nav-count{margin-left:auto}
+@media(min-width:768px){.hm-admin{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}.hm-admin-title{grid-column:1/-1}}
+.hmenu[data-state=closed] .hm-admin{animation:hm-leave .24s ease-in both}
