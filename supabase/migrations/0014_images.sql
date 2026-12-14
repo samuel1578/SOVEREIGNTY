@@ -365,7 +365,7 @@ begin
       from public.image_slot_revisions r
       join public.media_assets m on m.id = r.asset_id and m.status = 'ready' and m.deleted_at is null
       left join public.profiles u on u.id = r.published_by
-     where r.key = slot_key
+     where r.key = admin_image_history.slot_key   -- qualified: media_assets also has a slot_key column (42702)
      order by r.asset_id, r.id desc;
 end
 $$;
@@ -457,8 +457,9 @@ grant execute on function public.publish_page(text) to authenticated;
 create or replace function private.guard_avatar()
 returns trigger language plpgsql set search_path = '' as $$
 declare
-  asset uuid;
-  width integer;
+  -- Prefixed: an unqualified `width` would be ambiguous with media_assets.width inside the query below (42702).
+  v_asset uuid;
+  v_width integer;
 begin
   if current_user not in ('anon', 'authenticated') then
     return new;
@@ -469,12 +470,12 @@ begin
   if new.avatar_url !~ '^/img/a/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]{0,4}\.webp$' then
     raise exception 'That photo could not be used.' using errcode = '42501';
   end if;
-  asset := substring(new.avatar_url from 8 for 36)::uuid;
-  width := substring(new.avatar_url from 45 for (char_length(new.avatar_url) - 49))::integer;
+  v_asset := substring(new.avatar_url from 8 for 36)::uuid;
+  v_width := substring(new.avatar_url from 45 for (char_length(new.avatar_url) - 49))::integer;
   if not exists (select 1 from public.media_assets m
-                  where m.id = asset and m.purpose = 'avatar' and m.status = 'ready' and m.deleted_at is null
+                  where m.id = v_asset and m.purpose = 'avatar' and m.status = 'ready' and m.deleted_at is null
                     and m.created_by = new.id
-                    and exists (select 1 from jsonb_array_elements(m.variants) e where (e->>'width')::integer = width)) then
+                    and exists (select 1 from jsonb_array_elements(m.variants) e where (e->>'width')::integer = v_width)) then
     raise exception 'That photo could not be used.' using errcode = '42501';
   end if;
   return new;
