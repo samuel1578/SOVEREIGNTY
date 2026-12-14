@@ -55,7 +55,8 @@ export const adminArgs={
   listMembers:z.tuple([text(200)]),
   inviteAssistant:z.tuple([title,z.email().max(254)]),
   removeStaff:z.tuple([id]),
-  listActivity:z.tuple([z.strictObject({who:text(300).optional(),what:text(300).optional()})]),
+  // Admin → Activity: filters and the keyset cursor (lib/activity-page.ts). Dates are UTC days.
+  listActivity:z.tuple([z.strictObject({who:text(300).optional(),what:text(300).optional(),from:z.iso.date().optional(),to:z.iso.date().optional(),cursor:z.string().max(120).optional()})]),
   saveSiteSettings:z.tuple([saveInput.saveSiteSettings]),
   reorder:z.tuple([z.enum(['audio','modules','lessons']),id,id]),
   saveCoachingSettings:z.tuple([saveInput.saveCoachingSettings]),

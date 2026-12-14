@@ -12,6 +12,7 @@ import * as uploads from '../backend/uploads'
 import * as people from '../backend/people'
 import * as settings from '../backend/settings'
 import * as inbox from '../backend/messages'
+import {pageActivity,mockReader,decodeCursor,type ActivityFilters,type ActivityPage} from '../activity-page'
 import type {ActivityEntry,AudioCategory,AudioItem,CoachingSettings,ContactMessage,ContentStatus,CourseModule,Lesson,MemberProfile,Tier} from '../types'
 // Order in every action: role (guard) → owner-only fields (checkFields) → shape (valid) → write named fields only.
 // PLAN.md Sprint 5.5a (D6, D37, D42) — with mocks off every action here is `live`: the same checks run, then the write
@@ -41,7 +42,8 @@ async function liveWorkspace():Promise<Workspace>{
   const [c,ps,access,progress,siteSettings,coaching,messages]=await Promise.all([content.loadContent(),people.loadPeople(),people.loadAccess(),
     owner?people.loadProgress():{},owner?settings.loadSiteSettings():{},settings.loadCoaching(coachingDefaults()),inbox.loadMessages()])
   const {titles,names}=labels(c,ps)
-  const activity=owner?await people.loadActivity(titles,names):[]
+  // The dashboard's recent list; Admin → Activity pages through the log with listActivity.
+  const activity=owner?await people.loadActivity(titles,names,{max:10}):[]
   return {...c,people:ps.filter(p=>owner||p.role==='member'),access,progress,settings:siteSettings,coaching,messages,activity,me:actor()?.member.name||''}
 }
 export const getWorkspace=()=>result(async():Promise<Workspace>=>{
@@ -218,13 +220,15 @@ export const removeStaff=(id:string)=>result(async()=>{
   if(p.role==='owner'&&store.people.filter(x=>x.role==='owner').length<=1)throw new UserError(people.LAST_OWNER)
   p.role='member';log('Team',target)
 },LIVE)
-/** Owner only. Mocks off: public.admin_activity (ids, actions, tables, times; no personal data), put into words here. */
-export const listActivity=(filters:{who?:string;what?:string}={})=>result(async()=>{
-  guard(true);const [f]=valid(args.listActivity,[filters])
-  const match=(a:ActivityEntry)=>(!f.who||a.actorName===f.who)&&(!f.what||a.action===f.what)
-  if(!live())return store.activity.filter(match)
+/** Owner only. One keyset page of Admin → Activity (lib/activity-page.ts): 25 rows, newest first, and the cursor for
+ *  the next page (null at the end). Mocks off: public.admin_activity_page (0015; ids, actions, tables, times, no
+ *  personal data), put into words here. */
+export const listActivity=(filters:ActivityFilters&{cursor?:string}={})=>result(async():Promise<ActivityPage>=>{
+  guard(true);const [{cursor,...f}]=valid(args.listActivity,[filters])
+  if(cursor&&!decodeCursor(cursor))throw new UserError(people.BAD_CURSOR)
+  if(!live())return pageActivity(mockReader(store.activity),f,cursor??null)
   const [c,ps]=await Promise.all([content.loadContent(),people.loadPeople()]),{titles,names}=labels(c,ps)
-  return (await people.loadActivity(titles,names)).filter(match)
+  return pageActivity((before,max)=>people.loadActivity(titles,names,{max,before}),f,cursor??null)
 },LIVE)
 // Role-safe dashboard metrics: purchases for the owner only.
 export const getDashboardStats=()=>result(async()=>{
