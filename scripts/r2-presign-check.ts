@@ -3,9 +3,8 @@
  * Uses the app's own signer (lib/r2.ts) and its env contract, against the images bucket.
  *
  * Run it yourself, with the DEV credentials in .env.local (never PROD):
- *   pnpm dlx tsx --conditions=react-server --env-file=.env.local scripts/r2-presign-check.ts
- * (pnpm 12 stops dlx at tsx's esbuild build step with ERR_PNPM_IGNORED_BUILDS; allowing it is your call:
- *  `pnpm dlx --allow-build=esbuild tsx …`. --conditions=react-server makes `server-only` importable.)
+ *   pnpm dlx --allow-build=esbuild tsx --conditions=react-server --env-file=.env.local scripts/r2-presign-check.ts
+ * (--allow-build=esbuild lets dlx build tsx's esbuild; --conditions=react-server makes `server-only` importable.)
  *
  * It PUTs three small objects to one throwaway key under originals/ (the 1-day lifecycle rule covers it too) and
  * deletes the key at the end. Expected:

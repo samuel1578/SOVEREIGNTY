@@ -83,7 +83,7 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
 - [ ] Agent report reviewed: tag map table, tests pass
 - [ ] 👤 `0013_cache_invalidation.sql` applied in DEV; `select version from private.schema_migrations` shows `0013`
 - [ ] 👤 `REVALIDATE_SECRET` in `.env.local`; `pnpm dev` restarted
-- [ ] 👤 pgTAP test for 0013 passes (rolled-back transaction)
+- [x] 👤 pgTAP test for 0013 passes (rolled-back transaction) — passed in the DEV SQL Editor, 14 Dec 2026
 - ✅ **Combined check 👤:** `update public.tiers set tagline='Cache test '||now()::time where slug='tier-1';` → `pnpm cache:refresh` → `/courses` shows the new tagline with **no restart**, and `/account/library` "Explore the tiers" lists 3 tiers
   - Evidence (agent, 10 Dec, DOM via CDP): `/courses` showed "Cache test 19:58:11.216839" (= DB value) on the first reload, no restart; `/account/library` "Explore the tiers" lists Tier 1 — Foundations, Tier 2 — Deepening, Tier 3 — Sovereignty (sample), links `/courses/tier-1..3`; no non-CSP console errors
 
@@ -185,7 +185,9 @@ Decision still open (4 Dec): **Cal.com's own Stripe payment on the event** (reco
 The client's requirement (4 Dec): she edits **every** text and image herself, on the real page, with a Site → Page → Section → Field stack.
 
 ### 5.6 + 5.7 combined check
-- [ ] 👤 Migration(s) for `media_assets` / `image_slots` applied in DEV; pgTAP passes
+- [x] 👤 Migration(s) for `media_assets` / `image_slots` applied in DEV; pgTAP passes — 0014 applied in DEV; 0014 and 0013 pgTAP passed in the Supabase SQL Editor, 14 Dec 2026
+- [x] 👤 R2 CORS set on both buckets (audio and images) for the site origin — 14 Dec 2026
+- [x] 👤 `scripts/r2-presign-check.ts` against the DEV images bucket: signed PUT 200; one byte more and another Content-Type both 403 `SignatureDoesNotMatch` — 14 Dec 2026 (D53)
 - [ ] Upload a JPEG in Admin → Images → stored in R2 as WebP variants (no original served) → draft saved → **publish page** (owner) → the public page shows it with no restart → it survives a server restart
 - [ ] SVG, oversize and fake-extension files are refused; EXIF stripped
 - [ ] Avatar upload at sign-up and Account persists; another member can't overwrite it
@@ -215,7 +217,7 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 - [ ] PROD: custom SMTP (`accounts@`), **repo email templates pasted**, Site URL `https://resettosovereignty.com`, redirect `https://resettosovereignty.com/**` (no localhost), Google provider if used
 - [ ] PROD Vault secrets for 0013 (`rts_revalidate_url`, `rts_revalidate_secret`)
 - [ ] R2 PROD buckets + scoped token
-- [ ] R2 images bucket **lifecycle rule**: prefix `originals/`, delete objects 1 day after upload (D53). Finalise deletes each original itself; the rule catches the ones it couldn't
+- [x] R2 images bucket **lifecycle rule**: prefix `originals/`, delete objects 1 day after upload (D53). Finalise deletes each original itself; the rule catches the ones it couldn't — set 14 Dec 2026
 - [ ] **Image sweep on hPanel cron (D53)**, every 15 minutes. hPanel cron jobs run in UTC (irrelevant for `*/15`), get **none** of the app's environment variables, and are stopped after 30 minutes. The app sleeps when idle; the POST wakes it, and the script waits up to 60 s. The sweep is safe to repeat, so a missed run is caught by the next one.
   1. **Secret file**, outside the deploy directory (a redeploy must never replace or publish it). Over SSH, in the account's home directory:
      ```sh
