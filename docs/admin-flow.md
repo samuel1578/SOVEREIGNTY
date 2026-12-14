@@ -8,6 +8,8 @@ The mocked steps are not fixed on purpose, apart from the security fixes of 30 N
 
 ## Before every step
 
+- **Navigation (D52, 14 Dec 2026).** Staff always land in `/admin`; member pages send them back there. The admin areas are listed once (`components/admin/nav.tsx`): the sidebar from 1024 px, and below that the header hamburger. The dashboard ends with a card for every area the person can use.
+
 - **Who gets in.** Staff only, after the security code screen (`components/admin/shared.tsx`, `Security`). *Mocked:* the role comes from the `rts-review` cookie and any 6 digits pass (`lib/services/store.ts`, `lib/services/auth.ts`).
 - **Who can do what.** The owner can do everything. An assistant can edit content and approve transcripts of drafts, but cannot publish, change free previews, prices or images, or touch the transcript of live content. Every service checks this again on the server (`guard` in `lib/services/store.ts`). *Works.*
 - **Where it is stored.** Everything lives in server memory (see step 7). *Mocked.*

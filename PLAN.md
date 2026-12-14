@@ -43,7 +43,7 @@
 - **Admin course flow dead-ends.** A lesson created without a file gets `transcriptStatus:'none'`, so it never appears in Transcripts and can never be approved, so it can never be published (`components/admin/courses.tsx:25`, `lib/services/admin.ts:23`). Uploaded files are discarded, and playback always serves `/media/sample-audio.mp3` (`lib/services/audio.ts:13`).
 - **The backend is the critical path.** It waits on client accounts (Stripe, Cal.com, Hostinger Mail, Supabase, R2) and on her answers. That is why Sprint 0.3 sends the blocking questions first.
 
-### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026; updated 10 Dec 2026)
+### 1a. Progress (30 Nov 2026; plan rows added 5 Dec 2026; updated 14 Dec 2026)
 
 **Launch order changed 14 Dec 2026 (D51):** Phase A (Site text editor, live profile name, coming-soon cards) → images (5.6, 5.7) → visual editor (5.7a) → Cal.com (5.13) → Stripe + account deletion (5.11, 5.12, 5.12a) → go-live (5.14).
 
@@ -91,6 +91,9 @@
 | Sprint 5.9a manual transcripts | Done in code (commit 822a646); 0011 applied in DEV | `supabase/migrations/0011_manual_transcripts.sql` |
 | Sprint 5.10 signed playback and progress | Done in code (commit 58db04c), review fixes 07702d8 (D47); 0012 applied in DEV. 👤 playback check with real audio (checklist 1C) | `lib/playback.ts`, `lib/backend/playback.ts`, `supabase/migrations/0012_playback_progress.sql` |
 | Live-mode fixes (10 Dec 2026) | `runtime` exports removed from `/auth/confirm` and `/auth/callback` (not allowed with cacheComponents); `tier_prices` embed names its FK (PGRST201 broke the library and /courses) | `app/auth/*/route.ts`, `lib/backend/catalog.ts`, `tests/catalog-live.test.ts` |
+| Sign-up email fix (14 Dec 2026) | **Done, live.** The Supabase Site URL was `localhost`, so links in sign-up emails pointed to localhost. It is now `https://resettosovereignty.com`. Sign-up now shows a plain error when Supabase refuses to send. Live round trip verified | `lib/services/live-auth.ts`, `tests/auth-live.test.ts`, `docs/TEST-CHECKLIST.md` (Email) |
+| Admin Phase A (D51) | **Done, live (14 Dec 2026)**: PR #2, PR #3. Site text editor (draft, publish, discard), live profile name, coming-soon cards for Images and profile photo. Fix for admin error #441 (null-prototype objects). **Site text edit → publish verified live by 👤** | `components/admin/site-text.tsx`, `app/admin/text/`, `lib/backend/people.ts` (`renameSelf`, `plain`), `lib/services/member.ts`; tests `site-text`, `profile-live`, `plain-objects` |
+| Admin navigation, dashboard and emails (D52) | **Done, live (14 Dec 2026)**: PR #4, verified by 👤. Staff always land in `/admin`. The admin hamburger lists the areas on phones and tablets (sidebar from 1024 px). Dashboard option B with navigation cards. Branded auth emails with header banners | `proxy.ts`, `components/admin/nav.tsx`, `components/admin/dashboard.tsx`, `components/menu/hamburger-menu.tsx`, `scripts/email-templates.mjs`, `public/email/`; tests `proxy-session`, `admin-dashboard-nav` |
 | Sprint 5.7a visual site editor (D39) | Not started; needs 5.4, 5.5b, 5.7 (Gate 4) | Plan: PLAN Sprint 5.7a, D39 |
 | Sprints 5.11, 5.12, 5.12a, 5.13, 5.14 | Not started (Gates 2, 3, 5) | `docs/TEST-CHECKLIST.md` |
 
