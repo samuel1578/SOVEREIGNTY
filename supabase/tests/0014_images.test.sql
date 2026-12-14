@@ -3,12 +3,13 @@
 -- Migration 0014: site images and profile photos (PLAN.md Sprints 5.6 and 5.7, D39, D43, D53).
 -- Proves:
 --   media_assets is readable by its uploader (and site images by the owner), insertable only with the declared
---   columns, never updatable or deletable through the Data API, and capped at 5 open uploads and 20 new rows an
---   hour per person (the database owner and the service role are not capped); cleaned_at is the server's alone; a
+--   columns, never updatable or deletable through the Data API, and capped at 5 open uploads per person and 20 new
+--   rows an hour for a member, 60 for staff (the database owner and the service role are not capped); cleaned_at is the server's alone; a
 --   pending row is claimed once, by its uploader, while in date (RT410 otherwise); slots are written only through
 --   the functions, which are the owner's (D23); a deleted image can be put back only into a slot whose history holds
 --   it (the slot_asset_usable fix: the parameter, not media_assets.slot_key, names the slot); publish_page publishes a
---   page's copy and images in one transaction; an image a slot uses can't be deleted (RT423, keys in DETAIL); the two
+--   page's copy and images in one transaction; an image a slot uses can't be deleted (RT423, keys in DETAIL), and
+--   only the owner deletes, even if image rights are later given to other staff; the two
 --   functions that race take row locks; profiles.avatar_url names only the member's own finished photo at
 --   /img/a/<id>/<width>.webp with a width it was encoded at; image_slots expires the cache (0013).
 -- Run   : in the SQL Editor of the DEV project, after migrations 0000-0014 (the seed is optional).
@@ -17,7 +18,7 @@
 -- ============================================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(122);
+select plan(130);
 
 -- ---------- Fixture (as the database owner; everything is rolled back) -----------------------------------------
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
@@ -431,6 +432,50 @@ set local role service_role;
 select lives_ok($sql$ insert into public.media_assets (purpose, original_name, mime, bytes, created_by)
   values ('avatar', 'svc.jpg', 'image/jpeg', 10, '00000000-0000-4000-a014-000000000006') $sql$,
   'limit: nor is the service role');
+
+-- Owner (staff): the same 5 open uploads, but 60 new rows an hour, not 20.
+reset role;
+insert into public.media_assets (purpose, slot_key, original_name, mime, bytes, created_by)
+  select 'slot', 'rtsTest.about1', 'ownopen' || g || '.jpg', 'image/jpeg', 10, '00000000-0000-4000-a014-000000000001'
+    from generate_series(1, 5 - (select count(*)::int from public.media_assets m where m.created_by = '00000000-0000-4000-a014-000000000001'
+     and ((m.status = 'pending' and m.expires_at > now()) or (m.status = 'processing' and m.claimed_at > now() - interval '15 minutes')))) g;
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a014-000000000001', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select throws_ok($sql$ insert into public.media_assets (purpose, slot_key, original_name, mime, bytes) values ('slot', 'rtsTest.about1', 'x.jpg', 'image/jpeg', 10) $sql$,
+  'P0001', 'Too many uploads are still in progress. Wait for them to finish, then try again.', 'limit: staff get no more than 5 open uploads either');
+reset role;
+update public.media_assets set status = 'failed' where created_by = '00000000-0000-4000-a014-000000000001' and original_name like 'ownopen%';
+insert into public.media_assets (purpose, slot_key, original_name, status, mime, bytes, created_by)
+  select 'slot', 'rtsTest.about1', 'ownold' || g || '.jpg', 'failed', 'image/jpeg', 10, '00000000-0000-4000-a014-000000000001'
+    from generate_series(1, 20 - (select count(*)::int from public.media_assets m where m.created_by = '00000000-0000-4000-a014-000000000001' and m.created_at > now() - interval '1 hour')) g;
+select is((select count(*)::int from public.media_assets m where m.created_by = '00000000-0000-4000-a014-000000000001' and m.created_at > now() - interval '1 hour'), 20, 'limit: the owner has 20 uploads in the last hour');
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a014-000000000001', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select lives_ok($sql$ insert into public.media_assets (purpose, slot_key, original_name, mime, bytes) values ('slot', 'rtsTest.about1', 'x.jpg', 'image/jpeg', 10) $sql$, 'limit: the owner''s 21st upload in an hour is allowed (staff cap is 60)');
+reset role;
+update public.media_assets set status = 'failed' where created_by = '00000000-0000-4000-a014-000000000001' and original_name = 'x.jpg';
+insert into public.media_assets (purpose, slot_key, original_name, status, mime, bytes, created_by)
+  select 'slot', 'rtsTest.about1', 'ownmore' || g || '.jpg', 'failed', 'image/jpeg', 10, '00000000-0000-4000-a014-000000000001'
+    from generate_series(1, 60 - (select count(*)::int from public.media_assets m where m.created_by = '00000000-0000-4000-a014-000000000001' and m.created_at > now() - interval '1 hour')) g;
+select is((select count(*)::int from public.media_assets m where m.created_by = '00000000-0000-4000-a014-000000000001' and m.created_at > now() - interval '1 hour'), 60, 'limit: the owner has 60 uploads in the last hour');
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a014-000000000001', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select throws_ok($sql$ insert into public.media_assets (purpose, slot_key, original_name, mime, bytes) values ('slot', 'rtsTest.about1', 'x.jpg', 'image/jpeg', 10) $sql$,
+  'P0001', 'Too many uploads in the last hour. Please try again later.', 'limit: the owner''s 61st upload in an hour is refused');
+
+-- ---------- 47: delete is the owner's, even if image rights widen -------------------------------------------------
+-- Give every staff member image rights for this test only (rolled back), as answering PLAN.md open question 6 might.
+reset role;
+create or replace function private.can_edit_images()
+returns boolean language sql stable security definer set search_path = '' as $fn$ select private.is_staff() $fn$;
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a014-000000000002', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select lives_ok($sql$ select * from public.admin_image_slots() $sql$, '47: with image rights, the assistant lists the drafts');
+select throws_ok($sql$ select public.delete_image_asset('00000000-0000-4000-c014-0000000000a3') $sql$, '42501',
+  'You don''t have permission to change images.', '47: with image rights, the assistant still cannot delete an image');
+reset role;
+select is((select deleted_at from public.media_assets where id = '00000000-0000-4000-c014-0000000000a3'), null,
+  '47: the image is still there');
 
 -- ---------- 53: cache invalidation (0013) -----------------------------------------------------------------------
 reset role;

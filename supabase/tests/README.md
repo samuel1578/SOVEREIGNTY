@@ -35,8 +35,8 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
    15. `supabase/migrations/0014_images.sql` (Sprints 5.6/5.7, D53): `media_assets` (the pending row is the upload
       ticket; `claim_image_upload`), `image_slots` with draft and published values, `image_slot_revisions`,
       `publish_page` now publishing a page's images too, `trg_20_avatar` on profiles (only `/img/a/<id>/<width>.webp`
-      of the member's own finished photo), `trg_10_limit` (5 open uploads and 20 an hour per person through the Data
-      API) and `media_assets.cleaned_at` (the server's sweep). It needs 0000–0006 and 0013.
+      of the member's own finished photo), `trg_10_limit` (through the Data API: 5 open uploads per person, and 20 new
+      ones an hour for a member or 60 for staff) and `media_assets.cleaned_at` (the server's sweep). It needs 0000–0006 and 0013.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.

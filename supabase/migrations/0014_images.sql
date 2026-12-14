@@ -12,7 +12,8 @@
 --           5. profiles.avatar_url may only name the member's own finished profile photo, at /img/a/<id>/<width>.webp
 --              with a width the photo really has (trg_20_avatar).
 --           6. trg_95_revalidate on image_slots (0013), so an SQL edit expires the public images too.
---           7. trg_10_limit on media_assets: at most 5 open uploads and 20 new ones an hour per person (API roles).
+--           7. trg_10_limit on media_assets: at most 5 open uploads per person, and 20 new ones an hour for a member
+--              or 60 for staff (API roles).
 --           8. media_assets.cleaned_at: set by the server's sweep (lib/backend/image-sweep.ts) once a failed upload's
 --              or a removed profile photo's R2 objects are gone. No API role can write it.
 -- Requires: 0000-0006 and 0013 (private.notify_revalidate). Independent of 0007-0012.
@@ -97,9 +98,9 @@ create policy media_assets_insert on public.media_assets for insert to authentic
 
 -- ---------- Upload limits (API roles) -------------------------------------------------------------------------
 -- A member can insert pending rows straight through the Data API, so the database caps them, whoever calls:
--- 5 open uploads (pending and in date, or processing for under 15 minutes; older ones are the sweep's) and 20 new
--- rows an hour. The app has its own, lower limits in front (lib/rate-limit.ts). The database owner and the service
--- role are not checked. Security invoker on purpose: current_user is the caller's role, and RLS shows the caller
+-- 5 open uploads for everyone (pending and in date, or processing for under 15 minutes; older ones are the sweep's),
+-- and new rows an hour by role: 20 for a member, 60 for staff (private.is_staff(); the app's own staff limit is also
+-- 60, lib/rate-limit.ts imageUpload). The database owner and the service role are not checked. Security invoker on purpose: current_user is the caller's role, and RLS shows the caller
 -- their own rows.
 create or replace function private.limit_media_uploads()
 returns trigger language plpgsql set search_path = '' as $$
@@ -107,6 +108,7 @@ declare
   uid uuid := (select auth.uid());
   open_uploads integer;
   last_hour integer;
+  hourly_cap integer;
 begin
   if current_user not in ('anon', 'authenticated') then
     return new;
@@ -121,7 +123,8 @@ begin
   end if;
   select count(*) into last_hour from public.media_assets m
    where m.created_by = uid and m.created_at > now() - interval '1 hour';
-  if last_hour >= 20 then
+  hourly_cap := case when private.is_staff() then 60 else 20 end;
+  if last_hour >= hourly_cap then
     raise exception 'Too many uploads in the last hour. Please try again later.' using errcode = 'P0001';
   end if;
   return new;
@@ -372,13 +375,17 @@ $$;
 revoke all on function public.admin_image_history(text) from public, anon;
 grant execute on function public.admin_image_history(text) to authenticated;
 
--- Soft delete. Refused while a slot's draft or published value uses the asset; the keys are in DETAIL.
+-- Soft delete. Owner only, checked here as publish_page does (D23), not only through can_edit_images(): widening
+-- image rights later must not widen who can delete. Refused while a slot's draft or published value uses the asset; the keys are in DETAIL.
 -- An asset only in a revision may be deleted: the cleanup job keeps its R2 objects so it can still be restored.
 create or replace function public.delete_image_asset(asset uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare used text;
 begin
   if not private.can_edit_images() then
+    raise exception 'You don''t have permission to change images.' using errcode = '42501';
+  end if;
+  if not private.is_owner() then
     raise exception 'You don''t have permission to change images.' using errcode = '42501';
   end if;
   -- Locked before the references are read: a save_image_draft in flight holds FOR SHARE, so this waits for it.
