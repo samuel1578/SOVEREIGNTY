@@ -161,6 +161,15 @@ describe('drafts and publishing (D39)',()=>{
     expect(fake.calls).toEqual(['user:rpc:publish_page:{"copy_page":"library"}'])
     expect((await as('assistant',()=>media.publishImages('members'))).ok).toBe(false)
   })
+  it('a page whose required text is empty is not published: the refusal names each field, and nothing goes live',async()=>{
+    fake.rpc.admin_site_copy={data:[
+      {key:'home.coaching.cta',draft_value:'  ',published_value:'Book a session',updated_at:'v1'},
+      {key:'home.welcome.secondary',draft_value:'Read on',published_value:null,updated_at:'v1'},
+    ]}
+    const r=await as('owner',()=>media.publishImages('home'))
+    expect(r).toEqual({ok:false,error:'Some required text is empty. Fill it in before publishing.',fieldErrors:{'home.coaching.cta':'This can’t be empty.'}})
+    expect(fake.calls.some(c=>c.includes('publish_page'))).toBe(false)
+  })
   it('the public read is published images only, through the anon client',async()=>{
     fake.rpc.published_images={data:[{key:'page.about',page:'about',asset_id:ID,width:1300,alt:'Her',focal_x:.2,focal_y:.8}]}
     expect(await media.publicSlotImages()).toEqual({'page.about':{src:`/img/${ID}/1300.webp`,alt:'Her',focal:{x:.2,y:.8}}})

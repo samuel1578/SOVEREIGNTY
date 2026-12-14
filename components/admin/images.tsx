@@ -16,6 +16,7 @@ import {useAdmin} from './shared'
 import {useRole} from '../shell'
 import {Dialog,Failure,Missing,SkeletonCard,SkeletonText} from '../states'
 import {USE_MOCKS} from '@/lib/config'
+import {blockingFields,type BlockingField} from '@/lib/copy'
 import {Action} from '../editorial'
 
 // PLAN.md Sprint 4.2 — the owner replaces any site image, section by section.
@@ -54,6 +55,9 @@ type Open={kind:'replace'|'history';key:string}
 function SectionSlots({section}:{section:ImageSection}){
   const {run,confirm,owner}=useAdmin(),pending=section.slots.filter(s=>s.pending).length,[open,O]=useState<Open|null>(null),opener=useRef<HTMLButtonElement|null>(null)
   const show=(kind:Open['kind'],key:string,el:HTMLButtonElement)=>{opener.current=el;O({kind,key})}
+  // A publish the copy rules stop (required text left empty) names each field, with a link to it in Site text.
+  const [blocked,setBlocked]=useState<BlockingField[]>([])
+  const publish=()=>run(async()=>{const r=await attempt(()=>api.publishImages(section.key));setBlocked(r.ok?[]:blockingFields(r.fieldErrors));return r},'Published. The website now shows the new images.')
   const close=()=>{O(null);requestAnimationFrame(()=>opener.current?.focus())}
   const at=section.slots.find(s=>s.def.key===open?.key)
   return <>
@@ -77,8 +81,12 @@ function SectionSlots({section}:{section:ImageSection}){
     {!USE_MOCKS&&<div className="publish-bar" role="region" aria-label="Publish">
       <p>{pending?`${pending} unpublished image change${pending===1?'':'s'} in ${section.label}.`:'No unpublished changes. The website shows these images.'}</p>
       {pending>0&&<div className="actions">{owner
-        ?<button type="button" className="pill" onClick={()=>confirm(`Publish the ${section.label} page? Its unpublished text changes go live too.`,'Publish page',()=>run(()=>attempt(()=>api.publishImages(section.key)),'Published. The website now shows the new images.'))}>Publish page</button>
+        ?<button type="button" className="pill" onClick={()=>confirm(`Publish the ${section.label} page? Its unpublished text changes go live too.`,'Publish page',publish)}>Publish page</button>
         :<p className="fine">The owner publishes these changes.</p>}</div>}
+      {blocked.length>0&&<div className="publish-blocked" role="alert">
+        <p>The page wasn&rsquo;t published. Fix this text in Site text first:</p>
+        <ul>{blocked.map(b=><li key={b.key}><Link href={b.href}>{b.label}</Link> <span className="fine">({b.section})</span>: {b.why}</li>)}</ul>
+      </div>}
     </div>}
     {at&&open?.kind==='replace'&&<Replace slot={at} close={close}/>}
     {at&&open?.kind==='history'&&<History slot={at} close={close}/>}
@@ -226,8 +234,11 @@ function FocalPicker({url,focal,change,disabled}:{url:string;focal:FocalPoint;ch
 }
 
 function History({slot:{def},close}:{slot:ImageSlotView;close:()=>void}){
-  const {run}=useAdmin(),[busy,B]=useState(false),[msg,M]=useState('')
+  const {run,owner}=useAdmin(),[busy,B]=useState(false),[msg,M]=useState('')
   const {data,error,mutate}=useSWR(['image-history',def.key],()=>read(api.listSlotHistory(def.key)))
+  // Delete asks first, inside this dialog: focus moves to the confirm button, and back to the row's Delete on cancel.
+  const [asking,setAsking]=useState<SlotHistoryEntry|null>(null),opener=useRef<HTMLButtonElement|null>(null),yes=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(asking)yes.current?.focus()},[asking])
   async function use(h:SlotHistoryEntry){
     B(true);M('')
     let failed=''
@@ -235,12 +246,31 @@ function History({slot:{def},close}:{slot:ImageSlotView;close:()=>void}){
     B(false)
     if(ok)close();else M(failed)
   }
+  function ask(h:SlotHistoryEntry,el:HTMLButtonElement){opener.current=el;M('');setAsking(h)}
+  function cancel(){setAsking(null);requestAnimationFrame(()=>opener.current?.focus())}
+  async function remove(h:SlotHistoryEntry){
+    B(true);M('')
+    let failed=''
+    // in-use (RT423) carries the slots' labels; any other failure gets its plain message.
+    const ok=await run(async()=>{const r=await attempt(()=>api.deleteAsset(h.assetId));if(r.ok)return r;failed=explain(r,def);return{...r,error:failed}},'Image deleted.')
+    B(false);setAsking(null)
+    if(ok){await mutate();requestAnimationFrame(()=>document.querySelector<HTMLElement>('dialog.dialog[open] button')?.focus())}
+    else{M(failed);requestAnimationFrame(()=>opener.current?.focus())}
+  }
   return <Dialog title={`History of ${def.label}`} close={close} closeLabel="Close">
     {error?(isImageError(error.message)?<p>{imageErrorMessage(error.message)}</p>:<Failure retry={()=>void mutate()}/>):!data?<SkeletonText/>:!data.length?<p>No previous images yet.</p>:
       <ul className="image-history">{data.map(h=><li key={h.assetId}>
         <span className="content-thumb"><Image src={h.src} alt={h.alt} fill sizes="72px" style={focalStyle(h.focal)}/></span>
         <div className="content-main"><span className="image-name">{h.originalName}</span><small>{new Date(h.assignedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · {h.assignedBy}</small></div>
         <button type="button" className="outline compact" disabled={busy} onClick={()=>void use(h)}>Use this one<span className="sr-only">: {h.originalName}</span></button>
+        {owner&&<button type="button" className="textlink" disabled={busy} aria-expanded={asking?.assetId===h.assetId} onClick={e=>ask(h,e.currentTarget)}>Delete<span className="sr-only">: {h.originalName}</span></button>}
+        {asking?.assetId===h.assetId&&<div className="image-confirm" role="group" aria-label={`Delete ${h.originalName}`}>
+          <p>Delete {h.originalName} for good? It can&rsquo;t be used again.</p>
+          <div className="actions">
+            <button ref={yes} type="button" className="pill" disabled={busy} aria-busy={busy} onClick={()=>void remove(h)}>{busy?'Deleting…':'Delete image'}</button>
+            <button type="button" className="textlink" disabled={busy} onClick={cancel}>Keep it</button>
+          </div>
+        </div>}
       </li>)}</ul>}
     <p role="alert">{msg}</p>
   </Dialog>

@@ -62,4 +62,13 @@ describe('Site text',()=>{
     expect(screen.queryByRole('button',{name:'Publish page'})).toBeNull()
     expect(screen.queryByRole('button',{name:'Discard'})).toBeNull()
   })
+  it('each field has the id a refused publish links to, and a link with it lands on the field',async()=>{
+    history.replaceState(null,'','/admin/text/home#copy-home-hero-title')
+    try{
+      ui(true,<SiteText page="home"/>)
+      const box=await screen.findByRole('textbox')
+      expect(box.id).toBe('copy-home-hero-title')
+      await waitFor(()=>expect(document.activeElement).toBe(box))
+    }finally{history.replaceState(null,'','/')}
+  })
 })
