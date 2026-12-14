@@ -104,6 +104,18 @@ describe('startSignUp (mocks off)',()=>{
     expect(Object.keys(existing.ok?existing.data:{})).toEqual(Object.keys(fresh.ok?fresh.data:{}))
     expect(existing.ok&&fresh.ok).toBe(true)
   })
+  // Live test, 14 Dec 2026: a refused send still showed "Check your email". Every address gets an email on sign-up,
+  // so saying it wasn't sent tells nothing about whether an account exists (F-20 holds). Sign-in keeps the same reply.
+  it('Supabase\'s email limit is a plain error, not a false "Check your email"',async()=>{
+    sb.otp.mockResolvedValue({data:{},error:authError(429,'over_email_send_rate_limit')})
+    expect(await go('sam@example.org')).toEqual({ok:false,error:"We couldn't send your email just now. Please wait a few minutes and try again."})
+  })
+  it('any other refused send is an error with a reference',async()=>{
+    sb.otp.mockResolvedValue({data:{},error:authError(400,'email_address_invalid')})
+    const r=await go('sam@example.org')
+    expect(r.ok).toBe(false)
+    if(!r.ok)expect(r.error).toMatch(/Reference [0-9a-f]{8}/)
+  })
 })
 
 describe('session and roles (mocks off)',()=>{

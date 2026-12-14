@@ -3,6 +3,7 @@ import type {AuthError} from '@supabase/supabase-js'
 import {userClient} from '../supabase/server'
 import {SITE_URL} from '../config'
 import {logError} from '../log'
+import {UserError} from './errors'
 import type {MemberProfile,Role} from '../types'
 import {isStaffRole,staffSessionFresh} from '../staff-session'
 
@@ -24,7 +25,14 @@ export async function sendLink(email:string,o:{create:boolean;next:string;data?:
   const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:o.create,emailRedirectTo:confirmUrl(o.next),...(o.data&&{data:o.data})}})
   if(!error)return
   if(serverFault(error))throw error
-  if(!ROUTINE.has(error.code??''))logError('auth.link',error)
+  if(ROUTINE.has(error.code??''))return
+  // Sign-up emails every address, so a refused send says nothing about whether an account exists (F-20 holds):
+  // tell the person instead of showing "Check your email" for an email that never went. Sign-in keeps one reply.
+  if(o.create){
+    if(error.status===429||/rate_limit/.test(error.code??''))throw new UserError("We couldn't send your email just now. Please wait a few minutes and try again.")
+    throw error
+  }
+  logError('auth.link',error)
 }
 
 export const PROFILE_COLUMNS='id,email,full_name,preferred_name,role,created_at,avatar_url,country,age_range,brought_you,practice,heard_from,notes,marketing'
