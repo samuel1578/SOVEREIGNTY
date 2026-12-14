@@ -40,8 +40,12 @@ select ok(exists (
   format('%s: after insert, update or delete, for each statement, calls notify_revalidate', w.name))
 from rts_watched w order by w.name;
 
-select is((select count(*)::int from pg_trigger where tgname = 'trg_95_revalidate'), 7,
-  'only the seven watched tables have the trigger');
+-- 0014 adds image_slots to the watched tables (D53); this file also runs before 0014 is applied.
+select is((select array_agg(c.relname::text order by c.relname) from pg_trigger g join pg_class c on c.oid = g.tgrelid
+            where g.tgname = 'trg_95_revalidate'),
+  (select array_agg(n order by n) from (select name from rts_watched
+     union all select 'image_slots' where to_regclass('public.image_slots') is not null) t(n)),
+  'only the seven watched tables (and image_slots, once 0014 is applied) have the trigger');
 
 -- ---------- pg_net and a write -------------------------------------------------------------------------------------
 select ok(to_regprocedure('net.http_post(text, jsonb, jsonb, jsonb, integer)') is not null, 'pg_net is installed');
