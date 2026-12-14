@@ -990,3 +990,10 @@ main>.failure{width:calc(100% - 32px);max-width:68ch;margin:48px auto}
 body:has(.admin-layout) footer{display:none}
 /* Settings on phones: fields never run past the screen edge. */
 .admin-main .form-stack{min-width:0}.admin-main .form-stack :is(input,textarea,select){max-width:100%;min-width:0;box-sizing:border-box}
+/* Desktop admin: the sidebar stays under the site header with its own scroll; the content scrolls the page.
+   97px = the 96px header row plus its 1px border. Below 1024px the sidebar is hidden (stacked layout, above). */
+@media(min-width:1024px){
+  .admin-layout{align-items:start}
+  .admin-side{position:sticky;top:97px;height:calc(100vh - 97px);height:calc(100dvh - 97px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
+  .admin-side nav{position:static}
+}
