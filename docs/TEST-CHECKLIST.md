@@ -1,6 +1,6 @@
 # Reset to Sovereignty — Launch Checklist
 
-**Status as of 10 Dec 2026.** Environment: local (`DEPLOY_TARGET=local`, mocks and review off) against Supabase **DEV**.
+**Status as of 14 Dec 2026** (order since D51: Phase A → images → visual editor → Cal.com → Stripe → go-live; see PLAN.md §1a). Environment: local (`DEPLOY_TARGET=local`, mocks and review off) against Supabase **DEV**.
 **Source of truth for sprints:** `PLAN.md` §1a and §3 Phase 5. **Decision for this order:** `docs/DECISIONS.md` D49.
 
 **Order of work (D49):**
@@ -63,7 +63,7 @@ Gate 1 prompt **Phase 0** commits these on branch `gate-1`:
 
 ## 2. Notes and lessons (keep for handover)
 
-- **Supabase email templates must be the repo ones** (`supabase/templates/*.html`), pasted into **every** Supabase project. Supabase's defaults send links that `/auth/confirm` rejects (it shows "expired").
+- **Supabase email templates must be the repo ones** (`supabase/templates/*.html`), pasted into **every** Supabase project. Supabase's defaults send links that `/auth/confirm` rejects (it shows "expired"). The templates are generated: edit `scripts/email-templates.mjs`, run `node scripts/email-templates.mjs`, then paste again. Their header images load from the live site (`/email/*.jpg`, JPEG because Outlook can't show WebP; the WebP originals are in `public/headers/`). The branded templates (D52) are pasted in PROD and verified by 👤 on 14 Dec 2026.
 - **Links go to the signup address, not `accounts@`.** `accounts@` is the sender only.
 - **Never edit catalogue content with SQL in production.** Use the admin (it calls `updateTag`). After 0013, SQL edits invalidate too, but the admin is the supported path.
 - **Email limits are per mailbox.** The free trial is 100/day; paid Business Starter is 1,000/day. DEV and PROD share the mailboxes, so their limits are shared. Before launch, add a `dev@` mailbox for DEV Supabase.
@@ -110,9 +110,13 @@ Run with the **Gate 1 agent prompt** (phases 0–4, with stop points). 👤 item
   - Evidence (agent, 10 Dec, files placed with the service role, not the admin): Tier 1 lesson played, position saved at 19 s and shown as resume 00:19 after reload, free track `audio-trial-1` played signed out, Tier 2 lesson refused. The admin upload screen above is still 👤. Paths and checks: `docs/reports/gate1-phase4-prep-2026-12-10.md`
 
 ### 1D. Staff / admin minimum (coaching settings live in admin, so this comes before Cal)
-- [ ] 👤 Promote a **separate** staff email (not the debug-port member): `update public.profiles set role='owner' where email='…';`
+- [x] 👤 Promote a **separate** staff email (not the debug-port member): `update public.profiles set role='owner' where email='…';`
+  - Evidence: done 14 Dec 2026 in PROD (service role); the owner account opens `/admin`
 - **Combined check 👤:** magic link → `/admin` opens → **new-device alert email arrives from `alerts@`** (this proves `lib/email` + `alerts@` SMTP + `note_staff_device`) → a member opening `/admin` gets `/staff-only`
-- [ ] 👤 Edit one page's copy in admin → publish → the public page updates (`updateTag`)
+- [x] 👤 Edit one page's copy in admin → publish → the public page updates (`updateTag`)
+  - Evidence: Admin → Site text, verified live by 👤 on 14 Dec 2026 (D51)
+- [x] 👤 Staff are always sent to admin: `/account` and `/account/library` go to `/admin` (D52). Verified live 14 Dec 2026
+- [x] 👤 Admin menu on phone and tablet: the header hamburger lists the admin areas; the desktop sidebar shows from 1024 px (D52). Verified live 14 Dec 2026
 - [ ] 👤 Set a tier price in admin (owner only) → `/courses` shows the new price
 - ⏸ Assistant role, team management, activity log: covered in Gate 4 with the editor
 
