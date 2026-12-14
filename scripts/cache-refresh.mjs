@@ -7,7 +7,7 @@ import {createHmac} from 'node:crypto'
 import {existsSync, readFileSync} from 'node:fs'
 
 /** The same list as REVALIDATE_TABLES in lib/revalidate.ts (tests/revalidate.test.ts keeps the two in step). */
-const TABLES = ['tiers', 'tier_prices', 'course_modules', 'lessons', 'audio_categories', 'audio_tracks', 'site_copy']
+const TABLES = ['tiers', 'tier_prices', 'course_modules', 'lessons', 'audio_categories', 'audio_tracks', 'site_copy', 'image_slots']
 
 const local = existsSync('.env.local') ? readFileSync('.env.local', 'utf8').split(/\r?\n/) : []
 function read(name) {
