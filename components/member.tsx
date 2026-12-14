@@ -9,7 +9,7 @@ import type {AudioItem,Lesson} from '@/lib/types'
 import {USE_MOCKS} from '@/lib/config'
 import {useCopy} from './copy-context'
 import {signOut} from '@/app/actions/auth'
-import {getEntitlement,updateProfile,deleteAccount} from '@/app/actions/member'
+import {getEntitlement,deleteAccount} from '@/app/actions/member'
 import {listAudio} from '@/app/actions/audio'
 import type {ContinueListening} from '@/lib/types'
 import {getLesson} from '@/app/actions/courses'
@@ -24,9 +24,8 @@ import {tierSlot,type SlotKey} from '@/lib/home-media'
 import {SlotImage,useImages} from './slot-image'
 import {usePlayer} from './player'
 import {useMedia,useThemePreference,useTextSize,useKnownRole,TEXT_SIZES,type Theme,type TextSize} from './hooks'
-import {Avatar,PhotoPicker} from './profile'
-import {updateAvatar} from '@/app/actions/onboarding'
-import {uploadAvatar} from '@/lib/avatar-upload'
+import {Avatar} from './profile'
+import {ProfileEditor} from './profile-editor'
 
 /** First name, unless the name is still a `[PLACEHOLDER]`. */
 const firstName=(name?:string)=>!name?'there':name.startsWith('[')?name:name.split(' ')[0]
@@ -186,7 +185,7 @@ const ACCOUNT_NAV=[['profile','Profile'],['purchases','Purchases'],['preferences
 const TEXT_LABELS:Record<TextSize,string>={standard:'Standard',large:'Large',xlarge:'Larger'}
 
 export function Account(){
-  const role=useRole(),router=useRouter(),[msg,setMsg]=useState(''),[modal,setModal]=useState(false),[confirm,setConfirm]=useState(''),[photoBusy,setPhotoBusy]=useState(false)
+  const role=useRole(),router=useRouter(),[msg,setMsg]=useState(''),[modal,setModal]=useState(false),[confirm,setConfirm]=useState('')
   const {theme,choose:chooseTheme}=useThemePreference(),{size,choose:chooseSize}=useTextSize()
   // Gate 1 B1 — one action for the page, once the identity is known.
   const known=useKnownRole(),{data,error,mutate}=useSWR(known===null||known==='visitor'?null:['account-page',known],()=>read(accountPage()))
@@ -196,8 +195,6 @@ export function Account(){
   const {session:s,purchases:bills,tiers}=data
   if(!s)return <SignedOut/>
   const leave=()=>{window.dispatchEvent(new Event('rts-role'));void refresh(()=>true);router.push('/')}
-  // Mocks off a new photo goes to R2 through the image upload path (D43); removing one clears the profile's address.
-  const savePhoto=async(v:string|null)=>{setPhotoBusy(true);const r=v&&!USE_MOCKS?await uploadAvatar(v):await updateAvatar(v);setPhotoBusy(false);setMsg(r.ok?(v?'Photo saved.':'Photo removed.'):r.error);if(r.ok)void mutate()}
   // Purchase lines are "[Tier name] · £[amount] · [date]"; match the tier for its photo.
   const tierFor=(line:string)=>tiers.find(t=>line.startsWith(t.name)||line.includes(t.label))
   return <>
@@ -206,12 +203,7 @@ export function Account(){
       <nav className="account-nav" aria-label="Account sections">{ACCOUNT_NAV.map(([id,label])=><a key={id} href={'#'+id} className={id==='delete'?'danger-link':undefined}>{label}</a>)}</nav>
       <div>
         <section className="account-panel" id="profile" aria-labelledby="profile-h"><h2 id="profile-h">Profile</h2><p className="fine">How you appear around the site.</p>
-          <div id="photo"><PhotoPicker value={s.avatarUrl} name={s.name} busy={photoBusy} onChange={savePhoto}/></div>
-          <form key={role} className="form-stack account-form" onSubmit={async e=>{e.preventDefault();const r=await updateProfile(String(new FormData(e.currentTarget).get('name')));setMsg(r.ok?'Saved.':r.error);if(r.ok)void refresh(()=>true)}}>
-            <label>Name<input name="name" defaultValue={s.name} required/></label>
-            <label>Email<input readOnly value={s.email}/><small className="fine">Your sign-in email can&apos;t be changed here.</small></label>
-            <button className="pill">Save changes</button><span role="status">{msg}</span>
-          </form></section>
+          <ProfileEditor session={s} onPhoto={()=>void mutate()} msg={msg} setMsg={setMsg} formKey={role}/></section>
         <section className="account-panel" id="purchases" aria-labelledby="purchases-h"><h2 id="purchases-h">Purchases</h2><p className="fine">Each tier is a one-time purchase with lifetime access.</p>
           {bills.length?<ul className="purchases">{bills.map(x=>{const t=tierFor(x);return <li key={x}>
             <span className="purchase-art">{t&&<SlotImage slot={tierSlot(t.key)} alt="" fill sizes="64px"/>}</span><Plain s={x}/></li>})}</ul>:<p>No purchases yet.</p>}</section>
