@@ -41,6 +41,12 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
       `private.audit_log (created_at desc, id desc)`, replacing 0003's `audit_log_created_idx`, and
       `public.admin_activity_page(max_rows, before_at, before_id)`, keyset pages newest first, owner only. 0008's
       `admin_activity` stays. It needs 0000–0008.
+   17. `supabase/migrations/0016_audio_files.sql` (Courses rework, D54): `public.audio_files` (the library of verified
+      audio objects; staff read, the server writes), `audio_file_id` on `lessons` and `audio_tracks` (not unique: one
+      file, many items) with the backfill, `trg_20_audio_file` (replaces 0010's `trg_20_r2_key`; `r2_key` follows the
+      file until 0017), `guard_content` with `audio_file_id` owner-only on live rows, playback through the file,
+      `public.admin_audio_files(search, before_at, before_id, max_rows)` and `public.record_audio_file(ticket, …)`.
+      It needs 0000–0005, 0010, 0012 and 0013.
 
    Since 5.5b, 0002–0004 no longer create `public.pages`. On a database built before 5.5b, run 0006 to remove it;
    re-running 0002–0004 afterwards does not bring it back.
@@ -63,6 +69,9 @@ Run by hand in the **DEV** project's SQL Editor (Supabase dashboard → SQL Edit
        history holds it) fails on the first version of 0014, whose `slot_asset_usable` read `media_assets.slot_key`
        instead of its parameter.
    15. `0015_activity_keyset.test.sql`: 16 tests (needs 0015)
+   16. `0016_audio_files.test.sql`: 67 tests (needs 0016). After 0016, case 29 of `0010_audio_uploads.test.sql` ("r2_key
+       is unique on lessons and on audio_tracks") fails by design: 0016 drops those unique indexes so one file can serve
+       several items (D54). Its other 29 cases still pass, because a key written directly keeps 0010's rule.
 
 ## What "all pass" looks like
 
@@ -75,7 +84,7 @@ and the pgtap extension, if the file had to create it.
   and read the `ok` / `not ok` lines. The SQL Editor shows only the last statement's result, so for the full TAP
   output run the file with psql against DEV instead: `psql "<DEV connection string>" -f file.sql`.
 - **Error before any test:** a migration is missing. Files 0001–0005 expect 0000–0005; 0007's file also expects 0007; 0008's expects 0007 and 0008;
-  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012; 0013's expects 0013; 0014's expects 0013 and 0014. Check `select * from private.schema_migrations`.
+  0006's expects 0006; 0009's expects 0009; 0010's expects 0010; 0011's expects 0011; 0012's expects 0012; 0013's expects 0013; 0014's expects 0013 and 0014; 0016's expects 0016. Check `select * from private.schema_migrations`.
 
 ## How the tests act as a user
 
