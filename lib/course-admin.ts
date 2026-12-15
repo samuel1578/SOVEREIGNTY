@@ -44,6 +44,8 @@ export function moduleFlags(m:Pick<CourseModule,'status'>,lessons:readonly Cours
 }
 
 const TRANSCRIPT:Record<string,string>={none:'No transcript yet',processing:'Transcript processing',draft:'Transcript to review',approved:'Transcript approved',failed:'Transcript failed'}
+/** The transcript's state in words, as the lesson editor and list show it. */
+export const transcriptText=(status:string)=>TRANSCRIPT[status]??TRANSCRIPT.none
 /** One line under a lesson in the module's list: its audio, then its transcript. */
 export function lessonLine(l:Pick<Lesson,'audioFileId'|'durationSeconds'|'transcriptStatus'>){
   return `${hasAudio(l)?`Audio · ${formatDuration(l.durationSeconds)}`:'Needs audio'} · ${TRANSCRIPT[l.transcriptStatus]??TRANSCRIPT.none}`

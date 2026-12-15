@@ -107,10 +107,11 @@ export function AudioAdmin({id}:{id?:string}){
 
 export function PublishBlockers({item}:{item:AudioItem|Lesson}){
   const lesson='moduleId' in item
-  const here=lesson?'/admin/courses/'+item.tierId:'/admin/audio/'+item.id
+  const here=lesson?`/admin/courses/${item.tierId}/${item.moduleId}`:'/admin/audio/'+item.id
   const needs:{key:string;node:React.ReactNode}[]=[]
   if(!item.title.trim())needs.push({key:'title',node:<Link href={here}>Add a title</Link>})
-  if(lesson&&item.durationSeconds<=0)needs.push({key:'audio',node:<Link href={here}>Add audio</Link>})
+  // D54 — a lesson has audio when it points at a library file.
+  if(lesson&&!item.audioFileId)needs.push({key:'audio',node:<Link href={here}>Add audio</Link>})
   if(item.transcriptStatus!=='approved')needs.push({key:'transcript',node:<Link href={'/admin/transcripts/'+item.id}>Approve the transcript</Link>})
   if(!needs.length)return null
   return <p className="fine">Before publishing: {needs.map((n,i)=><span key={n.key}>{i?' \u00b7 ':''}{n.node}</span>)}</p>
