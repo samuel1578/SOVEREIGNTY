@@ -90,7 +90,6 @@ export function Library(){
       <div className="wrap photo-hero-in dash-hero-in">
         <Avatar src={s?.avatarUrl} name={s?.name} size={88} label={s?.avatarUrl?'Your profile photo':undefined}/>
         <div><small className="eyebrow">My library</small><h1><Plain s={`Good ${partOfDay()}, ${greet(s)}.`}/></h1>
-          <p>{owned.length?'Welcome back. Your next lesson is waiting whenever you are.':'Welcome. This is your quiet corner, and it fills up as you listen.'}</p>
           {!s?.avatarUrl&&<Link className="hero-link" href="/account#profile">Add a profile photo</Link>}</div>
       </div>
     </section>
