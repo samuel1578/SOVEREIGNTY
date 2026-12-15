@@ -1068,3 +1068,7 @@ body:has(.admin-layout) footer{display:none}
 .admin-main .file-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:end;gap:8px 14px}
 .admin-main .textlink.danger{color:var(--danger)}
 @media(max-width:767px){.admin-main .file-actions{justify-content:start}}
+/* Sign-in by code (a mail app's own browser opened the link): a large, spaced input with a 44px+ target. */
+.auth .email-code{display:grid;gap:14px;margin:8px 0 16px}.auth .email-code form{display:grid;gap:8px}
+.auth .code-input{min-height:56px;font-size:26px;letter-spacing:.35em;font-variant-numeric:tabular-nums;text-align:center;padding-inline:12px}
+.auth .email-code small{color:var(--ink-muted)}

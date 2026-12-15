@@ -8,6 +8,7 @@ import {withRequest} from '@/lib/services/request'
 export async function switchIdentity(...args:Parameters<typeof svc.switchIdentity>){return withRequest(()=>svc.switchIdentity(...args))}
 export async function getSession(...args:Parameters<typeof svc.getSession>){return withRequest(()=>svc.getSession(...args))}
 export async function sendMagicLink(...args:Parameters<typeof svc.sendMagicLink>){return withRequest(()=>svc.sendMagicLink(...args))}
+export async function verifyEmailCode(...args:Parameters<typeof svc.verifyEmailCode>){return withRequest(()=>svc.verifyEmailCode(...args))}
 export async function signInWithGoogle(...args:Parameters<typeof svc.signInWithGoogle>){return withRequest(()=>svc.signInWithGoogle(...args))}
 export async function signOut(...args:Parameters<typeof svc.signOut>){return withRequest(()=>svc.signOut(...args))}
 export async function requireRole(...args:Parameters<typeof svc.requireRole>){return withRequest(()=>svc.requireRole(...args))}

@@ -21,6 +21,9 @@ export const LIMITS={
   /** Sign-in links (Sprint 5.3): per address, then per email. The 6th request in a few minutes is refused. */
   signIn:{max:5,windowMs:10*60_000},
   signInEmail:{max:5,windowMs:60*60_000},
+  /** Sign-in codes: attempts per address, then per email, on top of Supabase's own limits. */
+  signInCode:{max:20,windowMs:15*60_000},
+  signInCodeEmail:{max:5,windowMs:15*60_000},
   contact:{max:5,windowMs:60*60_000},
   contactEmail:{max:5,windowMs:60*60_000},
   progress:{max:60,windowMs:60_000},
@@ -93,7 +96,7 @@ export async function limit(name:LimitName,parts:readonly string[]){if(!(await a
 
 /** Sign-up, sign-in and contact: always per email; also per client address when there is one. With no address there is no
  *  shared "unknown" count: the email alone decides. */
-export async function limitCaller(name:'signUp'|'signIn'|'contact',email:string,address:string|undefined){
+export async function limitCaller(name:'signUp'|'signIn'|'signInCode'|'contact',email:string,address:string|undefined){
   const byEmail=allowed(`${name}Email`,[normalEmail(email)])
   const byAddress=address?allowed(name,[address]):Promise.resolve(true)
   const [a,b]=await Promise.all([byEmail,byAddress])

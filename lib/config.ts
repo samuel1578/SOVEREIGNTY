@@ -10,6 +10,13 @@ export const REVIEW=USE_MOCKS&&process.env.NEXT_PUBLIC_REVIEW==='1'
 // Sprint 5.3 — Google sign-in is offered only once the owner has created the Google OAuth client and enabled the
 // provider in Supabase (PLAN.md §1a, 👤). Until then the button is hidden with mocks off.
 export const GOOGLE_SIGN_IN=process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN==='true'
+const int=(v:string|undefined,min:number,max:number,fallback:number)=>{const n=Number(v);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback}
+/** The sign-in code's length: Supabase → Authentication → Sign In / Providers → Email → "Email OTP Length" (6–10).
+ *  Set NEXT_PUBLIC_AUTH_OTP_LENGTH to the same number; 6 (Supabase's default) when unset. */
+export const OTP_LENGTH=int(process.env.NEXT_PUBLIC_AUTH_OTP_LENGTH,6,10,6)
+/** How long Resend waits: Supabase's minimum interval between emails to one address (Authentication → Rate Limits;
+ *  60 s by default). Set NEXT_PUBLIC_AUTH_RESEND_SECONDS if the project's differs. */
+export const RESEND_SECONDS=int(process.env.NEXT_PUBLIC_AUTH_RESEND_SECONDS,10,3600,60)
 export const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL||'http://localhost:3000').replace(/\/+$/,'')
 // D5 (PLAN.md) — only the owner changes site images until the client decides otherwise.
 export const ASSISTANT_CAN_EDIT_IMAGES:boolean=false

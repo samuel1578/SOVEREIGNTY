@@ -3,7 +3,10 @@ import type {AuthError} from '@supabase/supabase-js'
 import {userClient} from '../supabase/server'
 import {SITE_URL} from '../config'
 import {logError} from '../log'
+import {headers} from 'next/headers'
 import {UserError} from './errors'
+import {copy} from '../copy'
+import {noteStaffSignIn} from './staff-signin'
 import type {MemberProfile,Role} from '../types'
 import {isStaffRole,staffSessionFresh} from '../staff-session'
 
@@ -33,6 +36,24 @@ export async function sendLink(email:string,o:{create:boolean;next:string;data?:
     throw error
   }
   logError('auth.link',error)
+}
+
+/** Supabase answers a wrong, expired or used code (and an address with no account) the same way, so the person gets
+ *  one sentence for all of them (F-20). */
+export const CODE_REFUSED="That code isn't right, or it has expired. Check it, or send a new code."
+/** Signs in with the code from the email (the same email as the link). verifyOtp sets the session cookies on this
+ *  response, as /auth/confirm does for the link; then the staff device note, which never throws. */
+export async function verifyCode(email:string,token:string){
+  const supabase=await userClient()
+  const {data,error}=await supabase.auth.verifyOtp({email,token,type:'email'})
+  if(error){
+    if(error.status===429||/rate_limit/.test(error.code??''))throw new UserError(copy('error.tooMany'))
+    if(serverFault(error))throw error
+    throw new UserError(CODE_REFUSED)
+  }
+  let h:Headers
+  try{h=new Headers(await headers())}catch{h=new Headers()}
+  await noteStaffSignIn(supabase,data.user,h)
 }
 
 export const PROFILE_COLUMNS='id,email,full_name,preferred_name,role,created_at,avatar_url,country,age_range,brought_you,practice,heard_from,notes,marketing'

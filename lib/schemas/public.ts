@@ -26,6 +26,7 @@ export const publicArgs={
   // auth
   switchIdentity:z.tuple([identity]),
   sendMagicLink:z.tuple([text(320),text(2048).optional()]),
+  verifyEmailCode:z.tuple([text(320),text(40),text(2048).optional()]),
   signInWithGoogle:z.tuple([text(2048).optional()]),
   requireRole:z.tuple([z.array(role).max(4)]),
   // onboarding

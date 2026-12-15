@@ -31,6 +31,7 @@ const message={name:'Sam',email:'sam@example.org',topic:TOPICS[0],message:'Hello
 const rows:Record<keyof typeof publicArgs,Row>={
   switchIdentity:{fn:auth.switchIdentity,ok:['member'],wrongType:[42],oversized:['u-'+long(5000)]},
   sendMagicLink:{fn:auth.sendMagicLink,ok:['a@b.co','/account/library'],wrongType:[{email:'a@b.co'}],oversized:[long(400)+'@b.co']},
+  verifyEmailCode:{fn:auth.verifyEmailCode,ok:['a@b.co','123456','/account/library'],wrongType:['a@b.co',123456],oversized:['a@b.co','1'.repeat(60)]},
   signInWithGoogle:{fn:auth.signInWithGoogle,ok:['/account/library'],wrongType:[7],oversized:['/'+long(3000)]},
   requireRole:{fn:auth.requireRole,ok:[['owner']],wrongType:['owner'],oversized:[['owner','owner','owner','owner','owner']]},
   startSignUp:{fn:onboarding.startSignUp,ok:[signUp],wrongType:[{...signUp,terms:'yes'}],oversized:[{...signUp,name:long(501)}],unknownField:[{...signUp,role:'owner'}]},

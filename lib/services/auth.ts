@@ -8,10 +8,10 @@ import {valid} from './fields'
 import {publicArgs as args} from '../schemas/public'
 import {copy} from '../copy'
 import {limitCaller,normalEmail} from '../rate-limit'
-import {GOOGLE_SIGN_IN} from '../config'
+import {GOOGLE_SIGN_IN,OTP_LENGTH} from '../config'
 import {userClient} from '../supabase/server'
 import {AUTH_HINT} from '../supabase/proxy'
-import {sendLink,liveMember,liveActor,liveSignOut,callbackUrl} from './live-auth'
+import {sendLink,verifyCode,liveMember,liveActor,liveSignOut,callbackUrl,CODE_REFUSED} from './live-auth'
 import {isStaffRole} from '../staff-session'
 // Sprint 5.3 — services marked `{live:true}` also run with mocks off, against Supabase Auth (lib/services/live-auth.ts).
 // switchIdentity is mock-only and refused with mocks off. There is no MFA (D33): Sprint 5.4 removed the security code.
@@ -31,6 +31,19 @@ export const sendMagicLink=(email:string,next?:string)=>result(async()=>{
   await limitCaller('signIn',e,clientIp())
   await sendLink(normalEmail(e),{create:false,next:to})
   return true
+},{live:true})
+/** The code from the sign-in or sign-up email, for a person whose link opens in another app's browser. Spaces and
+ *  dashes are dropped. Limited per address and per email, on top of Supabase's own limits; the same refusal whether or
+ *  not the address has an account (F-20). Returns where the link would have landed (safeNext). */
+export const verifyEmailCode=(email:string,code:string,next?:string)=>result(async()=>{
+  const [raw,c,n]=valid(args.verifyEmailCode,[email,code,next]),e=raw.trim(),token=c.replace(/[\s-]/g,'')
+  if(!EMAIL.test(e))throw new UserError('Please enter a valid email address.')
+  if(!/^\d+$/.test(token)||token.length!==OTP_LENGTH)throw new UserError(`Enter the ${OTP_LENGTH}-digit code from the email.`)
+  const to=safeNext(n)
+  if(mocksOn()){if(/^0+$/.test(token))throw new UserError(CODE_REFUSED);return {next:to}}
+  await limitCaller('signInCode',e,clientIp())
+  await verifyCode(normalEmail(e),token)
+  return {next:to}
 },{live:true})
 /** Google, once the owner has created the OAuth client and NEXT_PUBLIC_GOOGLE_SIGN_IN=true (PLAN.md §1a, 👤).
  *  Returns the provider URL; the browser goes there and comes back through /auth/callback. */

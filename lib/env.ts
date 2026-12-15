@@ -16,7 +16,7 @@ export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
 export const BACKEND_SPRINT:Sprint='5.10'
 
-type Rule='target'|'flag'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
+type Rule='target'|'flag'|'otp-length'|'seconds'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
 type Requirement=Sprint|'guard'|'optional'
 type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
 const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
@@ -26,6 +26,8 @@ export const ENV=[
   v('NEXT_PUBLIC_USE_MOCKS','public',false,'optional','flag'),
   v('NEXT_PUBLIC_REVIEW','public',false,'optional','flag'),
   v('NEXT_PUBLIC_GOOGLE_SIGN_IN','public',false,'optional','flag'),
+  v('NEXT_PUBLIC_AUTH_OTP_LENGTH','public',false,'optional','otp-length'),
+  v('NEXT_PUBLIC_AUTH_RESEND_SECONDS','public',false,'optional','seconds'),
   v('DEPLOY_TARGET','server',false,'guard','target'),
   v('PREVIEW_AUTH_USER','server',true,'guard','token'),
   v('PREVIEW_AUTH_PASSWORD','server',true,'guard','token'),
@@ -87,6 +89,8 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
   switch(rule){
     case 'target':return DEPLOY_TARGETS.includes(value)
     case 'flag':return true
+    case 'otp-length':return /^(6|7|8|9|10)$/.test(value)
+    case 'seconds':return /^\d{2,4}$/.test(value)&&Number(value)>=10&&Number(value)<=3600
     case 'url':return url.safeParse(value).success
     // http is accepted for a developer's own machine only.
     case 'https-url':return url.safeParse(value).success&&(value.startsWith('https://')||target==='local'&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(value))

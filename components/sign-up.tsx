@@ -6,6 +6,8 @@ import {useRouter,useSearchParams} from 'next/navigation'
 import {mutate} from 'swr'
 import {Button} from './ui/button'
 import {startSignUp,confirmSignUp} from '@/app/actions/onboarding'
+import {sendMagicLink} from '@/app/actions/auth'
+import {EmailCode} from './email-code'
 import {AGE_RANGES,PRACTICE,HEARD_FROM,BROUGHT_YOU_MAX} from '@/lib/onboarding'
 import {REVIEW,USE_MOCKS} from '@/lib/config'
 import {safeNext} from '@/lib/redirect'
@@ -62,6 +64,8 @@ export function SignUp(){
 
   if(sent)return <AuthLayout><h1 ref={heading} tabIndex={-1}>Check your email</h1>
     <p>We&apos;ve sent a link to <strong>{sent.email}</strong>. Open it to confirm your account.</p>
+    {/* Gmail and other mail apps may open the link in their own browser: the code signs in on this device instead. */}
+    <EmailCode email={sent.email} next={tier?`/courses/tier-${tier}`:safeNext(q.get('next'))} resend={()=>sendMagicLink(sent.email,tier?`/courses/tier-${tier}`:safeNext(q.get('next')))}/>
     {REVIEW&&sent.token&&<div className="review-note"><p className="fine">Review mode: no email is sent. Use the button to open the confirmation link.</p><Button disabled={busy} aria-busy={busy} onClick={()=>void confirm()}>Open the confirmation link</Button></div>}
     <button className="textlink" onClick={()=>{setSent(null);setStep(0)}}>Use a different email</button>
     {msg&&<p role="alert">{msg}</p>}
