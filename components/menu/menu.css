@@ -5,25 +5,27 @@
    ========================================================================== */
 .hmenu{
   --m-bg:#FAF8F3;--m-ink:#39271F;--m-muted:#6B5A4E;--m-line:#E9E1D7;
-  --m-olive:#56663C;--m-olive-hover:#4A5833;--m-terra:#A66D4D;--m-current:#56663C;--m-on-cta:#FAF8F3;
+  --m-olive:#56663C;--m-olive-hover:#4A5833;--m-terra:#A66D4D;--m-terra-text:#8A5638;--m-current:#56663C;--m-on-cta:#FAF8F3;
   --m-ease:cubic-bezier(.22,.7,.18,1);
   /* V3 — menu emblem, toned down to a quiet background element. Tune these two by hand:
      --sym-size scales the emblem's previous width (1 = old size), --sym-opacity is its opacity. */
   --sym-size:.6;--sym-opacity:.18;
-  position:fixed;inset:0;z-index:60;background:var(--m-bg);color:var(--m-ink);
+  /* The panel is the viewport's height (dvh: the visible height on phones, as browser bars come and go) and scrolls
+     inside itself, so a short landscape screen or large text never cuts items off. */
+  position:fixed;inset:0;height:100vh;height:100dvh;z-index:60;background:var(--m-bg);color:var(--m-ink);
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   clip-path:circle(150% at calc(100% - 44px) 40px);
   animation:hm-reveal .62s var(--m-ease) both;
 }
 html[data-mode=dark] .hmenu{
   --m-bg:#1B1612;--m-ink:#F3EDE3;--m-muted:#BFB2A3;--m-line:#3A2F27;
-  --m-olive:#667744;--m-olive-hover:#748650;--m-terra:#C98B67;--m-current:#B3C48C;--m-on-cta:#FAF8F3;
+  --m-olive:#667744;--m-olive-hover:#748650;--m-terra:#C98B67;--m-terra-text:#C98B67;--m-current:#B3C48C;--m-on-cta:#FAF8F3;
 }
 .hmenu :focus-visible{outline:2px solid var(--m-ink);outline-offset:4px;border-radius:6px}
 .hmenu[data-state=closed]{pointer-events:none;animation:hm-conceal .48s cubic-bezier(.6,0,.8,.3) .1s both}
 
 .hm-inner{min-height:100%;max-width:1440px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto;
-  padding:14px 16px calc(24px + env(safe-area-inset-bottom))}
+  padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 
 /* --- Top --------------------------------------------------------------- */
 .hm-top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;animation:hm-rise .5s var(--m-ease) .08s both}
@@ -50,7 +52,7 @@ html[data-mode=dark] .hmenu{
 .hm-arrow{align-self:center;width:clamp(22px,2.6vw,32px);height:auto;color:var(--m-terra);transition:transform .4s var(--m-ease);animation:hm-arrow .6s var(--m-ease) calc(280ms + var(--i)*70ms) both}
 .hm-nav a:hover .hm-label{transform:translateX(10px)}
 .hm-nav a:hover .hm-arrow{transform:translate(4px,-4px) rotate(45deg)}
-.hm-nav a:hover .hm-num{color:var(--m-terra)}
+.hm-nav a:hover .hm-num{color:var(--m-terra-text)}
 .hm-nav li:hover::after,.hm-nav li:has([aria-current=page])::after{transform:scaleX(1)}
 .hm-nav [aria-current=page] .hm-label{color:var(--m-current);font-style:italic}
 .hm-nav [aria-current=page] .hm-num{color:var(--m-current)}
@@ -92,7 +94,7 @@ html[data-mode=dark] .hmenu{
 
 /* --- Tablet / desktop: expansive editorial composition ------------------ */
 @media(min-width:768px){
-  .hm-inner{padding:22px 40px 36px}
+  .hm-inner{padding:calc(22px + env(safe-area-inset-top)) calc(40px + env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) calc(40px + env(safe-area-inset-left))}
   .hm-close{padding:0 18px}.hm-close-label{display:inline}
   .hm-body{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;gap:clamp(32px,6vw,120px);padding-block:clamp(24px,5vh,56px)}
   .hm-symbol{width:calc(min(100%,520px)*var(--sym-size));justify-self:center;margin:0}
@@ -101,8 +103,12 @@ html[data-mode=dark] .hmenu{
   .hm-foot-member{grid-template-columns:1fr}
   .hm-cta{min-width:340px;flex-direction:row;align-items:center;justify-content:space-between;gap:32px;padding:22px 28px}
 }
-@media(min-width:1280px){.hm-inner{padding-inline:64px}.hm-body{grid-template-columns:minmax(0,6fr) minmax(0,6fr)}}
+@media(min-width:1280px){.hm-inner{padding-inline:calc(64px + env(safe-area-inset-left)) calc(64px + env(safe-area-inset-right))}.hm-body{grid-template-columns:minmax(0,6fr) minmax(0,6fr)}}
 @media(min-width:768px) and (max-height:760px){.hm-label{font-size:clamp(36px,7vh,60px)}.hm-nav a{padding-block:10px}}
+
+/* --- Wide single-column screens (a foldable's inner screen, small tablets): the links keep a readable width
+       instead of stretching edge to edge. --- */
+@media(min-width:560px) and (max-width:767px){.hm-body,.hm-foot{width:100%;max-width:560px}}
 
 /* --- Trigger: available at every width; Sign in lives in the menu on phones --- */
 .head .head-right .menu-trigger{display:inline-grid}
@@ -116,7 +122,7 @@ html[data-mode=dark] .hmenu{
 /* --- Admin mode (D52): staff on /admin get the admin areas, grouped like the desktop sidebar --- */
 .hm-admin-mode .hm-body{display:block;align-content:start;padding-block:8px 24px}
 .hm-admin{display:grid;gap:18px;animation:hm-rise .5s var(--m-ease) .16s both}
-.hm-admin-title{color:var(--m-terra);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+.hm-admin-title{color:var(--m-terra-text);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
 .hm-admin .admin-group{display:grid;gap:2px}
 .hm-admin .admin-group-label{color:var(--m-muted);text-transform:uppercase;letter-spacing:.16em;font-size:12px;padding:0 4px 6px;border-bottom:1px solid var(--m-line);margin-bottom:4px}
 .hm-admin a{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border-radius:12px;color:var(--m-ink);text-decoration:none;font-size:18px}
@@ -124,5 +130,5 @@ html[data-mode=dark] .hmenu{
 .hm-admin a:hover{background:color-mix(in srgb,var(--m-ink) 6%,transparent)}
 .hm-admin a[aria-current=page]{background:color-mix(in srgb,var(--m-olive) 14%,transparent);box-shadow:inset 3px 0 0 var(--m-olive);font-weight:500}
 .hm-admin .nav-count{margin-left:auto}
-@media(min-width:768px){.hm-admin{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}.hm-admin-title{grid-column:1/-1}}
+@media(min-width:768px){.hm-admin{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;max-width:960px}.hm-admin-title{grid-column:1/-1}}
 .hmenu[data-state=closed] .hm-admin{animation:hm-leave .24s ease-in both}

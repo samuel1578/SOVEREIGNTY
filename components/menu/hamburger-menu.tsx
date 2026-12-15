@@ -41,8 +41,8 @@ function useDialogBehaviour(open:boolean,panel:React.RefObject<HTMLDivElement|nu
   useEffect(()=>{
     if(!open)return
     const html=document.documentElement,body=document.body,gap=window.innerWidth-html.clientWidth
-    const prev={overflow:html.style.overflow,pad:body.style.paddingRight}
-    html.style.overflow='hidden';if(gap>0)body.style.paddingRight=gap+'px'
+    const prev={overflow:html.style.overflow,body:body.style.overflow,pad:body.style.paddingRight}
+    html.style.overflow='hidden';body.style.overflow='hidden';if(gap>0)body.style.paddingRight=gap+'px'
     const el=panel.current
     el?.querySelector<HTMLElement>('.hm-nav a,.hm-admin a')?.focus({preventScroll:true})
     function onKey(e:KeyboardEvent){
@@ -54,7 +54,7 @@ function useDialogBehaviour(open:boolean,panel:React.RefObject<HTMLDivElement|nu
       e.preventDefault();items[(i+(e.shiftKey?-1:1)+items.length)%items.length].focus()
     }
     document.addEventListener('keydown',onKey)
-    return()=>{document.removeEventListener('keydown',onKey);html.style.overflow=prev.overflow;body.style.paddingRight=prev.pad}
+    return()=>{document.removeEventListener('keydown',onKey);html.style.overflow=prev.overflow;body.style.overflow=prev.body;body.style.paddingRight=prev.pad}
   },[open,panel])
 }
 

@@ -4,7 +4,7 @@ import {createContext,useContext,useEffect,useRef,useState,Suspense,type ReactNo
 import Link from 'next/link'
 import Image from 'next/image'
 import {usePathname,useRouter} from 'next/navigation'
-import {ChevronDown,Menu,UserRound,SlidersHorizontal,Sun,Moon,BookOpen} from 'lucide-react'
+import {ChevronDown,UserRound,SlidersHorizontal,Sun,Moon,BookOpen} from 'lucide-react'
 import {brand,navLinks,memberLinks,legalLinks} from '@/lib/editorial'
 import {ScrollReset} from './scroll-reset'
 import {REVIEW} from '@/lib/config'
@@ -15,6 +15,7 @@ import {mutate} from 'swr'
 import {Copy,Wellbeing} from './editorial'
 import {PlayerProvider} from './player'
 import {HamburgerMenu} from './menu/hamburger-menu'
+import {MenuTrigger,useNavFit,useSiteMenu} from './menu/use-site-menu'
 
 const RoleContext=createContext<Identity>('visitor');export const useRole=()=>useContext(RoleContext)
 export const roles:Record<ReviewIdentity,string>={visitor:'Visitor',member:'Member (owns Tier 1)',empty:'Member (no tiers)',assistant:'Assistant',owner:'Owner'}
@@ -79,15 +80,16 @@ export const isAdminPath=(path:string)=>path==='/admin'||path.startsWith('/admin
 function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)=>void;path:string}){
   const t=useCopy()
   const router=useRouter(),change=useChangeRole({path})
-  const [scroll,setScroll]=useState(false),[menu,setMenu]=useState(false),[avatar,setAvatar]=useState(false)
-  const menuButton=useRef<HTMLButtonElement>(null),avatarButton=useRef<HTMLButtonElement>(null),avatarPanel=useRef<HTMLDivElement>(null)
+  const [scroll,setScroll]=useState(false),[avatar,setAvatar]=useState(false),site=useSiteMenu(path),menu=site.open
+  const inner=useRef<HTMLDivElement>(null),tight=useNavFit(inner)
+  const avatarButton=useRef<HTMLButtonElement>(null),avatarPanel=useRef<HTMLDivElement>(null)
   // Home revamp: the header stays see-through while it sits over a photo section (`[data-dark]`), solid elsewhere.
   useEffect(()=>{const fn=()=>{const h=document.querySelector('.head')?.getBoundingClientRect().bottom??96,under=document.elementFromPoint(innerWidth/2,h+2);setScroll(window.scrollY>80&&!under?.closest('[data-dark]'))};fn();window.addEventListener('scroll',fn,{passive:true});return()=>window.removeEventListener('scroll',fn)},[path])
   // Close menus on navigation (render-time reset, not an effect).
   const [seen,setSeen]=useState(path)
-  if(seen!==path){setSeen(path);setMenu(false);setAvatar(false)}
-  // Full-screen menu (components/menu): focus, Tab trap, Escape and scroll lock live in HamburgerMenu.
-  const closeMenu=()=>{setMenu(false);menuButton.current?.focus()}
+  if(seen!==path){setSeen(path);setAvatar(false)}
+  // Full-screen menu (components/menu): open state, route and breakpoint closing in useSiteMenu; focus, Tab trap,
+  // Escape and scroll lock in HamburgerMenu.
   // F-016 — avatar popover: focus first item, Escape or outside click closes, focus returns.
   useEffect(()=>{
     if(!avatar)return
@@ -99,7 +101,7 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
   },[avatar])
   const cinema=path==='/'&&!scroll&&!menu,staffRole=role==='assistant'||role==='owner'
   return <>
-    <header className={'head '+(cinema?'cinema ':'')+(path==='/'?'homehead':'')}><div className="header-inner">
+    <header className={'head '+(cinema?'cinema ':'')+(path==='/'?'homehead ':'')+(tight?'nav-tight':'')}><div className="header-inner" ref={inner}>
       <div className="brand-group"><Link href="/" className="brand"><Logo priority/><Image className="compact-mark logo-light" src="/brand/rts-mark-light.png" alt={brand} width={45} height={42} sizes="45px"/><Image className="compact-mark logo-dark" src="/brand/rts-mark-dark.png" alt={brand} width={45} height={42} sizes="45px"/></Link>
         {/* Admin pages on desktop: the logo always shows, with an Admin badge beside it (CSS hides it below 1024px). */}
         {staffRole&&isAdminPath(path)&&<Link href="/admin" className="admin-badge">Admin</Link>}</div>
@@ -111,10 +113,10 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
           <button ref={avatarButton} className="icon" onClick={()=>setAvatar(!avatar)} aria-label="Account" aria-expanded={avatar} aria-controls="profile-menu" aria-haspopup="true"><UserRound/></button>
           {avatar&&<div ref={avatarPanel} id="profile-menu" className="popover profile">{!staffRole&&<Link href="/account">Account</Link>}<button onClick={()=>{void change('visitor').then(()=>router.push('/'))}}>Sign out</button></div>}
         </>}
-        <button ref={menuButton} className="mobile-button icon menu-trigger" aria-expanded={menu} aria-controls="site-menu" aria-haspopup="dialog" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></button>
+        <MenuTrigger open={site.open} onOpen={site.show} triggerRef={site.triggerRef}/>
       </div>
     </div></header>
-    <HamburgerMenu open={menu} onClose={closeMenu} onNavigate={()=>setMenu(false)} role={role} path={path} dark={dark} onTheme={()=>choose(dark?'Light':'Dark')} onSignOut={()=>{setMenu(false);void change('visitor').then(()=>router.push('/'))}}/>
+    <HamburgerMenu open={menu} onClose={site.close} onNavigate={site.navigate} role={role} path={path} dark={dark} onTheme={()=>choose(dark?'Light':'Dark')} onSignOut={()=>{site.navigate();void change('visitor').then(()=>router.push('/'))}}/>
   </>
 }
 

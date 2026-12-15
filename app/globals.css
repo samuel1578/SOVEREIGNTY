@@ -235,7 +235,12 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
 /* D14 — six header links only fit from 1100 px; below that Contact stays in the menu and footer. */
 @media(max-width:1099px){.desktop-nav .nav-contact{display:none}}
 @media(max-width:1279px){.desktop-nav{gap:20px}.footer-grid{grid-template-columns:2fr 1fr 1fr 1fr}.footer-grid>div:last-child{grid-column:1/-1}}
-@media(max-width:1023px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.brand img{width:150px}.header-inner{gap:12px;height:80px}.admin-layout{grid-template-columns:minmax(0,1fr)}.admin-side{display:none}.admin-main{padding:clamp(24px,4vw,40px) clamp(16px,4vw,40px)}.editor-grid,.split-editor,.learn-grid{grid-template-columns:1fr}.editor-side{position:static}.read-layout{grid-template-columns:1fr}.read-layout aside{display:none}.split{gap:48px}}
+/* The desktop nav shows from 1024px only. Below that it doesn't fit beside the logo and the account buttons (it needs
+   about 920px of header), so the hamburger carries it: never half a nav (a foldable's inner screen, tablets).
+   At desktop widths the header's parts keep their width, and useNavFit hides the nav (.nav-tight) if they still
+   don't fit (the phone's large text, the admin badge). */
+@media(min-width:1024px){.desktop-nav,.head-right,.brand-group{flex:none}.desktop-nav a{white-space:nowrap}.head.nav-tight .desktop-nav{display:none}}
+@media(max-width:1023px){.desktop-nav{display:none}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.brand img{width:150px}.header-inner{gap:12px;height:80px}.admin-layout{grid-template-columns:minmax(0,1fr)}.admin-side{display:none}.admin-main{padding:clamp(24px,4vw,40px) clamp(16px,4vw,40px)}.editor-grid,.split-editor,.learn-grid{grid-template-columns:1fr}.editor-side{position:static}.read-layout{grid-template-columns:1fr}.read-layout aside{display:none}.split{gap:48px}}
 @media(max-width:767px){
   .desktop-nav{display:none}.head-right .mobile-button{display:inline-grid}.header-inner{height:74px}.head-right{gap:4px}.signin{min-height:44px;padding:6px 14px}
   .mobile-nav{position:fixed;inset:74px 0 0;background:var(--bg);color:var(--ink);z-index:24;padding:30px 24px;display:flex;flex-direction:column;overflow:auto}
