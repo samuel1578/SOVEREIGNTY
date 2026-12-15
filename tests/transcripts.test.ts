@@ -103,7 +103,7 @@ describe('Sprint 5.9a - publish blockers name the right item type',()=>{
   it('audio says audio, a lesson says lesson, and a lesson without audio is blocked',async()=>{
     const a=audio('a2');a.status='draft';a.transcriptStatus='none'
     expect(await as('owner',()=>admin.setStatus('a2','published'))).toEqual({ok:false,error:'This audio needs a title and an approved transcript before it can be published.'})
-    const l=lesson('l2');l.status='draft';l.transcriptStatus='approved';l.durationSeconds=0
+    const l=lesson('l2');l.status='draft';l.transcriptStatus='approved';l.durationSeconds=0;delete l.audioFileId
     expect(await as('owner',()=>admin.setStatus('l2','published'))).toEqual({ok:false,error:'A lesson needs a title, audio and an approved transcript before it can be published.'})
   })
 })

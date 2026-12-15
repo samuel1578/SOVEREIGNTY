@@ -98,7 +98,7 @@ describe('members and visitors', ()=>{
     expect(JSON.stringify(store)).toBe(before)
   })
   it('every action with arguments has a schema',()=>{
-    const noArgs=['getWorkspace','getDashboardStats','listImageSections']
+    const noArgs=['getDashboardStats','listImageSections','getCourses']
     for(const [n] of all)if(!noArgs.includes(n))expect(Object.keys(adminArgs)).toContain(n)
   })
 })

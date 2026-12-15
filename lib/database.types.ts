@@ -48,6 +48,47 @@ export type Database = {
         }
         Relationships: []
       }
+      audio_files: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          duration_seconds: number
+          id: string
+          mime: string | null
+          original_name: string
+          r2_key: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          mime?: string | null
+          original_name?: string
+          r2_key: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          mime?: string | null
+          original_name?: string
+          r2_key?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audio_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audio_progress: {
         Row: {
           completed_at: string | null
@@ -90,6 +131,7 @@ export type Database = {
       }
       audio_tracks: {
         Row: {
+          audio_file_id: string | null
           category_id: string
           cover_alt: string | null
           cover_key: string | null
@@ -115,6 +157,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audio_file_id?: string | null
           category_id: string
           cover_alt?: string | null
           cover_key?: string | null
@@ -139,6 +182,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          audio_file_id?: string | null
           category_id?: string
           cover_alt?: string | null
           cover_key?: string | null
@@ -474,6 +518,7 @@ export type Database = {
       }
       lessons: {
         Row: {
+          audio_file_id: string | null
           created_at: string
           duration_seconds: number
           has_transcript: boolean | null
@@ -499,6 +544,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audio_file_id?: string | null
           created_at?: string
           duration_seconds?: number
           has_transcript?: never
@@ -523,6 +569,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          audio_file_id?: string | null
           created_at?: string
           duration_seconds?: number
           has_transcript?: never
@@ -1098,9 +1145,29 @@ export type Database = {
           table_name: string
         }[]
       }
+      admin_audio_files: {
+        Args: {
+          before_at?: string
+          before_id?: string
+          max_rows?: number
+          search?: string
+        }
+        Returns: {
+          bytes: number
+          created_at: string
+          duration_seconds: number
+          id: string
+          mime: string
+          original_name: string
+          uploaded_by: string
+          uploader_name: string
+          used_in: Json
+        }[]
+      }
       admin_audio_tracks: {
         Args: Record<PropertyKey, never>
         Returns: {
+          audio_file_id: string | null
           category_id: string
           cover_alt: string | null
           cover_key: string | null
@@ -1167,6 +1234,7 @@ export type Database = {
       admin_lessons: {
         Args: Record<PropertyKey, never>
         Returns: {
+          audio_file_id: string | null
           created_at: string
           duration_seconds: number
           has_transcript: boolean | null
@@ -1268,6 +1336,15 @@ export type Database = {
       rate_limit_hit: {
         Args: { key: string; max: number; window_seconds: number }
         Returns: boolean
+      }
+      record_audio_file: {
+        Args: {
+          file_bytes: number
+          file_mime: string
+          seconds: number
+          ticket: string
+        }
+        Returns: string
       }
       remove_staff: { Args: { target: string }; Returns: undefined }
       reorder_content: {

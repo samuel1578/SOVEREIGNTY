@@ -45,3 +45,7 @@ export async function listActivity(...args:Parameters<typeof svc.listActivity>){
 export async function getDashboardStats(...args:Parameters<typeof svc.getDashboardStats>){return run('getDashboardStats',args)}
 export async function saveSiteSettings(...args:Parameters<typeof svc.saveSiteSettings>){return run('saveSiteSettings',args)}
 export async function reorder(...args:Parameters<typeof svc.reorder>){return run('reorder',args)}
+export async function getCourses(...args:Parameters<typeof svc.getCourses>){return run('getCourses',args)}
+export async function getCourseTier(...args:Parameters<typeof svc.getCourseTier>){return run('getCourseTier',args)}
+export async function getCourseModule(...args:Parameters<typeof svc.getCourseModule>){return run('getCourseModule',args)}
+export async function listAudioFiles(...args:Parameters<typeof svc.listAudioFiles>){return run('listAudioFiles',args)}

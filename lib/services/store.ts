@@ -53,6 +53,8 @@ function createStore(){
     tiers:mocks.tiers.map(t=>({...t,pricePence:REVIEW?mocks.reviewPrices[t.id]??t.pricePence:t.pricePence})),
     modules:mocks.modules.map(m=>({...m})),
     lessons:mocks.lessons.map(l=>({...l})),
+    /** D54 — the audio library (public.audio_files mocks off). */
+    audioFiles:mocks.audioFiles.map(f=>({...f})),
     people:mocks.people.map(p=>({...p})) as MemberProfile[],
     /** Mock sign-ups waiting for email confirmation, keyed by single-use token (F-12 — a Map, never a plain object). */
     pending:new Map<string,MemberProfile>(),

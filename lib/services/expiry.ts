@@ -41,6 +41,8 @@ export const expiry:Actions={
   // Access and staff change no public page; a member's own reads are never cached.
   grantAccess:NONE,removeAccess:NONE,listMembers:NONE,inviteAssistant:NONE,removeStaff:NONE,listActivity:NONE,getDashboardStats:NONE,
   saveSiteSettings:{tags:['settings']},
+  // D54 — the course screens' reads and the audio picker change nothing.
+  getCourses:NONE,getCourseTier:NONE,getCourseModule:NONE,listAudioFiles:NONE,
 }
 
 type Slugs={tier?:string;category?:string}

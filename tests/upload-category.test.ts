@@ -1,6 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
 // PLAN.md Sprint 5.8 — confirmUpload uses the category the uploader chose, checked against the database, never
-// "the first category" and never an id the browser made up. A refused insert removes the verified object.
+// "the first category" and never an id the browser made up. D54 — the verified file is already in the library: the new
+// track points at it, takes its duration and another item's approved transcript as a draft, and a refused insert keeps it.
 const state = vi.hoisted(() => ({
   category: null as string | null,
   equal: '',
@@ -8,6 +9,7 @@ const state = vi.hoisted(() => ({
   inserted: null as Record<string, unknown> | null,
   insertError: null as {code: string; message: string} | null,
   deleted: [] as string[],
+  approvedText: null as string | null,
 }))
 
 type Result = {data: unknown; error: {code?: string; message?: string} | null}
@@ -38,7 +40,14 @@ function builder(table: string): Builder {
   }
   return b
 }
-vi.mock('@/lib/supabase/server', () => ({userClient: async () => ({from: (table: string) => builder(table)})}))
+/** admin_lessons / admin_audio_tracks: another item using the file, with approved text when `approvedText` is set. */
+function rpc(name: string) {
+  const b: Record<string, unknown> = {}
+  for (const m of ['select', 'eq', 'neq', 'limit']) b[m] = () => b
+  b.then = (ok: (v: Result) => unknown) => Promise.resolve({data: name === 'admin_lessons' && state.approvedText ? [{id: 'other', transcript_md: state.approvedText}] : [], error: null}).then(ok)
+  return b
+}
+vi.mock('@/lib/supabase/server', () => ({userClient: async () => ({from: (table: string) => builder(table), rpc})}))
 vi.mock('@/lib/r2', () => ({
   presignPut: () => '',
   headObject: async () => null,
@@ -54,7 +63,7 @@ import type {VerifiedUpload} from '@/lib/backend/uploads'
 import {OWNER_ONLY} from '@/lib/backend/errors'
 
 const ID = '00000000-0000-4000-d000-000000000001'
-const upload: VerifiedUpload = {key: ID, r2Key: `audio/${ID}.mp3`, mime: 'audio/mpeg', sizeBytes: 1234, durationSeconds: 60}
+const upload: VerifiedUpload = {key: ID, r2Key: `audio/${ID}.mp3`, mime: 'audio/mpeg', sizeBytes: 1234, durationSeconds: 60, audioFileId: '00000000-0000-4000-8000-0000000000f1'}
 beforeEach(() => {
   state.category = null
   state.equal = ''
@@ -62,6 +71,7 @@ beforeEach(() => {
   state.inserted = null
   state.insertError = null
   state.deleted = []
+  state.approvedText = null
 })
 
 describe('addAudioFromUpload', () => {
@@ -74,26 +84,33 @@ describe('addAudioFromUpload', () => {
       category_id: 'cat-2',
       slug: ID,
       title: 'One',
-      r2_key: upload.r2Key,
-      mime: 'audio/mpeg',
-      size_bytes: 1234,
+      audio_file_id: upload.audioFileId,
       duration_seconds: 60,
       transcript_status: 'none',
       sort_order: 8,
     })
+    // The database fills r2_key, mime and size from the file (trg_20_audio_file, 0016); the app never sends them.
+    expect(state.inserted).not.toHaveProperty('r2_key')
   })
-  it('refuses a category that does not exist and removes the verified object', async () => {
+  it('D54: another item\u2019s approved transcript of the same file becomes the new track\u2019s draft', async () => {
+    state.category = 'cat-2'
+    state.approvedText = 'The approved words.'
+    await addAudioFromUpload(ID, {title: 'One', categoryId: 'cat-2', upload})
+    expect(state.inserted).toMatchObject({transcript_draft_md: 'The approved words.', transcript_status: 'draft'})
+    expect(state.inserted).not.toHaveProperty('transcript_md')
+  })
+  it('refuses a category that does not exist and keeps the file in the library', async () => {
     state.category = null
     await expect(addAudioFromUpload(ID, {title: 'One', categoryId: 'cat-made-up', upload}))
       .rejects.toThrow('Choose a category for this audio.')
     expect(state.equal).toBe('cat-made-up')
     expect(state.inserted).toBeNull()
-    expect(state.deleted).toEqual([upload.r2Key])
+    expect(state.deleted).toEqual([])
   })
-  it('removes the verified object when the database refuses the row', async () => {
+  it('keeps the file in the library when the database refuses the row', async () => {
     state.category = 'cat-1'
     state.insertError = {code: '42501', message: 'refused'}
     await expect(addAudioFromUpload(ID, {title: 'One', categoryId: 'cat-1', upload})).rejects.toThrow(OWNER_ONLY)
-    expect(state.deleted).toEqual([upload.r2Key])
+    expect(state.deleted).toEqual([])
   })
 })

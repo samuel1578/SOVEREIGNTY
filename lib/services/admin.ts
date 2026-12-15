@@ -13,7 +13,8 @@ import * as people from '../backend/people'
 import * as settings from '../backend/settings'
 import * as inbox from '../backend/messages'
 import {pageActivity,mockReader,decodeCursor,type ActivityFilters,type ActivityPage} from '../activity-page'
-import type {ActivityEntry,AudioCategory,AudioItem,CoachingSettings,ContactMessage,ContentStatus,CourseModule,Lesson,MemberProfile,Tier} from '../types'
+import {AUDIO_PAGE,BAD_FILE_CURSOR,decodeFileCursor,pageOf,type CourseOverview,type ModuleCourse,type TierCourse} from '../course-admin'
+import type {ActivityEntry,AudioCategory,AudioFile,AudioFilePage,AudioItem,CoachingSettings,ContactMessage,ContentStatus,CourseModule,Lesson,MemberProfile,Tier} from '../types'
 // Order in every action: role (guard) → owner-only fields (checkFields) → shape (valid) → write named fields only.
 // PLAN.md Sprint 5.5a (D6, D37, D42) — with mocks off every action here is `live`: the same checks run, then the write
 // goes to lib/backend/* through the signed-in user's client, where RLS and the guard triggers check it again. With mocks
@@ -37,18 +38,23 @@ const labels=(c:{audio:{id:string;title:string}[];categories:{id:string;title:st
   titles:new Map<string,string>([...c.audio,...c.categories,...c.modules,...c.lessons].map(x=>[x.id,x.title] as [string,string]).concat(c.tiers.map(t=>[t.id,t.label]))),
   names:new Map(ps.map(p=>[p.id,p.name||p.email])),
 })
-async function liveWorkspace():Promise<Workspace>{
-  const owner=isOwner()
-  const [c,ps,access,progress,siteSettings,coaching,messages]=await Promise.all([content.loadContent(),people.loadPeople(),people.loadAccess(),
+/** D54 — the admin areas that read the content lists from the workspace. Courses reads per route (getCourses,
+ *  getCourseTier, getCourseModule); the other areas show no content, so with mocks off they don't load it. */
+const CONTENT_AREAS=['','audio','transcripts','tiers','members']
+const NO_CONTENT={audio:[],categories:[],tiers:[],modules:[],lessons:[]}
+async function liveWorkspace(area:string):Promise<Workspace>{
+  const owner=isOwner(),withContent=CONTENT_AREAS.includes(area)
+  const [c,ps,access,progress,siteSettings,coaching,messages]=await Promise.all([withContent?content.loadContent():NO_CONTENT,people.loadPeople(),people.loadAccess(),
     owner?people.loadProgress():{},owner?settings.loadSiteSettings():{},settings.loadCoaching(coachingDefaults()),inbox.loadMessages()])
   const {titles,names}=labels(c,ps)
   // The dashboard's recent list; Admin → Activity pages through the log with listActivity.
-  const activity=owner?await people.loadActivity(titles,names,{max:10}):[]
+  const activity=owner&&area===''?await people.loadActivity(titles,names,{max:10}):[]
   return {...c,people:ps.filter(p=>owner||p.role==='member'),access,progress,settings:siteSettings,coaching,messages,activity,me:actor()?.member.name||''}
 }
-export const getWorkspace=()=>result(async():Promise<Workspace>=>{
-  guard()
-  if(live())return liveWorkspace()
+/** `area` is the admin area being shown ('' = the dashboard); with mocks off it decides whether content is read. */
+export const getWorkspace=(area='')=>result(async():Promise<Workspace>=>{
+  guard();const [a]=valid(args.getWorkspace,[area])
+  if(live())return liveWorkspace(a)
   const owner=isOwner()
   return {audio:store.audio,categories:store.categories,tiers:store.tiers,modules:store.modules,lessons:store.lessons,people:store.people.filter(p=>owner||p.role==='member'),access:{...store.access},progress:{...store.progress},settings:owner?store.settings:{},coaching:store.coaching,messages:store.messages,activity:owner?store.activity:store.activity.filter(a=>!['Price','Access','Team'].includes(a.action)),me:session()?.name||''}
 },LIVE)
@@ -73,7 +79,8 @@ export const confirmUpload=(key:string,meta:{title:string;categoryId:string;dura
   if(item(id))throw new UserError(MISSING)
   // The chosen category must exist here too; the live path checks it against the database in addAudioFromUpload.
   if(!store.categories.some(c=>c.id===m.categoryId))throw new UserError('Choose a category for this audio.')
-  const a:AudioItem={id,slug:id,categoryId:m.categoryId,title:m.title,description:'[Short description — client]',durationSeconds:Math.max(0,Math.round(m.durationSeconds||0)),status:'draft',transcriptStatus:'none',sortOrder:store.audio.length}
+  const a:AudioItem={id,slug:id,categoryId:m.categoryId,title:m.title,description:'[Short description — client]',durationSeconds:Math.max(0,Math.round(m.durationSeconds||0)),status:'draft',transcriptStatus:'none',sortOrder:store.audio.length,audioFileId:id}
+  store.audioFiles.push({id,name:m.title,mime:'audio/mpeg',bytes:null,durationSeconds:a.durationSeconds,uploadedBy:session()?.name??null,createdAt:new Date().toISOString(),usedIn:[]})
   store.audio.push(a);log('Uploaded',a.title);return a.id
 },LIVE)
 // Publish state is never changed here (D3). F-03 — covers are not part of this save: images change only through media.ts.
@@ -83,9 +90,10 @@ export const saveAudio=(id:string,input:AudioInput)=>result(async()=>{
   if(live())return content.saveAudio(audioId,v)
   const a=store.audio.find(a=>a.id===audioId);if(!a)throw new UserError('No audio yet. Upload your first audio to get started.')
   if(v.categoryId!==undefined&&!store.categories.some(c=>c.id===v.categoryId))throw new UserError(MISSING)
-  checkLive(a.status==='published',a,v,['categoryId'])
+  checkLive(a.status==='published',a,{categoryId:v.categoryId,audioFileId:v.audioFileId===null?(a.audioFileId?'':undefined):v.audioFileId,uploadKey:v.uploadKey},['categoryId','audioFileId','uploadKey'])
   const {title,description,categoryId,coverAlt}=v
-  Object.assign(a,Object.fromEntries(Object.entries({title,description,categoryId,coverAlt}).filter(([,x])=>x!==undefined)));log('Saved',a.title)
+  Object.assign(a,Object.fromEntries(Object.entries({title,description,categoryId,coverAlt}).filter(([,x])=>x!==undefined)))
+  mockAttach(a,v);log('Saved',a.title)
 },LIVE)
 // D3, R-07 — no status in a save: a new category is a draft; the owner publishes it with setStatus.
 export const saveCategory=(input:CategoryInput)=>result(async()=>{
@@ -121,12 +129,39 @@ export const saveLesson=(input:LessonInput)=>result(async()=>{
   // Sprint 4.5 R-01 — the public address is tier + slug, so a slug is unique within its tier. A new lesson's slug is its id.
   const slug=l?.slug??id
   if(store.lessons.some(x=>x.id!==id&&x.tierId===tierId&&x.slug===slug))throw new UserError('Another lesson in this tier already uses this address.')
+  const audioFileId=v.audioFileId===null?(l?.audioFileId?'':undefined):v.audioFileId
   if(l){
-    checkLive(l.status==='published',l,{tierId,moduleId,uploadKey,durationSeconds},['tierId','moduleId','uploadKey','durationSeconds'])
-    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds}),...(uploadKey&&{transcriptStatus:l.transcriptDraftMd!=null?'draft':'none',...(l.transcriptMd!=null&&{transcriptReplaced:true})})})
-  }else store.lessons.push({id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:'none',status:'draft',sortOrder:sortOrder??store.lessons.length})
+    checkLive(l.status==='published',l,{tierId,moduleId,uploadKey,audioFileId,durationSeconds},['tierId','moduleId','uploadKey','audioFileId','durationSeconds'])
+    Object.assign(l,{tierId,moduleId,title,summary,...(sortOrder!==undefined&&{sortOrder}),...(isPreview!==undefined&&{isPreview}),...(durationSeconds!==undefined&&{durationSeconds})})
+    mockAttach(l,v)
+  }else{
+    const n:Lesson={id,slug:id,tierId,moduleId,title,summary,durationSeconds:durationSeconds??0,isPreview:isPreview??false,transcriptStatus:'none',status:'draft',sortOrder:sortOrder??store.lessons.length}
+    mockAttach(n,v,true);store.lessons.push(n)
+  }
   log('Saved',title)
 },LIVE)
+/** The mock of lib/backend/content.ts audioChange (D54): a new upload becomes a library file; a picked file must exist;
+ *  its duration is copied; the approval stamp goes (D47); another item's approved text becomes this item's draft. */
+function mockAttach(x:Lesson|AudioItem,v:{uploadKey?:string;audioFileId?:string|null;durationSeconds?:number},isNew=false){
+  if(v.uploadKey&&v.audioFileId!==undefined)throw new UserError('Choose one audio file: upload a new one or pick one from the list.')
+  let file:AudioFile|undefined
+  if(v.audioFileId===null){
+    if(!x.audioFileId)return
+    delete x.audioFileId;x.durationSeconds=0
+  }else if(v.uploadKey){
+    file={id:v.uploadKey,name:'[Uploaded audio].mp3',mime:'audio/mpeg',bytes:null,durationSeconds:Math.max(0,Math.round(v.durationSeconds??0)),uploadedBy:session()?.name??null,createdAt:new Date().toISOString(),usedIn:[]}
+    store.audioFiles.push(file)
+  }else if(v.audioFileId!==undefined){
+    if(v.audioFileId===x.audioFileId)return
+    file=store.audioFiles.find(f=>f.id===v.audioFileId)
+    if(!file)throw new UserError(content.PICK_FILE)
+  }else return
+  if(file){x.audioFileId=file.id;x.durationSeconds=file.durationSeconds}
+  const hasDraft=x.transcriptDraftMd!=null
+  const copied=file&&!hasDraft?[...store.lessons,...store.audio].find(o=>o.id!==x.id&&o.audioFileId===file.id&&o.transcriptStatus==='approved'&&o.transcriptMd?.trim())?.transcriptMd:undefined
+  if(copied){x.transcriptDraftMd=copied;x.transcriptStatus='draft'}else x.transcriptStatus=hasDraft?'draft':'none'
+  if(!isNew&&'moduleId' in x&&x.transcriptMd!=null)x.transcriptReplaced=true
+}
 /** D3, R-07 — the owner's status action for audio, lessons, modules and categories. Audio and lessons need a title and an
  *  approved transcript before they go live. The database refuses anyone else (guard_content, 0004). */
 export const setStatus=(id:string,status:ContentStatus)=>result(async()=>{
@@ -136,7 +171,7 @@ export const setStatus=(id:string,status:ContentStatus)=>result(async()=>{
   if(a){
     if(next==='published'){
       const lesson='moduleId' in a
-      if(!a.title||a.transcriptStatus!=='approved'||(lesson&&a.durationSeconds<=0))
+      if(!a.title||a.transcriptStatus!=='approved'||!a.audioFileId)
         throw new UserError(lesson?content.PUBLISH_RULE:content.AUDIO_PUBLISH_RULE)
     }
     a.status=next;log(next,a.title);return
@@ -229,6 +264,48 @@ export const listActivity=(filters:ActivityFilters&{cursor?:string}={})=>result(
   if(!live())return pageActivity(mockReader(store.activity),f,cursor??null)
   const [c,ps]=await Promise.all([content.loadContent(),people.loadPeople()]),{titles,names}=labels(c,ps)
   return pageActivity((before,max)=>people.loadActivity(titles,names,{max,before}),f,cursor??null)
+},LIVE)
+// ---------- Courses (D54): each screen reads what it shows ----------------------------------------------------------
+const lite=(l:Lesson)=>({id:l.id,tierId:l.tierId,moduleId:l.moduleId,title:l.title,status:l.status,durationSeconds:l.durationSeconds,transcriptStatus:l.transcriptStatus,audioFileId:l.audioFileId,sortOrder:l.sortOrder,isPreview:l.isPreview})
+const byOrder=<T extends {sortOrder:number}>(xs:T[])=>[...xs].sort((a,b)=>a.sortOrder-b.sortOrder)
+/** /admin/courses — every tier, its modules and its lessons' outline. Staff. */
+export const getCourses=()=>result(async():Promise<CourseOverview>=>{
+  guard()
+  if(live())return content.loadCourses()
+  return {tiers:store.tiers.map(t=>({...t})),modules:byOrder(store.modules),lessons:byOrder(store.lessons).map(lite)}
+},LIVE)
+/** /admin/courses/[tier] — one tier. "Nothing here yet." when there is no such tier. Staff. */
+export const getCourseTier=(tierId:string)=>result(async():Promise<TierCourse>=>{
+  guard();const [id]=valid(args.getCourseTier,[tierId])
+  const found=live()?await content.loadTierCourse(id):((t?:Tier)=>t?{tier:{...t},modules:byOrder(store.modules.filter(m=>m.tierId===t.id)),lessons:byOrder(store.lessons.filter(l=>l.tierId===t.id)).map(lite)}:null)(store.tiers.find(t=>t.id===id))
+  if(!found)throw new UserError(MISSING)
+  return found
+},LIVE)
+/** /admin/courses/[tier]/[module] — one module with its lessons and their files. Staff. */
+export const getCourseModule=(moduleId:string)=>result(async():Promise<ModuleCourse>=>{
+  guard();const [id]=valid(args.getCourseModule,[moduleId])
+  if(live()){const found=await content.loadModuleCourse(id);if(!found)throw new UserError(MISSING);return found}
+  const m=store.modules.find(x=>x.id===id),tier=m&&store.tiers.find(t=>t.id===m.tierId)
+  if(!m||!tier)throw new UserError(MISSING)
+  const lessons=byOrder(store.lessons.filter(l=>l.moduleId===id)).map(l=>({...l})),ids=new Set(lessons.map(l=>l.audioFileId))
+  return {tier:{...tier},module:{...m},modules:byOrder(store.modules.filter(x=>x.tierId===tier.id)),lessons,files:store.audioFiles.filter(f=>ids.has(f.id)).map(f=>({...f,usedIn:[]}))}
+},LIVE)
+/** D54 — the audio picker: one keyset page of the library, newest first, with the items using each file. `search` is
+ *  plain text matched against file names and item titles. Staff. Mocks off: public.admin_audio_files (0016). */
+export const listAudioFiles=(query:{search?:string;cursor?:string}={})=>result(async():Promise<AudioFilePage>=>{
+  guard();const [{search='',cursor}]=valid(args.listAudioFiles,[query])
+  const before=cursor?decodeFileCursor(cursor):null
+  if(cursor&&!before)throw new UserError(BAD_FILE_CURSOR)
+  const q=search.trim()
+  if(live())return pageOf(await content.listAudioFiles(q,before,AUDIO_PAGE+1))
+  const uses=(f:AudioFile)=>[...store.lessons.filter(l=>l.audioFileId===f.id).map(l=>({kind:'lesson' as const,id:l.id,title:l.title,status:l.status,tierId:l.tierId,moduleId:l.moduleId})),
+    ...store.audio.filter(a=>a.audioFileId===f.id).map(a=>({kind:'audio' as const,id:a.id,title:a.title,status:a.status,categoryId:a.categoryId}))].sort((a,b)=>a.title.localeCompare(b.title))
+  const needle=q.toLowerCase(),key=(f:{createdAt:string;id:string})=>[f.createdAt,f.id] as const
+  const rows=store.audioFiles.map(f=>({...f,usedIn:uses(f)}))
+    .filter(f=>!needle||f.name.toLowerCase().includes(needle)||f.usedIn.some(u=>u.title.toLowerCase().includes(needle)))
+    .sort((a,b)=>a.createdAt===b.createdAt?b.id.localeCompare(a.id):b.createdAt.localeCompare(a.createdAt))
+    .filter(f=>!before||(([at,id])=>at<before.at||at===before.at&&id<before.id)(key(f)))
+  return pageOf(rows.slice(0,AUDIO_PAGE+1))
 },LIVE)
 // Role-safe dashboard metrics: purchases for the owner only.
 export const getDashboardStats=()=>result(async()=>{

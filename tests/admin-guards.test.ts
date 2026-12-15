@@ -23,7 +23,7 @@ const LEVELS:Record<string,Record<string,Level>>={
   admin:{
     getWorkspace:'staff',requestUpload:'staff',confirmUpload:'staff',saveAudio:'staff',saveCategory:'staff',saveModule:'staff',
     saveLesson:'staff',saveTranscript:'staff',readTranscriptFile:'staff',approveTranscript:'staff',discardTranscript:'owner',regenerateTranscript:'staff',listMembers:'staff',
-    getDashboardStats:'staff',reorder:'staff',
+    getDashboardStats:'staff',reorder:'staff',getCourses:'staff',getCourseTier:'staff',getCourseModule:'staff',listAudioFiles:'staff',
     setStatus:'owner',setTierStatus:'owner',removeAudio:'owner',setTierPrice:'owner',grantAccess:'owner',removeAccess:'owner',inviteAssistant:'owner',
     removeStaff:'owner',listActivity:'owner',saveSiteSettings:'owner',
   },

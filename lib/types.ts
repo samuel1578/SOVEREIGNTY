@@ -20,6 +20,8 @@ export interface AudioItem {
   transcriptStatus: TranscriptStatus; status: ContentStatus; sortOrder: number; publishedAt?: string
   /** Staff only, mocks off: updated_at as stored, for approving the transcript by version (R-05). */
   version?: string
+  /** Staff only (D54): the library file this track plays. */
+  audioFileId?: string
 }
 export interface Tier {
   id: string; key: TierKey; theme: TierTheme; label: string; name: string; tagline: string
@@ -35,7 +37,18 @@ export interface Lesson {
   status: ContentStatus; sortOrder: number
   /** Staff only, mocks off: updated_at as stored, for approving the transcript by version (R-05). */
   version?: string
+  /** Staff only (D54): the library file this lesson plays. A lesson "has audio" when this is set. */
+  audioFileId?: string
 }
+/** D54 — an item that uses a library file, as the audio picker lists it. */
+export interface AudioFileUse { kind: 'lesson' | 'audio'; id: string; title: string; status: ContentStatus; tierId?: string; moduleId?: string; categoryId?: string }
+/** D54 — one verified audio file in the library (public.audio_files). Staff only. */
+export interface AudioFile {
+  id: string; name: string; mime: string | null; bytes: number | null; durationSeconds: number
+  uploadedBy: string | null; createdAt: string; usedIn: AudioFileUse[]
+}
+/** One keyset page of the audio picker; `next` is null at the end. */
+export type AudioFilePage = { files: AudioFile[]; next: string | null }
 /** Answers collected during sign-up (onboarding). Visible to staff in A06. No health data is asked for. */
 export interface OnboardingAnswers {
   preferredName?: string; country?: string; ageRange?: string
