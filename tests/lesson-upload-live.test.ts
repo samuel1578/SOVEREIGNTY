@@ -5,11 +5,11 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 // never its approved text. Nothing deletes a file: not a replacement, not a refused save. The picker pages by keyset.
 type Op={table?:string;rpc?:string;args?:unknown;action:'select'|'update'|'insert'|'delete'|'rpc';payload?:unknown;cols?:string;filters:unknown[][];single?:boolean}
 type Answer={data?:unknown;error?:{code:string;message:string}|null}
-const fake=vi.hoisted(()=>({ops:[] as Op[],deleted:[] as string[],verified:[] as string[],respond:(()=>({})) as (op:Op)=>Answer}))
+const fake=vi.hoisted(()=>({failDelete:false,ops:[] as Op[],deleted:[] as string[],verified:[] as string[],respond:(()=>({})) as (op:Op)=>Answer}))
 vi.mock('@/lib/runtime-target',()=>({mocksOn:()=>false,reviewOn:()=>false}))
 vi.mock('next/headers',()=>({cookies:async()=>({getAll:()=>[],set:()=>{}}),headers:async()=>new Headers()}))
 vi.mock('@/lib/rate-limit',()=>({limitCaller:async()=>{},limit:async()=>{}}))
-vi.mock('@/lib/r2',()=>({deleteObject:async(key:string)=>{fake.deleted.push(key)}}))
+vi.mock('@/lib/r2',()=>({deleteObject:async(key:string)=>{if(fake.failDelete)throw new Error('r2 down');fake.deleted.push(key)}}))
 vi.mock('@/lib/backend/uploads',()=>({verifyUpload:async(key:string)=>{fake.verified.push(key);return {key,r2Key:`audio/${key}.mp3`,mime:'audio/mpeg',sizeBytes:1000,durationSeconds:61,audioFileId:NEW_FILE}}}))
 vi.mock('@/lib/supabase/service',()=>({serviceClient:()=>{throw new Error('the service role must not be used here')}}))
 vi.mock('@/lib/supabase/server',()=>({SESSION_COOKIE_OPTIONS:{},userClient:async()=>{
@@ -27,22 +27,26 @@ vi.mock('@/lib/supabase/server',()=>({SESSION_COOKIE_OPTIONS:{},userClient:async
 }}))
 const NEW_FILE='00000000-0000-4000-c000-0000000000f9',OLD_FILE='00000000-0000-4000-c000-0000000000f1',LIB_FILE='00000000-0000-4000-c000-0000000000f2'
 const T='00000000-0000-4000-b000-000000000021',M='00000000-0000-4000-b000-000000000031',L='00000000-0000-4000-b000-000000000041'
-const UPLOAD='00000000-0000-4000-8000-0000000000d1'
+const UPLOAD='00000000-0000-4000-8000-0000000000d1',A='00000000-0000-4000-b000-000000000011'
 import {runWith} from '@/lib/services/store'
 import * as admin from '@/lib/services/admin'
-import {PICK_FILE} from '@/lib/backend/content'
+import {FILE_GONE,FILE_IN_USE,PICK_FILE} from '@/lib/backend/content'
 import {BAD_FILE_CURSOR,AUDIO_PAGE} from '@/lib/course-admin'
 import type {Role} from '@/lib/types'
 
 /** The lesson as admin_lessons returns it; `other` is another item using the picked file. */
 const db={lesson:{id:L,status:'published',tier_id:T,module_id:M,duration_seconds:60,audio_file_id:OLD_FILE as string|null,transcript_draft_md:null as string|null} as Record<string,unknown>|null,
+  track:null as Record<string,unknown>|null,deleteError:null as null|{code:string;message:string},
   other:null as null|{id:string;transcript_md:string},updateError:null as null|{code:string;message:string},files:[] as unknown[]}
 function respond(op:Op):Answer{
   const has=(col:string,v:unknown)=>op.filters.some(f=>f[0]==='eq'&&f[1]===col&&f[2]===v)
   if(op.table==='course_modules')return {data:{id:M,tier_id:T}}
   if(op.rpc==='admin_lessons'&&has('id',L))return {data:db.lesson}
   if(op.rpc==='admin_lessons'&&op.filters.some(f=>f[1]==='audio_file_id'))return {data:db.other?[db.other]:[]}
+  if(op.rpc==='admin_audio_tracks'&&has('id',A))return {data:db.track}
   if(op.rpc==='admin_audio_tracks')return {data:[]}
+  if(op.table==='audio_tracks'&&op.action==='update')return {data:[{id:A}]}
+  if(op.rpc==='delete_audio_file')return db.deleteError?{error:db.deleteError}:{data:'audio/unused.mp3'}
   if(op.table==='audio_files'&&has('id',LIB_FILE))return {data:{id:LIB_FILE,duration_seconds:300}}
   if(op.table==='lessons'&&op.action==='update')return db.updateError?{error:db.updateError}:{data:[{id:L}]}
   if(op.rpc==='admin_audio_files')return {data:db.files}
@@ -55,7 +59,8 @@ const written=()=>fake.ops.find(o=>o.table==='lessons'&&(o.action==='update'||o.
 beforeEach(()=>{
   fake.ops=[];fake.deleted=[];fake.verified=[];fake.respond=respond
   db.lesson={id:L,status:'published',tier_id:T,module_id:M,duration_seconds:60,audio_file_id:OLD_FILE,transcript_draft_md:null}
-  db.other=null;db.updateError=null;db.files=[]
+  db.other=null;db.updateError=null;db.files=[];fake.failDelete=false;db.deleteError=null
+  db.track={id:A,status:'draft',category_id:'00000000-0000-4000-b000-000000000001',audio_file_id:OLD_FILE,transcript_draft_md:null}
 })
 afterEach(()=>{vi.restoreAllMocks()})
 
@@ -175,5 +180,57 @@ describe('D54 — admin pages load what they show',()=>{
     const r=await as('assistant',()=>admin.getCourseModule(M))
     expect(r).toMatchObject({ok:true,data:{tier:{id:T,label:'Tier 1'},module:{id:M}}})
     expect(fake.ops.find(o=>o.rpc==='admin_lessons')!.filters).toEqual([['eq','module_id',M]])
+  })
+})
+
+describe('D54 — free audio picks from the library with mocks off',()=>{
+  const trackWrite=()=>fake.ops.find(o=>o.table==='audio_tracks'&&o.action==='update')?.payload as Record<string,unknown>|undefined
+  it('an assistant picks a file for a draft track: the file’s length, and another item’s approved text as a draft',async()=>{
+    db.other={id:L,transcript_md:'Approved words'}
+    expect(await as('assistant',()=>admin.saveAudio(A,{audioFileId:LIB_FILE}))).toEqual({ok:true,data:undefined})
+    expect(trackWrite()).toMatchObject({audio_file_id:LIB_FILE,duration_seconds:300,transcript_draft_md:'Approved words',transcript_status:'draft',transcript_approved_at:null})
+    expect(trackWrite()).not.toHaveProperty('transcript_md')
+    expect(fake.deleted).toEqual([])
+  })
+  it('a track with its own draft keeps it',async()=>{
+    db.other={id:L,transcript_md:'Approved words'};db.track!.transcript_draft_md='Mine'
+    expect((await as('assistant',()=>admin.saveAudio(A,{audioFileId:LIB_FILE}))).ok).toBe(true)
+    expect(trackWrite()).not.toHaveProperty('transcript_draft_md')
+    expect(trackWrite()).toMatchObject({transcript_status:'draft'})
+  })
+  it('an assistant can’t change the file of a live track; nothing is written or verified',async()=>{
+    db.track!.status='published'
+    expect(await as('assistant',()=>admin.saveAudio(A,{uploadKey:UPLOAD}))).toMatchObject({ok:false,error:'forbidden'})
+    expect(await as('assistant',()=>admin.saveAudio(A,{audioFileId:LIB_FILE}))).toMatchObject({ok:false,error:'forbidden'})
+    expect(trackWrite()).toBeUndefined();expect(fake.verified).toEqual([])
+    expect((await as('owner',()=>admin.saveAudio(A,{audioFileId:LIB_FILE}))).ok).toBe(true)
+  })
+})
+
+describe('D54 — the owner deletes an unused file with mocks off',()=>{
+  const F='00000000-0000-4000-c000-0000000000f5'
+  it('the database deletes the row and returns the key; then the object goes',async()=>{
+    expect(await as('owner',()=>admin.deleteAudioFile(F))).toEqual({ok:true,data:undefined})
+    expect(fake.ops.find(o=>o.rpc==='delete_audio_file')!.args).toEqual({file:F})
+    expect(fake.deleted).toEqual(['audio/unused.mp3'])
+  })
+  it('a file in use is refused in plain words; the object stays',async()=>{
+    db.deleteError={code:'23503',message:'This file is still used by a lesson or a free audio. Remove it from them first.'}
+    expect(await as('owner',()=>admin.deleteAudioFile(F))).toEqual({ok:false,error:FILE_IN_USE})
+    expect(fake.deleted).toEqual([])
+  })
+  it('a file already gone says so',async()=>{
+    db.deleteError={code:'P0002',message:'This audio file no longer exists.'}
+    expect(await as('owner',()=>admin.deleteAudioFile(F))).toEqual({ok:false,error:FILE_GONE})
+  })
+  it('an assistant is refused before the database is asked',async()=>{
+    expect((await as('assistant',()=>admin.deleteAudioFile(F))).ok).toBe(false)
+    expect(fake.ops).toEqual([]);expect(fake.deleted).toEqual([])
+  })
+  it('a failed object delete is logged, not shown: the row is already gone',async()=>{
+    fake.failDelete=true
+    const log=vi.spyOn(console,'error').mockImplementation(()=>{})
+    expect(await as('owner',()=>admin.deleteAudioFile(F))).toEqual({ok:true,data:undefined})
+    expect(log).toHaveBeenCalledWith('[rts audio-file-delete]',expect.anything())
   })
 })

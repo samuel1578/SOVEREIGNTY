@@ -6,6 +6,8 @@ import {checkLive} from '../services/fields'
 import {isOwner} from '../services/store'
 import {check,list,MISSING,type Meaning} from './errors'
 import {verifyUpload,type VerifiedUpload} from './uploads'
+import {deleteObject} from '../r2'
+import {logError} from '../log'
 import type {Cols,IdRow,Row} from './rows'
 import type {AudioCategory,AudioFile,AudioItem,ContentStatus,CourseModule,Lesson,Tier,TierKey,TierTheme} from '../types'
 import type {CourseLesson,CourseOverview,ModuleCourse,TierCourse} from '../course-admin'
@@ -16,7 +18,7 @@ import type {CourseLesson,CourseOverview,ModuleCourse,TierCourse} from '../cours
 // checked the role and the arguments.
 // Protected columns (drafts, r2_key, audio_file_id) are read only through public.admin_lessons() / admin_audio_tracks().
 // D54 — audio is a library (public.audio_files). An item points at a file with audio_file_id; the database keeps r2_key
-// in step until 0017. Files are never deleted here: replacing or removing an item's file, or a refused save after an
+// in step until 0018 (the contract step). Files are never deleted here: replacing or removing an item's file, or a refused save after an
 // upload, leaves the file in the library to be picked again.
 
 type Db=SupabaseClient
@@ -72,7 +74,8 @@ export async function loadContent(){
 function touched(rows:{id:string}[]|null,missing=MISSING){if(!rows?.length)throw new UserError(missing)}
 
 // ---------- Free audio ----------------------------------------------------------------------------------------------
-export async function saveAudio(id:string,v:{title?:string;description?:string;categoryId?:string;coverAlt?:string;uploadKey?:string;audioFileId?:string|null}){
+export async function saveAudio(id:string,v:{title?:string;description?:string;categoryId?:string;coverAlt?:string;uploadKey?:string;audioFileId?:string|null;durationSeconds?:number}){
+  // durationSeconds is the mock's only: a new upload's length is the one verifyUpload measured.
   const c=await db()
   const row=check(await c.rpc('admin_audio_tracks').select('id,status,category_id,audio_file_id,transcript_draft_md').eq('id',id)
     .maybeSingle<Cols<'audio_tracks','id'|'status'|'category_id'|'audio_file_id'|'transcript_draft_md'>>())
@@ -180,6 +183,21 @@ export async function filesById(ids:string[]):Promise<AudioFile[]>{
   const rows=list<Cols<'audio_files','id'|'original_name'|'mime'|'bytes'|'duration_seconds'|'uploaded_by'|'created_at'>>(
     await c.from('audio_files').select('id,original_name,mime,bytes,duration_seconds,uploaded_by,created_at').in('id',ids))
   return rows.map(r=>({id:r.id,name:r.original_name,mime:r.mime,bytes:r.bytes,durationSeconds:r.duration_seconds,uploadedBy:null,createdAt:r.created_at,usedIn:[]}))
+}
+
+export const FILE_IN_USE='This file is still used by a lesson or a free audio. Remove it from them first.'
+export const FILE_GONE='This audio file no longer exists.'
+/** D54 — the owner deletes a file nothing uses: public.delete_audio_file (0017) checks the role and every reference and
+ *  removes the row; then the object goes. A failed object delete is logged and leaves an orphan object, never a row
+ *  pointing at nothing. */
+export async function deleteAudioFile(id:string){
+  const c=await db()
+  const key=check(await c.rpc('delete_audio_file',{file:id}),{inUse:FILE_IN_USE,missing:FILE_GONE})
+  try{await deleteObject(key)}catch(e){logError('audio-file-delete',e)}
+}
+/** One file for the free-audio editor's audio card, or null. */
+export async function fileById(id:string):Promise<AudioFile|null>{
+  return (await filesById([id]))[0]??null
 }
 
 // ---------- Courses ----------------------------------------------------------------------------------------------

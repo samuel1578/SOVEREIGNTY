@@ -307,6 +307,23 @@ export const listAudioFiles=(query:{search?:string;cursor?:string}={})=>result(a
     .filter(f=>!before||(([at,id])=>at<before.at||at===before.at&&id<before.id)(key(f)))
   return pageOf(rows.slice(0,AUDIO_PAGE+1))
 },LIVE)
+/** D54 — one library file, for the free-audio editor's audio card; null when it is gone. Staff. */
+export const getAudioFile=(fileId:string)=>result(async():Promise<AudioFile|null>=>{
+  guard();const [id]=valid(args.getAudioFile,[fileId])
+  if(live())return content.fileById(id)
+  const f=store.audioFiles.find(x=>x.id===id)
+  return f?{...f,usedIn:[]}:null
+},LIVE)
+/** D54 — the owner deletes a library file no lesson or track uses (no automatic sweep). Mocks off the database checks
+ *  the role and the references (public.delete_audio_file, 0017), then the R2 object goes. */
+export const deleteAudioFile=(fileId:string)=>result(async()=>{
+  guard(true);const [id]=valid(args.deleteAudioFile,[fileId])
+  if(live())return content.deleteAudioFile(id)
+  const f=store.audioFiles.find(x=>x.id===id)
+  if(!f)throw new UserError(content.FILE_GONE)
+  if(store.lessons.some(l=>l.audioFileId===id)||store.audio.some(a=>a.audioFileId===id))throw new UserError(content.FILE_IN_USE)
+  store.audioFiles=store.audioFiles.filter(x=>x.id!==id);log('Deleted file',f.name)
+},LIVE)
 // Role-safe dashboard metrics: purchases for the owner only.
 export const getDashboardStats=()=>result(async()=>{
   guard()

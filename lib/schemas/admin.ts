@@ -13,7 +13,7 @@ const upload=z.strictObject({name:text(255),type:text(100),size:z.number().min(0
 export const saveInput={
   // D54 — a new file arrives as `uploadKey` (from requestUpload) or is picked from the library as `audioFileId`; one or
   // the other, never both. `audioFileId: null` takes the file off a draft.
-  saveAudio:z.strictObject({title:title.optional(),description:text(5000).optional(),categoryId:id.optional(),coverAlt:text(250).optional(),uploadKey:z.uuid().optional(),audioFileId:id.nullable().optional()}),
+  saveAudio:z.strictObject({title:title.optional(),description:text(5000).optional(),categoryId:id.optional(),coverAlt:text(250).optional(),uploadKey:z.uuid().optional(),audioFileId:id.nullable().optional(),durationSeconds:seconds.optional()}),
   // Status, transcript and slug are never part of a save.
   saveLesson:z.strictObject({id,tierId:id,moduleId:id,title,summary:text(5000),sortOrder:order.optional(),isPreview:z.boolean().optional(),uploadKey:z.uuid().optional(),audioFileId:id.nullable().optional(),durationSeconds:seconds.optional()}),
   // D3, R-07 — no status: the owner changes it with setStatus / setTierStatus.
@@ -63,6 +63,8 @@ export const adminArgs={
   getWorkspace:z.tuple([z.string().max(40)]),
   getCourseTier:z.tuple([id]),
   getCourseModule:z.tuple([id]),
+  getAudioFile:z.tuple([id]),
+  deleteAudioFile:z.tuple([id]),
   listAudioFiles:z.tuple([z.strictObject({search:text(200).optional(),cursor:z.string().max(120).optional()})]),
   saveSiteSettings:z.tuple([saveInput.saveSiteSettings]),
   reorder:z.tuple([z.enum(['audio','modules','lessons']),id,id]),

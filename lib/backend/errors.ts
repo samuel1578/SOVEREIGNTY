@@ -14,6 +14,7 @@ export const STALE='This changed since you opened it. Reload the page and try ag
 
 /** Sentences raised by our own SQL (0004, 0008) that were written for people. Only these are shown as they are. */
 const OWN=new Set([
+  'Only the owner can delete audio files.',
   'Only the owner can change the transcript of live content.',
   'The last owner can\'t be removed.',
   'You can\'t remove yourself from the team.',
