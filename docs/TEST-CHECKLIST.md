@@ -217,7 +217,7 @@ Do these in order. 0018 (drop the old `r2_key` columns and the triggers that kee
 - [x] 👤 Apply `supabase/migrations/0016_audio_files.sql` in DEV (SQL Editor): applied; the backfill found 4 files, 15 Dec 2026
 - [ ] 👤 Run `supabase/tests/0016_audio_files.test.sql` in DEV: 67 passing
 - [ ] 👤 Run `supabase/tests/0010_audio_uploads.test.sql` in DEV: 30 passing (case 29 now allows for 0016)
-- [ ] 👤 Apply `supabase/migrations/0017_audio_file_delete.sql` in DEV, then run `supabase/tests/0017_audio_file_delete.test.sql`: 13 passing
+- [x] 👤 Apply `supabase/migrations/0017_audio_file_delete.sql` in DEV, then run `supabase/tests/0017_audio_file_delete.test.sql`: 13 passing — applied and passed, 15 Dec 2026
 - [ ] Run `pnpm db:types` and commit the result if it differs from the hand-edited `lib/database.types.ts`
 - [ ] Deploy to Hostinger
 - [ ] By hand: `/admin/courses` shows three tier cards with status, price, counts and "needs attention" → Open tier → module flags are right; Move up/down and drag both reorder → Open module → pick a lesson → **Choose from library** → search, **Load more**, "Used in…" → **Use** → **Save lesson** → "Lesson saved", "Saved · just now"
