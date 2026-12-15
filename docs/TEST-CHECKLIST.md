@@ -210,6 +210,23 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 
 ---
 
+## Courses admin rework (D54) — release order
+
+Do these in order. 0017 (drop the old `r2_key` columns and the triggers that keep them in step) is a later, separate step and is not written yet.
+
+- [ ] 👤 Apply `supabase/migrations/0016_audio_files.sql` in DEV (SQL Editor)
+- [ ] 👤 Run `supabase/tests/0016_audio_files.test.sql` in DEV: 67 passing. Case 29 in `0010` ("r2_key is unique") now fails by design
+- [ ] Run `pnpm db:types` and commit the result if it differs from the hand-edited `lib/database.types.ts`
+- [ ] Deploy to Hostinger
+- [ ] By hand: `/admin/courses` shows three tier cards with status, price, counts and "needs attention" → Open tier → module flags are right; Move up/down and drag both reorder → Open module → pick a lesson → **Choose from library** → search, **Load more**, "Used in…" → **Use** → **Save lesson** → "Lesson saved", "Saved · just now"
+- [ ] Attach the same file to a second draft lesson: an approved transcript from the first comes in as a **draft**, not approved
+- [ ] As an assistant: attach a file to a draft lesson works; a live lesson's audio can't be changed; there's no free-preview toggle, tier status or price control
+- [ ] **Upload new** from the picker: the file appears in the library and is attached on save
+- [ ] Lessons and free audio that existed before 0016 still play for members and visitors
+- [ ] At phone width (360 px) each screen is one column, with no sideways scroll
+
+---
+
 ## Gate 5 — Tutorial + go-live (5.14)
 
 ### Infrastructure 👤
