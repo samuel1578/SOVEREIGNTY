@@ -58,13 +58,9 @@ const nextConfig = {
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com"), usb=(), interest-cohort=()' },
       ],
     }, {
-      // The owner's admin guide (app/guide/[token]): never indexed, and its secret URL never sent on as a referrer.
-      // Listed after the global entry so its Referrer-Policy wins.
-      source: '/guide/:token',
-      headers: [
-        { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-        { key: 'Referrer-Policy', value: 'no-referrer' },
-      ],
+      // The owner's admin guide (app/guide): public, but never indexed.
+      source: '/guide',
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
     }]
   },
   // PLAN.md Sprint 5.7 — a custom loader instead of Next's optimiser: uploaded images already have sharp-made WebP

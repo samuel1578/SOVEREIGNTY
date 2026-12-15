@@ -1,74 +1,43 @@
-import {describe,it,expect,vi,afterEach} from 'vitest'
+import {describe,it,expect} from 'vitest'
 import {isValidElement} from 'react'
-// The owner's admin guide (/guide/[token]): the token gate (404 unless it matches ADMIN_GUIDE_TOKEN, compared in
-// constant time), the noindex and no-referrer headers, the content's rules, and the WhatsApp text.
-const nav=vi.hoisted(()=>({notFound:vi.fn(()=>{throw new Error('NEXT_NOT_FOUND')})}))
-vi.mock('next/navigation',()=>nav)
-import {guideAllowed,guideWhatsApp,guideTesting,GUIDE_TOKEN_MIN} from '@/lib/guide/access'
+import {readFileSync} from 'node:fs'
+// The owner's admin guide (/guide): public but noindex and not in the sitemap, its fixed settings, the content's
+// rules, and the WhatsApp text.
 import {STEPS,MODES} from '@/lib/guide/steps'
 import {OTP_LENGTH} from '@/lib/config'
+import {AUTH_OTP_LENGTH,GUIDE_TESTING_MODE,GUIDE_WHATSAPP_NUMBER} from '@/lib/guide/config'
 import {EMPTY,parseSaved,splitMessages,summaryBlocks,summaryHeader,summaryText,waLink,WA_LIMIT,type Saved} from '@/lib/guide/summary'
-import AdminGuide,{metadata,generateStaticParams} from '@/app/guide/[token]/page'
-import {readFileSync} from 'node:fs'
+import AdminGuide,{metadata} from '@/app/guide/page'
 
-const TOKEN='a'.repeat(20)+'B7-_x'.repeat(4)  // 40 URL-safe characters (made up)
-afterEach(()=>{vi.unstubAllEnvs();vi.clearAllMocks()})
-const open=(token:string)=>AdminGuide({params:Promise.resolve({token})})
-
-describe('admin guide: the token',()=>{
-  it('no ADMIN_GUIDE_TOKEN → every token is refused, and the page is a 404',async()=>{
-    expect(guideAllowed(TOKEN,{})).toBe(false)
-    vi.stubEnv('ADMIN_GUIDE_TOKEN','')
-    await expect(open(TOKEN)).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(nav.notFound).toHaveBeenCalled()
+describe('admin guide: the page',()=>{
+  it('renders for anyone, with no token',()=>{
+    expect(isValidElement(AdminGuide())).toBe(true)
   })
-  it('a token shorter than 32 characters is never accepted, even when it matches',()=>{
-    const short='x'.repeat(GUIDE_TOKEN_MIN-1)
-    expect(guideAllowed(short,{ADMIN_GUIDE_TOKEN:short})).toBe(false)
-  })
-  it('a wrong token → 404',async()=>{
-    vi.stubEnv('ADMIN_GUIDE_TOKEN',TOKEN)
-    for(const t of [TOKEN.slice(0,-1),TOKEN+'x',TOKEN.toUpperCase(),'',' ','__placeholder__'])expect(guideAllowed(t),t).toBe(false)
-    await expect(open('nope')).rejects.toThrow('NEXT_NOT_FOUND')
-  })
-  it('the right token → the page renders; the build placeholder is a 404',async()=>{
-    vi.stubEnv('ADMIN_GUIDE_TOKEN',TOKEN)
-    expect(guideAllowed(TOKEN)).toBe(true)
-    expect(isValidElement(await open(TOKEN))).toBe(true)
-    expect(nav.notFound).not.toHaveBeenCalled()
-    const [p]=generateStaticParams()
-    await expect(open(p.token)).rejects.toThrow('NEXT_NOT_FOUND')
-  })
-  it('compares in constant time (hashed, timingSafeEqual), never with ===',()=>{
-    const src=readFileSync('lib/guide/access.ts','utf8')
-    expect(src).toMatch(/timingSafeEqual\(digest\(given\),digest\(want\)\)/)
-    expect(src.startsWith("import 'server-only'")).toBe(true)
-  })
-  it('noindex, nofollow and no-referrer, as meta and as headers',async()=>{
+  it('noindex, nofollow as meta and as a header',async()=>{
     expect(metadata.robots).toMatchObject({index:false,follow:false})
-    expect(metadata.referrer).toBe('no-referrer')
     // @ts-expect-error -- next.config.mjs is plain JS with no type declarations
     const cfg=(await import('../next.config.mjs')).default as {headers:()=>Promise<{source:string;headers:{key:string;value:string}[]}[]>}
-    const all=await cfg.headers(),i=all.findIndex(h=>h.source==='/guide/:token')
-    expect(i).toBeGreaterThan(all.findIndex(h=>h.source==='/:path*'))  // later entries win for the same key
-    expect(all[i].headers).toEqual(expect.arrayContaining([{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'Referrer-Policy',value:'no-referrer'}]))
+    const g=(await cfg.headers()).find(h=>h.source==='/guide')
+    expect(g?.headers).toEqual(expect.arrayContaining([{key:'X-Robots-Tag',value:'noindex, nofollow'}]))
   })
-  it('is not in the sitemap and not linked from the app',()=>{
+  it('is not in the sitemap',()=>{
     expect(readFileSync('app/sitemap.ts','utf8')).not.toMatch(/guide/)
-    expect(readFileSync('components/shell.tsx','utf8')).not.toMatch(/\/guide\//)
   })
-  it('WhatsApp number: digits only, otherwise none; testing mode only when exactly true',()=>{
-    expect(guideWhatsApp({GUIDE_WHATSAPP_NUMBER:'447700900123'})).toBe('447700900123')
-    for(const n of ['+447700900123','07700 900123','abc',''])expect(guideWhatsApp({GUIDE_WHATSAPP_NUMBER:n}),n).toBeUndefined()
-    expect(guideTesting({GUIDE_TESTING_MODE:'true'})).toBe(true)
-    for(const v of ['false','1','TRUE',undefined])expect(guideTesting({GUIDE_TESTING_MODE:v})).toBe(false)
+  it('fixed settings: testing on, a digits-only WhatsApp number, a 6-digit sign-in code',()=>{
+    expect(GUIDE_TESTING_MODE).toBe(true)
+    expect(GUIDE_WHATSAPP_NUMBER).toMatch(/^\d{7,15}$/)
+    expect(AUTH_OTP_LENGTH).toBe(6)
+    expect(OTP_LENGTH).toBe(AUTH_OTP_LENGTH)
+  })
+  it('the old env vars are gone',()=>{
+    for(const f of ['.env.example','lib/env.ts','lib/config.ts'])expect(readFileSync(f,'utf8'),f).not.toMatch(/NEXT_PUBLIC_AUTH_OTP_LENGTH|ADMIN_GUIDE_TOKEN|GUIDE_WHATSAPP_NUMBER=|GUIDE_TESTING_MODE=/)
   })
 })
 
 describe('admin guide: the content',()=>{
   const all=JSON.stringify(STEPS)
-  it('15 steps in the agreed order, each complete',()=>{
-    expect(STEPS.map(s=>s.id)).toEqual(['sign-in','around','profile','text','images','unpublished','courses','lessons','audio','transcripts','tiers','messages','activity','team','next'])
+  it('18 steps in the agreed order, each complete',()=>{
+    expect(STEPS.map(s=>s.id)).toEqual(['sign-in','around','profile','text','images','unpublished','courses','lessons','audio','transcripts','tiers','messages','members','coaching','settings','activity','team','next'])
     for(const s of STEPS){
       expect(s.questions.length,s.id).toBeGreaterThanOrEqual(2);expect(s.questions.length,s.id).toBeLessThanOrEqual(3)
       for(const m of MODES)expect(s.tips[m],s.id+m).toBeTruthy()
@@ -76,7 +45,7 @@ describe('admin guide: the content',()=>{
     }
   })
   it('every link is one of the site\'s own pages',()=>{
-    for(const s of STEPS)for(const t of s.tasks)if(t.href)expect(t.href,t.text).toMatch(/^\/(admin(\/[a-z]+)?|sign-in|contact)$/)
+    for(const s of STEPS)for(const t of s.tasks)if(t.href)expect(t.href,t.text).toMatch(/^\/(admin(\/[a-z]+)?|sign-in|contact|coaching)$/)
   })
   it('"Best on desktop" on the courses workspace, images, site text and transcripts',()=>{
     expect(STEPS.filter(s=>s.bestOnDesktop).map(s=>s.id).sort()).toEqual(['images','lessons','text','transcripts'])

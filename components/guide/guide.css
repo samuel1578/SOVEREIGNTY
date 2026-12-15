@@ -1,4 +1,4 @@
-/* The owner's admin guide (/guide/[token]): the wizard. Site fonts, colours and light/dark come from globals.css.
+/* The owner's admin guide (/guide): the wizard. Site fonts, colours and light/dark come from globals.css.
    Motion is transform and opacity only, 200–300 ms, never looping; all of it is off under prefers-reduced-motion. */
 .gw-page .guide-hero{padding:clamp(28px,5vw,64px) 0 clamp(20px,3vw,36px)}
 .gw{margin-block:clamp(20px,4vw,40px) clamp(40px,6vw,80px);animation:gw-rise .3s ease-out both;color:var(--ink);overflow-wrap:anywhere}

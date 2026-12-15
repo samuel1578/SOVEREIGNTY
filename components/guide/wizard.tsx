@@ -5,7 +5,7 @@ import {ArrowLeft,ArrowRight,Check,ExternalLink,Laptop,ListOrdered,RotateCcw,Sma
 import {MODES,MODE_NAMES,SEND_TITLE,type GuideStep,type Mode} from '@/lib/guide/steps'
 import {EMPTY,RESULTS,RESULT_NAMES,answered,anyAnswers,parseSaved,splitMessages,summaryBlocks,summaryHeader,summaryText,waLink,type Answer,type Result,type Saved} from '@/lib/guide/summary'
 
-// The owner's admin guide (/guide/[token]): the wizard. Progress, testing mode and answers live in this browser's
+// The owner's admin guide (/guide): the wizard. Progress, testing mode and answers live in this browser's
 // localStorage only; every read and write is guarded, so the guide still works (unsaved) when storage is blocked.
 export const GUIDE_KEY='rts-admin-guide'
 type Snap={saved:Saved;stored:boolean}

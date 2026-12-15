@@ -1,6 +1,6 @@
 import {OTP_LENGTH,RESEND_SECONDS} from '@/lib/config'
 
-// The owner's admin guide (/guide/[token]): static, typed content. Every claim here was checked against the code when
+// The owner's admin guide (/guide): static, typed content. Every claim here was checked against the code when
 // it was written. Change it in the same commit as the feature it describes. No secrets: only the site's own admin paths.
 
 export const MODES=['cover','inner','desktop'] as const
@@ -214,6 +214,49 @@ export const STEPS:readonly GuideStep[]=[
     ],
     questions:['Did the test message arrive, and did Reply open your email?','Would you like to be told by email when a new message arrives?'],
     tips:{cover:'Reply opens your phone\'s email app.',inner:'Reply opens your phone\'s email app. '+SIDE_BY_SIDE,desktop:'Reply opens your computer\'s email program, if one is set up.'}},
+  {id:'members',title:'Members',
+    intro:'Members are the people who have joined the website. Here you see who they are, which tiers they own and how far they have listened.',
+    tasks:[
+      {text:'Open Members and look at the totals at the top: all members, those who own at least one tier, and those who joined in the last 30 days.',href:'/admin/members'},
+      {text:'Search for a member by name or email.',href:'/admin/members'},
+      {text:'Open a member\'s profile with "View profile".'},
+      {text:'With a test account, use "Give access to a tier", then "Remove access", and read each confirmation.'},
+    ],
+    notes:[
+      'Progress shows how much of the published lessons in their tiers a member has listened to.',
+      '"Free listener" means a member who doesn\'t own any tier yet.',
+      'Giving access is lifetime access to that tier. Removing access stops them listening but keeps their purchase history.',
+      'Assistants can see members, but only you can give or remove access.',
+    ],
+    questions:['Could you find a member quickly?','Is the information about each member what you need?','Did giving and removing access work as you expected?'],
+    tips:{cover:'Use the search box rather than scrolling to find someone.',inner:'Use the search box to find someone quickly. '+SIDE_BY_SIDE,desktop:'Use the search box to find someone quickly.'}},
+  {id:'coaching',title:'Coaching settings',
+    intro:'Here you set what the website says about your one-to-one coaching: the intro text, session length, price, location and cancellation policy, and the link to your booking page.',
+    tasks:[
+      {text:'Open Coaching settings and change the intro text. Save.',href:'/admin/coaching'},
+      {text:'Check the session length, location and cancellation policy, then save.',href:'/admin/coaching'},
+      {text:'Look at the coaching page on the website to see your changes.',href:'/coaching'},
+    ],
+    notes:[
+      'Booking and payment through Cal.com aren\'t connected yet, so members can\'t book a session on the website for now.',
+      'Once connected, availability and session types will come from your Cal.com account.',
+      'Only you can change the coaching price. Assistants can change the rest.',
+    ],
+    questions:['Does the coaching page say what you want it to say?','Is anything missing about your sessions that people should know before booking?'],
+    tips:{cover:'Long text such as the cancellation policy is easier to edit on a bigger screen.',inner:'Unfolded is fine for editing these fields. '+SIDE_BY_SIDE,desktop:'Keep the coaching page open in another tab to check your changes.'}},
+  {id:'settings',title:'Site settings',
+    intro:'Site settings hold a few details used across the whole website: your contact email, your social links, and the title and description search engines show.',
+    tasks:[
+      {text:'Open Site settings and check the contact email.',href:'/admin/settings'},
+      {text:'Add a social link with "+ Add another link", then save.',href:'/admin/settings'},
+      {text:'Read the default SEO title and description, and change them if they don\'t sound like you.'},
+    ],
+    notes:[
+      'The default SEO title and description are what search engines such as Google can show for your site.',
+      'Only you can see and change Site settings.',
+    ],
+    questions:['Are your contact email and social links right?','Do the SEO title and description describe your work well?'],
+    tips:{cover:'Your phone may suggest saved links and emails as you type.',inner:'Unfolded is fine for these short fields. '+SIDE_BY_SIDE,desktop:'Keep your social profiles open in other tabs to copy their links.'}},
   {id:'activity',title:'Activity',
     intro:'Activity is a record of every change made in the admin: who changed what, and when. It helps you see what your team has done.',
     tasks:[

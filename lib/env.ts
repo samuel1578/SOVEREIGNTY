@@ -16,7 +16,7 @@ export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
 export const BACKEND_SPRINT:Sprint='5.10'
 
-type Rule='target'|'flag'|'otp-length'|'seconds'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'|'guide-token'|'digits'
+type Rule='target'|'flag'|'seconds'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
 type Requirement=Sprint|'guard'|'optional'
 type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
 const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
@@ -26,7 +26,6 @@ export const ENV=[
   v('NEXT_PUBLIC_USE_MOCKS','public',false,'optional','flag'),
   v('NEXT_PUBLIC_REVIEW','public',false,'optional','flag'),
   v('NEXT_PUBLIC_GOOGLE_SIGN_IN','public',false,'optional','flag'),
-  v('NEXT_PUBLIC_AUTH_OTP_LENGTH','public',false,'optional','otp-length'),
   v('NEXT_PUBLIC_AUTH_RESEND_SECONDS','public',false,'optional','seconds'),
   v('DEPLOY_TARGET','server',false,'guard','target'),
   v('PREVIEW_AUTH_USER','server',true,'guard','token'),
@@ -67,10 +66,6 @@ export const ENV=[
   // would be required from 5.10 on while no code reads them. Optional until 5.9b is scheduled; tag them '5.9b' again then.
   v('TRANSCRIBE_API_KEY','server',true,'optional','token'),
   v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'optional','token'),
-  // The owner's admin guide (/guide/[token]). Optional so a missing one doesn't fail /api/health: the guide is then a 404.
-  v('ADMIN_GUIDE_TOKEN','server',true,'optional','guide-token'),
-  v('GUIDE_WHATSAPP_NUMBER','server',false,'optional','digits'),
-  v('GUIDE_TESTING_MODE','server',false,'optional','bool'),
 ] as const satisfies readonly Spec[]
 export type EnvName=typeof ENV[number]['name']
 export type ServerEnv={readonly [K in EnvName]?:string}
@@ -93,7 +88,6 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
   switch(rule){
     case 'target':return DEPLOY_TARGETS.includes(value)
     case 'flag':return true
-    case 'otp-length':return /^(6|7|8|9|10)$/.test(value)
     case 'seconds':return /^\d{2,4}$/.test(value)&&Number(value)>=10&&Number(value)<=3600
     case 'url':return url.safeParse(value).success
     // http is accepted for a developer's own machine only.
@@ -108,10 +102,6 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
     case 'bool':return value==='true'||value==='false'
     // Any printable text up to 1024 characters, on one line.
     case 'password':return value.length<=1024&&!/[\r\n\0]/.test(value)
-    // At least 32 characters, no spaces; it goes in a URL, so only URL-safe characters.
-    case 'guide-token':return /^[A-Za-z0-9_~.-]{32,256}$/.test(value)
-    // A phone number for wa.me: country code first, digits only (no +, spaces or dashes).
-    case 'digits':return /^\d{7,15}$/.test(value)
   }
 }
 const valueOf=(env:Readonly<Record<string,string|undefined>>,name:string)=>env[name]?.trim()||undefined
