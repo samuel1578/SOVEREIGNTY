@@ -8,7 +8,7 @@ import {learnPage,libraryPage,accountPage} from '@/app/actions/pages'
 import type {AudioItem,Lesson} from '@/lib/types'
 import {USE_MOCKS} from '@/lib/config'
 import {useCopy} from './copy-context'
-import {signOut} from '@/app/actions/auth'
+import {SignOutForm} from './sign-out'
 import {getEntitlement,deleteAccount} from '@/app/actions/member'
 import {listAudio} from '@/app/actions/audio'
 import type {ContinueListening} from '@/lib/types'
@@ -213,7 +213,7 @@ export function Account(){
             <div className="seg" role="group" aria-label="Text size">{TEXT_SIZES.map(v=><button key={v} aria-pressed={(size||'standard')===v} onClick={()=>chooseSize(v)}>{TEXT_LABELS[v]}</button>)}</div></div>
         </section>
         <section className="account-panel" id="sign-out" aria-labelledby="sign-out-h"><h2 id="sign-out-h">Sign out</h2><p className="fine">You can sign back in any time with your email.</p>
-          <button className="outline" onClick={async()=>{await signOut();leave()}}>Sign out</button></section>
+          <SignOutForm className="outline"/></section>
         <section className="account-panel danger-zone" id="delete" aria-labelledby="delete-h"><h2 id="delete-h">Delete my account</h2><p>This permanently removes your account, your progress and your access to any tiers you&apos;ve purchased. Purchase records required by law are kept in anonymised form.</p>
           <button className="outline danger" onClick={()=>setModal(true)}>Delete my account</button></section>
       </div>

@@ -143,6 +143,7 @@ details{border-bottom:1px solid var(--line)}summary,.lesson-row{padding:18px 0;c
 /* Review switcher (D4) */
 .review{position:fixed;bottom:var(--float-b);left:14px;z-index:40}.review-toggle{min-height:44px;display:flex;align-items:center;gap:7px;background:#1C211FF2;color:#F1F0E8;border:1px solid #ffffff40;padding:3px 12px;border-radius:22px;font-size:12px}
 .review:has(.popover) .review-toggle{background:#323B34}
+.signout-form{display:contents}.signout-error{color:var(--danger);font-size:14px;margin:4px 0;max-width:40ch}
 .popover{display:grid;margin-bottom:7px;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:0 8px 25px #0002;color:var(--ink)}
 .popover button,.popover a{font-size:14px;text-align:left;min-height:44px;padding:9px 12px;border-radius:6px}.popover button:hover,.popover a:hover,.popover button[aria-pressed=true]{background:var(--blue-soft)}
 .profile{position:absolute;right:0;top:100%;z-index:30}

@@ -16,6 +16,7 @@ import {Copy,Wellbeing} from './editorial'
 import {PlayerProvider} from './player'
 import {HamburgerMenu} from './menu/hamburger-menu'
 import {MenuTrigger,useNavFit,useSiteMenu} from './menu/use-site-menu'
+import {SignOutForm} from './sign-out'
 
 const RoleContext=createContext<Identity>('visitor');export const useRole=()=>useContext(RoleContext)
 export const roles:Record<ReviewIdentity,string>={visitor:'Visitor',member:'Member (owns Tier 1)',empty:'Member (no tiers)',assistant:'Assistant',owner:'Owner'}
@@ -79,7 +80,6 @@ export function Shell({children}:{children:ReactNode}){
 export const isAdminPath=(path:string)=>path==='/admin'||path.startsWith('/admin/')
 function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)=>void;path:string}){
   const t=useCopy()
-  const router=useRouter(),change=useChangeRole({path})
   const [scroll,setScroll]=useState(false),[avatar,setAvatar]=useState(false),site=useSiteMenu(path),menu=site.open
   const inner=useRef<HTMLDivElement>(null),tight=useNavFit(inner)
   const avatarButton=useRef<HTMLButtonElement>(null),avatarPanel=useRef<HTMLDivElement>(null)
@@ -111,12 +111,12 @@ function Header({role,dark,choose,path}:RoleProps&{dark:boolean;choose:(t:Theme)
         {role==='visitor'?<><Link className="signin signin-visitor" href="/sign-in"><UserRound size={15}/>Sign in</Link><Link className="signup" href="/sign-up">Sign up</Link></>:<>
           <Link className="signin" href={staffRole?'/admin':'/account/library'}>{staffRole?'Dashboard':'My library'}</Link>
           <button ref={avatarButton} className="icon" onClick={()=>setAvatar(!avatar)} aria-label="Account" aria-expanded={avatar} aria-controls="profile-menu" aria-haspopup="true"><UserRound/></button>
-          {avatar&&<div ref={avatarPanel} id="profile-menu" className="popover profile">{!staffRole&&<Link href="/account">Account</Link>}<button onClick={()=>{void change('visitor').then(()=>router.push('/'))}}>Sign out</button></div>}
+          {avatar&&<div ref={avatarPanel} id="profile-menu" className="popover profile">{!staffRole&&<Link href="/account">Account</Link>}<SignOutForm/></div>}
         </>}
         <MenuTrigger open={site.open} onOpen={site.show} triggerRef={site.triggerRef}/>
       </div>
     </div></header>
-    <HamburgerMenu open={menu} onClose={site.close} onNavigate={site.navigate} role={role} path={path} dark={dark} onTheme={()=>choose(dark?'Light':'Dark')} onSignOut={()=>{site.navigate();void change('visitor').then(()=>router.push('/'))}}/>
+    <HamburgerMenu open={menu} onClose={site.close} onNavigate={site.navigate} role={role} path={path} dark={dark} onTheme={()=>choose(dark?'Light':'Dark')}/>
   </>
 }
 

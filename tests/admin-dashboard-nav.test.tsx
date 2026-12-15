@@ -42,7 +42,7 @@ describe('D52 — admin dashboard',()=>{
 })
 
 describe('D52 — admin hamburger',()=>{
-  const menu=(role:'owner'|'member',path:string)=>render(<HamburgerMenu open onClose={()=>{}} onNavigate={()=>{}} role={role} path={path} dark={false} onTheme={()=>{}} onSignOut={()=>{}}/>)
+  const menu=(role:'owner'|'member',path:string)=>render(<HamburgerMenu open onClose={()=>{}} onNavigate={()=>{}} role={role} path={path} dark={false} onTheme={()=>{}}/>)
   it('staff on /admin see the admin areas, View website and no member links',()=>{
     const {getByRole,queryByRole}=menu('owner','/admin/text/home')
     const nav=getByRole('navigation',{name:'Admin'})

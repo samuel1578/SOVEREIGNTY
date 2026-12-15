@@ -18,7 +18,7 @@ import {MenuTrigger,NAV_QUERY,useNavFit,useSiteMenu} from '@/components/menu/use
 function Header({path='/'}:{path?:string}){
   const m=useSiteMenu(path)
   return <><MenuTrigger open={m.open} onOpen={m.show} triggerRef={m.triggerRef}/><main><a href="#page">On the page</a></main>
-    <HamburgerMenu open={m.open} onClose={m.close} onNavigate={m.navigate} role="visitor" path={path} dark={false} onTheme={()=>{}} onSignOut={()=>{}}/></>
+    <HamburgerMenu open={m.open} onClose={m.close} onNavigate={m.navigate} role="visitor" path={path} dark={false} onTheme={()=>{}}/></>
 }
 const trigger=()=>screen.getByRole('button',{name:'Menu'})
 const locked=()=>document.documentElement.style.overflow==='hidden'&&document.body.style.overflow==='hidden'

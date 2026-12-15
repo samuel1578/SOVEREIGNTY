@@ -9,6 +9,7 @@ import {useMedia} from '../hooks'
 import type {Identity} from '@/lib/types'
 import {SovereigntySymbol} from './sovereignty-symbol'
 import {AdminLinks,areaOf,TEXT_SIZE_EVENT} from '../admin/nav'
+import {SignOutForm} from '../sign-out'
 import './menu.css'
 
 const CLOSE_MS=480
@@ -22,7 +23,6 @@ type MenuProps={
   onNavigate:()=>void
   role:Identity; path:string; dark:boolean
   onTheme:()=>void
-  onSignOut:()=>void
 }
 
 /** Keeps the overlay mounted for its closing animation; `phase` drives the CSS. */
@@ -110,7 +110,7 @@ export function NavigationLinks({path,onNavigate}:{path:string;onNavigate:()=>vo
   </ol></nav>
 }
 
-export function AccountActions({role,path,dark,onTheme,onSignOut,onNavigate}:MenuProps){
+export function AccountActions({role,path,dark,onTheme,onNavigate}:MenuProps){
   const staff=role==='owner'||role==='assistant',admin=isAdminMode(role,path)
   return <div className="hm-utility">
     {role==='visitor'
@@ -121,7 +121,8 @@ export function AccountActions({role,path,dark,onTheme,onSignOut,onNavigate}:Men
           :<Link className="hm-util" href={staff?'/admin':'/account/library'} onClick={onNavigate}><UserRound aria-hidden/>{staff?'Dashboard':'My library'}</Link>}
         {!staff&&<Link className="hm-util" href="/account" onClick={onNavigate}>Account</Link>}
         {admin&&<button type="button" className="hm-util" onClick={()=>{onNavigate();window.dispatchEvent(new Event(TEXT_SIZE_EVENT))}}><ALargeSmall aria-hidden/>Text size</button>}
-        <button type="button" className="hm-util" onClick={onSignOut}><LogOut aria-hidden/>Sign out</button>
+        {/* The menu stays open (and its form mounted) until the sign-out has gone through; then it closes, releasing the scroll lock, and / loads. */}
+        <SignOutForm className="hm-util" icon={<LogOut aria-hidden/>} onSignedOut={onNavigate}/>
       </>}
     <button type="button" className="hm-util" onClick={onTheme} aria-label={dark?'Switch to light mode':'Switch to dark mode'}>{dark?<Sun aria-hidden/>:<Moon aria-hidden/>}{dark?'Light mode':'Dark mode'}</button>
   </div>

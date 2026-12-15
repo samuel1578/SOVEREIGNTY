@@ -22,6 +22,8 @@ import {Avatar} from '../profile'
 import {Dashboard} from './dashboard'
 import {Toasts} from './toast'
 import {MyProfile} from './my-profile'
+import {SignOutForm} from '../sign-out'
+import {LogOut} from 'lucide-react'
 export function Workspace({parts}:{parts:string[]}){
   const [area='',item,sub]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
   const {size}=useTextSize(),[askSize,setAskSize]=useState(false)
@@ -42,7 +44,7 @@ export function Workspace({parts}:{parts:string[]}){
   const shell=(body:ReactNode)=><div className="admin-layout"><aside className="admin-side">
     {me&&<div className="admin-me"><Avatar name={me} size={40}/><div><b><Plain s={me}/></b><small>{owner?'Owner':'Assistant'}</small></div></div>}
     {/* Desktop only (CSS); phones and tablets use the admin hamburger in the header. */}
-    <nav aria-label="Admin"><AdminLinks area={area} owner={owner} unread={unread}/><TextSizeButton open={()=>setAskSize(true)}/></nav>
+    <nav aria-label="Admin"><AdminLinks area={area} owner={owner} unread={unread}/><TextSizeButton open={()=>setAskSize(true)}/><SignOutForm className="text-size-button" icon={<LogOut aria-hidden size={20}/>}/></nav>
   </aside><section className="admin-main">{body}</section></div>
   // D40 — the staff session ran past its time box: offer sign-in, coming back to this page.
   if(error?.message===SESSION_ENDED)return <div className="welcome section"><h2>{SESSION_ENDED}</h2><Action href={'/sign-in?ended=1&next='+encodeURIComponent('/admin'+(area?'/'+area:'')+(item?'/'+item:'')+(sub?'/'+sub:''))}>Sign in</Action></div>
