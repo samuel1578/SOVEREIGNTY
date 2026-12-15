@@ -212,16 +212,20 @@ The client's requirement (4 Dec): she edits **every** text and image herself, on
 
 ## Courses admin rework (D54) — release order
 
-Do these in order. 0017 (drop the old `r2_key` columns and the triggers that keep them in step) is a later, separate step and is not written yet.
+Do these in order. 0018 (drop the old `r2_key` columns and the triggers that keep them in step) is a later, separate step and is not written yet.
 
-- [ ] 👤 Apply `supabase/migrations/0016_audio_files.sql` in DEV (SQL Editor)
-- [ ] 👤 Run `supabase/tests/0016_audio_files.test.sql` in DEV: 67 passing. Case 29 in `0010` ("r2_key is unique") now fails by design
+- [x] 👤 Apply `supabase/migrations/0016_audio_files.sql` in DEV (SQL Editor): applied; the backfill found 4 files, 15 Dec 2026
+- [ ] 👤 Run `supabase/tests/0016_audio_files.test.sql` in DEV: 67 passing
+- [ ] 👤 Run `supabase/tests/0010_audio_uploads.test.sql` in DEV: 30 passing (case 29 now allows for 0016)
+- [ ] 👤 Apply `supabase/migrations/0017_audio_file_delete.sql` in DEV, then run `supabase/tests/0017_audio_file_delete.test.sql`: 13 passing
 - [ ] Run `pnpm db:types` and commit the result if it differs from the hand-edited `lib/database.types.ts`
 - [ ] Deploy to Hostinger
 - [ ] By hand: `/admin/courses` shows three tier cards with status, price, counts and "needs attention" → Open tier → module flags are right; Move up/down and drag both reorder → Open module → pick a lesson → **Choose from library** → search, **Load more**, "Used in…" → **Use** → **Save lesson** → "Lesson saved", "Saved · just now"
 - [ ] Attach the same file to a second draft lesson: an approved transcript from the first comes in as a **draft**, not approved
 - [ ] As an assistant: attach a file to a draft lesson works; a live lesson's audio can't be changed; there's no free-preview toggle, tier status or price control
 - [ ] **Upload new** from the picker: the file appears in the library and is attached on save
+- [ ] Free audio: open a draft track → the audio card shows its file → **Choose from library** → **Use** → **Save changes** → "Audio saved", "Saved · just now". As an assistant on a live track, the card says only the owner can change its file
+- [ ] As the owner, in the picker: **Delete** shows only on unused files → the confirm names the file → it leaves the list and its object is gone from the audio bucket. A file in use has no Delete; an assistant sees none
 - [ ] Lessons and free audio that existed before 0016 still play for members and visitors
 - [ ] At phone width (360 px) each screen is one column, with no sideways scroll
 
