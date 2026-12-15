@@ -1,0 +1,136 @@
+import {describe,it,expect,afterEach,beforeEach,vi} from 'vitest'
+import {render,cleanup,screen,fireEvent,within} from '@testing-library/react'
+import {readFileSync} from 'node:fs'
+// The admin guide wizard: moving between steps (buttons, step list, progress slider) with focus on the new heading;
+// the testing mode changes the tips; answers survive a reload; Start again clears them; storage blocked still works;
+// testing mode on/off; the Send step's WhatsApp links; motion off under prefers-reduced-motion.
+import {GuideWizard,GUIDE_KEY} from '@/components/guide/wizard'
+import {STEPS} from '@/lib/guide/steps'
+
+const NUMBER='447700900123'
+const show=(testing=true,whatsapp:string|undefined=NUMBER)=>render(<GuideWizard steps={STEPS} testing={testing} whatsapp={whatsapp}/>)
+const heading=()=>screen.getByRole('heading',{level:2})
+const next=()=>fireEvent.click(screen.getByRole('button',{name:/^(Start|Next)$/}))
+beforeEach(()=>localStorage.clear())
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+
+describe('admin guide wizard',()=>{
+  it('Back and Next move one step, with progress and focus on the new heading',()=>{
+    show()
+    expect(heading().textContent).toBe('Welcome to your admin guide')
+    expect(screen.getByText('Before you start')).toBeTruthy()
+    expect((screen.getByRole('button',{name:/Back/}) as HTMLButtonElement).disabled).toBe(true)
+    next()
+    expect(heading().textContent).toBe('Signing in')
+    expect(document.activeElement).toBe(heading())
+    expect(screen.getByText('Step 1 of 16')).toBeTruthy()
+    next();expect(heading().textContent).toBe('Finding your way around')
+    fireEvent.click(screen.getByRole('button',{name:/Back/}));expect(heading().textContent).toBe('Signing in')
+  })
+  it('the step list and the progress slider jump anywhere, by keyboard too',()=>{
+    show()
+    const list=screen.getByRole('navigation',{name:'All steps'})
+    fireEvent.click(within(list).getByRole('button',{name:'All steps'}))
+    fireEvent.click(within(list).getByRole('button',{name:/Messages/}))
+    expect(heading().textContent).toBe('Messages')
+    expect(within(list).getByRole('button',{name:/Messages/}).getAttribute('aria-current')).toBe('step')
+    const slider=screen.getByRole('slider',{name:'Guide progress'})
+    expect(slider.getAttribute('aria-valuenow')).toBe('12')
+    fireEvent.keyDown(slider,{key:'ArrowRight'});expect(heading().textContent).toBe('Activity')
+    fireEvent.keyDown(slider,{key:'Home'});expect(heading().textContent).toBe('Welcome to your admin guide')
+    fireEvent.keyDown(slider,{key:'End'});expect(heading().textContent).toBe('Send your answers')
+  })
+  it('the testing mode changes the tips, and phone modes flag the desktop-heavy steps',()=>{
+    show()
+    fireEvent.click(screen.getByLabelText('Galaxy Fold, unfolded'))
+    expect(screen.getByText(/open the admin and this guide side by side/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Testing on'),{target:{value:'cover'}})
+    fireEvent.click(within(screen.getByRole('navigation',{name:'All steps'})).getByRole('button',{name:/Site text/}))
+    expect(screen.getByText(/Tip for Galaxy Fold, folded/)).toBeTruthy()
+    expect(screen.getByText(STEPS[3].tips.cover)).toBeTruthy()
+    expect(screen.getByText('Best on desktop.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Testing on'),{target:{value:'desktop'}})
+    expect(screen.getByText(STEPS[3].tips.desktop)).toBeTruthy()
+    expect(screen.queryByText('Best on desktop.')).toBeNull()
+  })
+  it('answers, mode and step survive a reload; the answered step gets its check mark',()=>{
+    show()
+    fireEvent.click(screen.getByLabelText('Desktop or laptop'));next()
+    fireEvent.change(screen.getByLabelText(STEPS[0].questions[0]),{target:{value:'Arrived in seconds'}})
+    fireEvent.click(screen.getByLabelText('Worked'))
+    expect(screen.getAllByRole('status').some(s=>s.textContent==='Saved')).toBe(true)
+    cleanup()
+    show()
+    expect(heading().textContent).toBe('Signing in')
+    expect((screen.getByLabelText(STEPS[0].questions[0]) as HTMLTextAreaElement).value).toBe('Arrived in seconds')
+    expect((screen.getByLabelText('Worked') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('Testing on') as HTMLSelectElement).value).toBe('desktop')
+    expect(within(screen.getByRole('navigation',{name:'All steps'})).getByRole('button',{name:/Signing in\s*\(answered\)/})).toBeTruthy()
+  })
+  it('Start again asks, then clears everything',()=>{
+    show();next()
+    fireEvent.change(screen.getByLabelText(STEPS[0].questions[1]),{target:{value:'The code'}})
+    fireEvent.click(screen.getByRole('button',{name:/Start again/}))
+    fireEvent.click(screen.getByRole('button',{name:'Keep my progress'}))
+    expect(localStorage.getItem(GUIDE_KEY)).toContain('The code')
+    fireEvent.click(screen.getByRole('button',{name:/Start again/}))
+    fireEvent.click(screen.getByRole('button',{name:'Yes, clear everything'}))
+    expect(localStorage.getItem(GUIDE_KEY)).toBeNull()
+    expect(heading().textContent).toBe('Welcome to your admin guide')
+    next()
+    expect((screen.getByLabelText(STEPS[0].questions[1]) as HTMLTextAreaElement).value).toBe('')
+  })
+  it('still works when storage is blocked, and says so',()=>{
+    vi.spyOn(Storage.prototype,'getItem').mockImplementation(()=>{throw new Error('blocked')})
+    vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('blocked')})
+    show();next()
+    expect(heading().textContent).toBe('Signing in')
+    expect(screen.getAllByRole('status').some(s=>/Not saved/.test(s.textContent??''))).toBe(true)
+  })
+  it('Send: empty state first, then the answers with a WhatsApp link and Copy',()=>{
+    show()
+    fireEvent.keyDown(screen.getByRole('slider'),{key:'End'})
+    expect(screen.getByText(/No answers yet/)).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('slider'),{key:'Home'})
+    fireEvent.click(screen.getByLabelText('Galaxy Fold, folded (cover screen)'));next()
+    fireEvent.change(screen.getByLabelText(STEPS[0].questions[0]),{target:{value:'Yes & quickly'}})
+    fireEvent.keyDown(screen.getByRole('slider'),{key:'End'})
+    const wa=screen.getByRole('link',{name:/Send on WhatsApp/}) as HTMLAnchorElement
+    expect(wa.href.startsWith(`https://wa.me/${NUMBER}?text=`)).toBe(true)
+    const text=new URL(wa.href).searchParams.get('text')!
+    expect(text).toContain('Tested on: Galaxy Fold, folded (cover screen)')
+    expect(text).toContain('A: Yes & quickly')
+    expect(wa.target).toBe('_blank')
+    expect(screen.getByRole('button',{name:'Copy answers'})).toBeTruthy()
+  })
+  it('long answers → one WhatsApp button per numbered part',()=>{
+    localStorage.setItem(GUIDE_KEY,JSON.stringify({step:16,mode:'desktop',answers:Object.fromEntries(STEPS.map(s=>[s.id,{result:'worked',notes:{0:'word '.repeat(500)}}]))}))
+    show()
+    const links=screen.getAllByRole('link',{name:/Send part \d+ of \d+ on WhatsApp/})
+    expect(links.length).toBeGreaterThan(1)
+  })
+  it('no WhatsApp number → Copy only',()=>{
+    localStorage.setItem(GUIDE_KEY,JSON.stringify({step:16,mode:'desktop',answers:{}}))
+    render(<GuideWizard steps={STEPS} testing whatsapp={undefined}/>)
+    expect(screen.queryByRole('link',{name:/WhatsApp/})).toBeNull()
+    expect(screen.getByRole('button',{name:'Copy answers'})).toBeTruthy()
+  })
+  it('manual mode: no questions, results or Send step',()=>{
+    show(false);next()
+    expect(screen.getByText('Step 1 of 15')).toBeTruthy()
+    expect(screen.queryByText('Questions for you')).toBeNull()
+    expect(screen.queryByLabelText('Worked')).toBeNull()
+    expect(screen.getAllByRole('link',{name:/Open (in admin|page)/})[0].getAttribute('rel')).toBe('noopener noreferrer')
+    fireEvent.keyDown(screen.getByRole('slider'),{key:'End'})
+    expect(heading().textContent).toBe('What\'s coming next')
+    expect(screen.queryByRole('button',{name:/^Next$/})).toBeNull()
+  })
+  it('every animation and transition is off under prefers-reduced-motion',()=>{
+    const css=readFileSync('components/guide/guide.css','utf8')
+    const reduce=css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'))
+    expect(reduce).toMatch(/\.gw,\.gw \*[^{]*\{animation:none!important;transition:none!important\}/)
+    // Motion only ever moves transform and opacity.
+    for(const k of css.match(/@keyframes[^{]+\{[^}]*\{[^}]*\}[^}]*\}/g)??[])expect(k.replace(/@keyframes [\w-]+|from|to|[{}:;]|opacity|transform|translate[XY]?\([^)]*\)|scale\([^)]*\)|none|[\d.]+/g,'').trim(),k).toBe('')
+    expect(css).not.toMatch(/infinite/)
+  })
+})

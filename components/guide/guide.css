@@ -1,0 +1,63 @@
+/* The owner's admin guide (/guide/[token]): the wizard. Site fonts, colours and light/dark come from globals.css.
+   Motion is transform and opacity only, 200–300 ms, never looping; all of it is off under prefers-reduced-motion. */
+.gw-page .guide-hero{padding:clamp(28px,5vw,64px) 0 clamp(20px,3vw,36px)}
+.gw{margin-block:clamp(20px,4vw,40px) clamp(40px,6vw,80px);animation:gw-rise .3s ease-out both;color:var(--ink);overflow-wrap:anywhere}
+.gw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gw-loading p{color:var(--ink-muted)}
+.gw-bar{padding:12px 0 4px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.gw-progress-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.gw-label{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--clay-text);font-weight:500}
+.gw-mode-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--ink-muted)}
+.gw-mode-pick select{min-width:0;max-width:100%}
+.gw-track{display:block;position:relative;height:12px;margin:12px 0 4px;border-radius:999px;background:var(--sand);overflow:hidden;cursor:default}
+.gw-track:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+.gw-fill{position:absolute;inset:0;background:var(--clay);transform-origin:left center;transition:transform .25s ease-out}
+.gw-status{min-height:1.4em;margin:4px 0 0;font-size:14px;color:var(--ink-muted)}
+.gw-layout{display:grid;gap:22px}
+@media(min-width:1024px){.gw-layout{grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:40px;align-items:start}.gw-list-toggle{display:none!important}.gw-list ol{display:grid!important}}
+.gw-list ol{display:none;list-style:none;margin:10px 0 0;padding:0;gap:2px}
+.gw-list ol.open{display:grid}
+.gw-list li button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border-radius:10px;text-align:left;color:var(--ink);font-size:15px;background:none}
+.gw-list li button:hover{background:var(--surface)}
+.gw-list li button[aria-current=step]{background:var(--surface);font-weight:500;box-shadow:inset 3px 0 0 var(--clay)}
+.gw-n{flex:none;width:26px;text-align:center;font-size:13px;color:var(--clay-text)}
+.gw-t{flex:1}
+.gw-check{flex:none;color:var(--success);animation:gw-pop .25s ease-out both}
+.gw-step{min-width:0;max-width:72ch}
+.gw-next{animation:gw-from-right .25s ease-out both}
+.gw-back{animation:gw-from-left .25s ease-out both}
+.gw-step h2{font-family:var(--display);font-weight:400;font-size:clamp(28px,3.4vw,40px);line-height:1.15;margin:0 0 16px;color:var(--ink)}
+.gw-step h2:focus{outline:none}.gw-step h2:focus-visible{outline:2px solid var(--link);outline-offset:4px}
+.gw-step h3{font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--clay-text);margin:28px 0 10px}
+.gw-step p,.gw-step li{line-height:1.65}
+.gw-intro{font-size:clamp(17px,1.4vw,19px);color:var(--ink-muted)}
+.gw-tip,.gw-desk{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--surface);margin:0 0 14px}
+.gw-desk{display:flex;gap:10px;align-items:flex-start}.gw-desk svg{flex:none;margin-top:4px;color:var(--clay-text)}
+.gw-tasks{display:grid;gap:14px;padding-left:22px;margin:0}
+.gw-tasks li span{display:block}
+.gw-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.gw-notes{display:grid;gap:8px;padding-left:20px;margin:0;color:var(--ink)}
+.gw-questions .field{display:grid;gap:6px;margin-bottom:16px}.gw-questions label{font-weight:500}
+.gw-questions textarea,.gw-text textarea{width:100%}
+.gw-modes,.gw-result{border:1px solid var(--line);border-radius:16px;padding:16px;margin:20px 0;display:grid;gap:8px}
+.gw-modes legend,.gw-result legend{padding:0 6px;font-weight:500}
+.gw-mode,.gw-result label{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:10px;cursor:pointer}
+.gw-mode:hover,.gw-result label:hover{background:var(--surface)}
+.gw-mode input,.gw-result input{width:20px;height:20px;flex:none;accent-color:var(--clay)}
+.gw-mode svg{flex:none;color:var(--clay-text)}
+.gw-nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+.gw-restart{margin-top:28px}.gw-restart [role=group]{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.gw-restart p{flex-basis:100%;margin:0}
+.gw-restart .textlink{background:none}
+.gw-summary{display:grid;gap:12px;margin:16px 0}
+.gw-summary section{border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.gw-summary h3{margin:0 0 6px}.gw-summary p{margin:6px 0}
+.gw-send{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.gw-empty{border:1px dashed var(--line);border-radius:14px;padding:14px 16px;color:var(--ink-muted)}
+.gw-text{display:grid;gap:6px;margin-top:16px;font-size:14px;color:var(--ink-muted)}
+@keyframes gw-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes gw-from-right{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes gw-from-left{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes gw-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .gw,.gw *,.gw-next,.gw-back,.gw-check,.gw-fill{animation:none!important;transition:none!important}
+}

@@ -12,8 +12,8 @@ export const REVIEW=USE_MOCKS&&process.env.NEXT_PUBLIC_REVIEW==='1'
 export const GOOGLE_SIGN_IN=process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN==='true'
 const int=(v:string|undefined,min:number,max:number,fallback:number)=>{const n=Number(v);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback}
 /** The sign-in code's length: Supabase → Authentication → Sign In / Providers → Email → "Email OTP Length" (6–10).
- *  Set NEXT_PUBLIC_AUTH_OTP_LENGTH to the same number; 6 (Supabase's default) when unset. */
-export const OTP_LENGTH=int(process.env.NEXT_PUBLIC_AUTH_OTP_LENGTH,6,10,6)
+ *  Set NEXT_PUBLIC_AUTH_OTP_LENGTH to the same number; 8 (this project's setting) when unset. */
+export const OTP_LENGTH=int(process.env.NEXT_PUBLIC_AUTH_OTP_LENGTH,6,10,8)
 /** How long Resend waits: Supabase's minimum interval between emails to one address (Authentication → Rate Limits;
  *  60 s by default). Set NEXT_PUBLIC_AUTH_RESEND_SECONDS if the project's differs. */
 export const RESEND_SECONDS=int(process.env.NEXT_PUBLIC_AUTH_RESEND_SECONDS,10,3600,60)

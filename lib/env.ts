@@ -16,7 +16,7 @@ export type Sprint=typeof SPRINTS[number]
 /** The latest Phase 5 sprint in the code. Raise it in the commit that finishes each sprint. */
 export const BACKEND_SPRINT:Sprint='5.10'
 
-type Rule='target'|'flag'|'otp-length'|'seconds'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'
+type Rule='target'|'flag'|'otp-length'|'seconds'|'url'|'https-url'|'bucket'|'token'|'email'|'text'|'hops'|'host'|'port'|'bool'|'password'|'guide-token'|'digits'
 type Requirement=Sprint|'guard'|'optional'
 type Spec={readonly name:string;readonly scope:'public'|'server';readonly secret:boolean;readonly required:Requirement;readonly rule:Rule}
 const v=(name:string,scope:Spec['scope'],secret:boolean,required:Requirement,rule:Rule):Spec=>({name,scope,secret,required,rule})
@@ -67,6 +67,10 @@ export const ENV=[
   // would be required from 5.10 on while no code reads them. Optional until 5.9b is scheduled; tag them '5.9b' again then.
   v('TRANSCRIBE_API_KEY','server',true,'optional','token'),
   v('TRANSCRIBE_WEBHOOK_SECRET','server',true,'optional','token'),
+  // The owner's admin guide (/guide/[token]). Optional so a missing one doesn't fail /api/health: the guide is then a 404.
+  v('ADMIN_GUIDE_TOKEN','server',true,'optional','guide-token'),
+  v('GUIDE_WHATSAPP_NUMBER','server',false,'optional','digits'),
+  v('GUIDE_TESTING_MODE','server',false,'optional','bool'),
 ] as const satisfies readonly Spec[]
 export type EnvName=typeof ENV[number]['name']
 export type ServerEnv={readonly [K in EnvName]?:string}
@@ -104,6 +108,10 @@ function passes(rule:Rule,value:string,target:string|undefined):boolean{
     case 'bool':return value==='true'||value==='false'
     // Any printable text up to 1024 characters, on one line.
     case 'password':return value.length<=1024&&!/[\r\n\0]/.test(value)
+    // At least 32 characters, no spaces; it goes in a URL, so only URL-safe characters.
+    case 'guide-token':return /^[A-Za-z0-9_~.-]{32,256}$/.test(value)
+    // A phone number for wa.me: country code first, digits only (no +, spaces or dashes).
+    case 'digits':return /^\d{7,15}$/.test(value)
   }
 }
 const valueOf=(env:Readonly<Record<string,string|undefined>>,name:string)=>env[name]?.trim()||undefined
