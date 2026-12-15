@@ -15,7 +15,8 @@ export const UPLOAD_GONE = "We couldn't find that upload. Please upload the file
 
 /** A ticket as public.claim_upload_ticket returns it: the final key plus what the browser declared. */
 type ClaimedTicket = {r2_key: string; original_name: string; declared_mime: string; declared_size: number}
-export type VerifiedUpload = {key: string; r2Key: string; mime: AudioMime; sizeBytes: number; durationSeconds: number}
+/** `audioFileId` is the public.audio_files row the verified object became (D54). */
+export type VerifiedUpload = {key: string; r2Key: string; mime: AudioMime; sizeBytes: number; durationSeconds: number; audioFileId: string}
 
 const extension = (mime: string) => (mime === 'audio/mpeg' ? 'mp3' : 'm4a')
 /** The staging key is the final key with the other prefix; both shapes are check constraints in 0010. */
@@ -62,10 +63,11 @@ export async function claimTicket(id: string): Promise<ClaimedTicket> {
 const seconds = (value: number | null) => Math.max(0, Math.min(86_400, Math.round(value ?? 0)))
 
 /**
- * Claims the ticket, measures the stored object, sniffs its real type and reads its duration, then moves it
- * from `uploads/` to its final `audio/` key. A failure best-effort deletes the staging object, so a refused
- * upload leaves nothing behind. The caller owns the final object from here: if its database write fails it must
- * call `deleteObject(upload.r2Key)`.
+ * Claims the ticket, measures the stored object, sniffs its real type and reads its duration, moves it from
+ * `uploads/` to its final `audio/` key, and records it in the library (public.record_audio_file, D54). A failure
+ * best-effort deletes the staging object, so a refused upload leaves nothing behind; if the library row can't be
+ * written, the final object is deleted too. From then on the file belongs to the library: a later refused save keeps
+ * it there, ready to be picked again, and nothing deletes it because an item let it go.
  */
 export async function verifyUpload(id: string): Promise<VerifiedUpload> {
   const ticket = await claimTicket(id)
@@ -103,5 +105,25 @@ export async function verifyUpload(id: string): Promise<VerifiedUpload> {
   }
   // The final object is a copy; a failed delete only leaves a staging object for the bucket's lifecycle rule.
   await deleteObject(staging).catch(() => {})
-  return {key: id, r2Key: ticket.r2_key, mime, sizeBytes, durationSeconds}
+  let audioFileId: string
+  try {
+    audioFileId = await recordFile(id, {mime, sizeBytes, durationSeconds})
+  } catch (e) {
+    // No row points at the object yet, so nothing would ever find it again.
+    await deleteObject(ticket.r2_key).catch(() => {})
+    throw e
+  }
+  return {key: id, r2Key: ticket.r2_key, mime, sizeBytes, durationSeconds, audioFileId}
+}
+
+/** The library row for a claimed, verified ticket. Repeating it returns the same id. */
+async function recordFile(ticket: string, f: {mime: AudioMime; sizeBytes: number; durationSeconds: number}): Promise<string> {
+  const c = await userClient()
+  const r = await c.rpc('record_audio_file', {ticket, file_mime: f.mime, file_bytes: f.sizeBytes, seconds: f.durationSeconds})
+  if (r.error) {
+    if (r.error.code === 'RT410') throw new UserError(TICKET_EXPIRED)
+    throw dbError(r.error)
+  }
+  if (typeof r.data !== 'string' || !r.data) throw new UserError(UPLOAD_GONE)
+  return r.data
 }

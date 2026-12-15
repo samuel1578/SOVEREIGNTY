@@ -1017,3 +1017,49 @@ body:has(.admin-layout) footer{display:none}
 .admin-main .inline-field{display:inline-flex;align-items:center;gap:8px}
 .admin-main .empty-state{padding:24px;border:1px dashed var(--line);border-radius:10px;margin:24px 0}.admin-main .empty-state p{margin:0 0 12px}
 .admin-main .activity-error{margin:16px 0}.admin-main .activity-error p{margin:0 0 12px}
+/* D54 — course screens: tier cards, the module list with flags, and the lesson list beside the editor.
+   Flag colours are the theme's text tokens (warning, success, clay-text, ink-muted), each 4.5:1 or better on the surface in both modes. */
+.admin-main .crumbs ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0;font-size:14px;color:var(--ink-muted)}
+.admin-main .crumbs li+li::before{content:"/";margin-right:6px;color:var(--ink-muted)}.admin-main .crumbs a{color:var(--link)}
+.course-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.course-head h2{margin:0}
+.save-line{margin:6px 0 20px;min-height:1.4em}
+.course-tiers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px}
+.course-tier{display:grid;gap:14px;align-content:start}.course-tier .swatch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.course-tier-name{margin:0;font-weight:500}
+.course-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.course-stats dt{font-size:13px;color:var(--ink-muted)}.course-stats dd{margin:0;font-weight:500}
+.attention{margin:0;font-size:14px;color:var(--ink-muted)}.attention-some{color:var(--warning);font-weight:500}
+.admin-main .status-draft{color:var(--warning)}.admin-main .status-published{color:var(--success)}.admin-main .status-archived{color:var(--ink-muted)}
+.tier-controls{display:grid;gap:14px;margin-bottom:28px}.tier-controls h3{margin:0}
+.price-form{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px}.section-head h3{margin:0}
+.module-list,.admin-main .lesson-list,.admin-main .file-list,.admin-main .flags{list-style:none;margin:0;padding:0}
+.module-list{display:grid;gap:10px}
+.admin-main .module-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.admin-main .module-row.dragging{opacity:.6}.grip{cursor:grab;color:var(--ink-muted);display:flex}
+.module-main{display:grid;gap:6px;min-width:0}.module-title{margin:0;font-weight:500;overflow-wrap:anywhere}
+.module-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:end;gap:8px}
+.admin-main .icon-button{display:inline-grid;place-items:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer}
+.admin-main .icon-button:disabled{opacity:.4;cursor:default}.admin-main .icon-button:not(:disabled):hover{border-color:var(--clay)}
+.admin-main .flags{display:flex;flex-wrap:wrap;gap:6px}
+.admin-main .flag{font-size:13px;padding:1px 10px;border-radius:999px;border:1px solid currentColor}
+.admin-main .flag-audio,.admin-main .flag-transcript,.admin-main .flag-title{color:var(--warning)}.admin-main .flag-draft{color:var(--clay-text)}.admin-main .flag-ready{color:var(--success)}.admin-main .flag-empty{color:var(--ink-muted)}
+.course-editor{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:28px;align-items:start}
+.lesson-pane h3{margin-top:0}.admin-main .lesson-list{display:grid;gap:8px}.admin-main .lesson-list li{display:flex;gap:6px;align-items:stretch}
+.lesson-pick{flex:1;min-width:0;display:grid;gap:4px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.lesson-pick[aria-current=true]{border-color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}.lesson-pick:hover{border-color:var(--clay)}
+.lesson-pick-title{font-weight:500;overflow-wrap:anywhere}.lesson-pick .status{color:var(--ink-muted)}.lesson-pick .needs{color:var(--warning)}
+.lesson-move{display:flex;flex-direction:column;gap:4px}.lesson-move .icon-button{min-height:44px}
+.lesson-form{display:grid;gap:18px}
+.admin-main .audio-card{display:grid;gap:12px}.admin-main .audio-card h3{margin:0}
+.audio-file{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;overflow-wrap:anywhere}.audio-file strong{font-weight:500}
+.audio-empty{margin:0;color:var(--ink-muted)}.pending-change{margin:0;color:var(--clay-text);font-weight:500}
+.transcript-line{margin:0}.admin-main .check{display:flex;align-items:center;gap:10px;min-height:44px}.admin-main .check input{width:20px;height:20px}
+.admin-main .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.admin-main .picker{display:grid;gap:14px}.admin-main .file-list{display:grid;gap:8px;max-height:min(55vh,480px);overflow:auto}
+.admin-main .file-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.file-info{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.file-info .status{color:var(--ink-muted)}
+@media(max-width:1023px){.course-editor{grid-template-columns:1fr}}
+@media(max-width:767px){.module-row{grid-template-columns:minmax(0,1fr)}.grip{display:none}.module-actions{justify-content:start}.course-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-main .file-list li{flex-direction:column;align-items:stretch}.price-form>*{flex:1 1 100%}}
+.admin-main .file-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:end;gap:8px 14px}
+.admin-main .textlink.danger{color:var(--danger)}
+@media(max-width:767px){.admin-main .file-actions{justify-content:start}}

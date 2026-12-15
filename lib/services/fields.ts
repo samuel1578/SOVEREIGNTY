@@ -7,8 +7,9 @@ import {UserError,forbidden} from './errors'
 // SECURITY-REVIEW.md F-01 / F-03 — which fields each role may write, for every admin save.
 const ownerOnlySave={assistant:[] as readonly string[]}
 export const WRITABLE:Record<SaveName,{assistant:readonly string[];owner:readonly string[]}>={
-  saveAudio:{assistant:['title','description','categoryId','coverAlt'],owner:['title','description','categoryId','coverAlt']},
-  saveLesson:{assistant:['id','tierId','moduleId','title','summary','sortOrder','uploadKey','durationSeconds'],owner:['id','tierId','moduleId','title','summary','sortOrder','isPreview','uploadKey','durationSeconds']},
+  // D54 — staff with content rights may attach any library file; on a live item checkLive keeps that the owner's.
+  saveAudio:{assistant:['title','description','categoryId','coverAlt','uploadKey','audioFileId','durationSeconds'],owner:['title','description','categoryId','coverAlt','uploadKey','audioFileId','durationSeconds']},
+  saveLesson:{assistant:['id','tierId','moduleId','title','summary','sortOrder','uploadKey','audioFileId','durationSeconds'],owner:['id','tierId','moduleId','title','summary','sortOrder','isPreview','uploadKey','audioFileId','durationSeconds']},
   saveModule:{assistant:['id','tierId','title','description','sortOrder'],owner:['id','tierId','title','description','sortOrder']},
   saveCategory:{assistant:['id','title','slug','description','sortOrder'],owner:['id','title','slug','description','sortOrder']},
   setTierPrice:{...ownerOnlySave,owner:['name','tagline','descriptionMd']},

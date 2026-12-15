@@ -10,11 +10,17 @@ const state = vi.hoisted(() => ({
   copied: [] as {etag: string; contentType: string}[],
   calls: [] as string[],
   inserted: [] as {table: string; row: Record<string, unknown>}[],
+  record: {data: '00000000-0000-4000-8000-0000000000f1' as unknown, error: null as null | {code: string; message: string}},
+  recorded: [] as unknown[],
 }))
 vi.mock('@/lib/supabase/server', () => ({
   userClient: async () => ({
-    rpc: async (name: string) => {
+    rpc: async (name: string, args?: unknown) => {
       state.calls.push(`rpc:${name}`)
+      if (name === 'record_audio_file') {
+        state.recorded.push(args)
+        return state.record
+      }
       return state.claim
     },
     from: (table: string) => ({
@@ -75,6 +81,8 @@ beforeEach(() => {
   state.copied = []
   state.calls = []
   state.inserted = []
+  state.record = {data: '00000000-0000-4000-8000-0000000000f1', error: null}
+  state.recorded = []
 })
 
 describe('F-10 — only an issued, current, unused ticket of your own works', () => {
@@ -100,6 +108,21 @@ describe('F-10 — only an issued, current, unused ticket of your own works', ()
     expect(state.calls).not.toContain(`delete:${FINAL}`)
     // An MP3 needs only its head; the MP4 tail is not fetched.
     expect(state.calls.some(c => c.startsWith('read-tail:'))).toBe(false)
+  })
+
+  it('D54: records the verified object in the library, after the move, with what was measured', async () => {
+    state.head = {size: 1_600_000}
+    const v = await verifyUpload(ID)
+    expect(v.audioFileId).toBe('00000000-0000-4000-8000-0000000000f1')
+    expect(state.calls.indexOf('rpc:record_audio_file')).toBeGreaterThan(state.calls.indexOf(`copy:${STAGING}->${FINAL}`))
+    expect(state.recorded).toEqual([{ticket: ID, file_mime: 'audio/mpeg', file_bytes: 1_600_000, seconds: v.durationSeconds}])
+  })
+
+  it('D54: if the library row can\u2019t be written, the moved object is deleted (nothing would find it)', async () => {
+    state.head = {size: 1_600_000}
+    state.record = {data: null, error: {code: 'RT410', message: 'This upload link has expired or was already used. Please upload the file again.'}}
+    await expect(verifyUpload(ID)).rejects.toThrow(TICKET_EXPIRED)
+    expect(state.calls).toContain(`delete:${FINAL}`)
   })
 
   it('refuses a missing object and clears the staging key', async () => {

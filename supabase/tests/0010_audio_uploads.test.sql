@@ -185,8 +185,11 @@ select throws_ok($sql$
 
 -- ---------- Recorded --------------------------------------------------------------------------------------------
 reset role;
-select ok(to_regclass('public.lessons_r2_key_unique') is not null and to_regclass('public.audio_tracks_r2_key_unique') is not null,
-  'r2_key is unique on lessons and on audio_tracks');
+-- D54: 0016 drops these constraints (one library file serves several items), so the check applies only before 0016,
+-- the same pattern as the 0013 trigger count. Passes before and after 0016.
+select ok(to_regclass('public.audio_files') is not null
+  or (to_regclass('public.lessons_r2_key_unique') is not null and to_regclass('public.audio_tracks_r2_key_unique') is not null),
+  'r2_key is unique on lessons and on audio_tracks (until 0016 makes audio a shared library)');
 select ok(exists (select 1 from private.schema_migrations where version = '0010'), 'migration 0010 is recorded');
 
 select * from finish(true);

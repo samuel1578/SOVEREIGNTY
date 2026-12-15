@@ -11,9 +11,11 @@ const upload=z.strictObject({name:text(255),type:text(100),size:z.number().min(0
 
 /** The object each save accepts. What each role may write in it is in lib/services/fields.ts. */
 export const saveInput={
-  saveAudio:z.strictObject({title:title.optional(),description:text(5000).optional(),categoryId:id.optional(),coverAlt:text(250).optional()}),
-  // Status, transcript and slug are never part of a save. `uploadKey` (from requestUpload) marks a new audio file.
-  saveLesson:z.strictObject({id,tierId:id,moduleId:id,title,summary:text(5000),sortOrder:order.optional(),isPreview:z.boolean().optional(),uploadKey:z.uuid().optional(),durationSeconds:seconds.optional()}),
+  // D54 — a new file arrives as `uploadKey` (from requestUpload) or is picked from the library as `audioFileId`; one or
+  // the other, never both. `audioFileId: null` takes the file off a draft.
+  saveAudio:z.strictObject({title:title.optional(),description:text(5000).optional(),categoryId:id.optional(),coverAlt:text(250).optional(),uploadKey:z.uuid().optional(),audioFileId:id.nullable().optional(),durationSeconds:seconds.optional()}),
+  // Status, transcript and slug are never part of a save.
+  saveLesson:z.strictObject({id,tierId:id,moduleId:id,title,summary:text(5000),sortOrder:order.optional(),isPreview:z.boolean().optional(),uploadKey:z.uuid().optional(),audioFileId:id.nullable().optional(),durationSeconds:seconds.optional()}),
   // D3, R-07 — no status: the owner changes it with setStatus / setTierStatus.
   saveModule:z.strictObject({id,tierId:id,title,description:text(5000).optional(),sortOrder:order}),
   saveCategory:z.strictObject({id,title,slug:z.string().regex(/^[a-z0-9-]{1,64}$/),description:text(5000),sortOrder:order}),
@@ -57,6 +59,13 @@ export const adminArgs={
   removeStaff:z.tuple([id]),
   // Admin → Activity: filters and the keyset cursor (lib/activity-page.ts). Dates are UTC days.
   listActivity:z.tuple([z.strictObject({who:text(300).optional(),what:text(300).optional(),from:z.iso.date().optional(),to:z.iso.date().optional(),cursor:z.string().max(120).optional()})]),
+  // D54 — the admin area the workspace is for (which content it needs), the course screens' reads and the audio picker.
+  getWorkspace:z.tuple([z.string().max(40)]),
+  getCourseTier:z.tuple([id]),
+  getCourseModule:z.tuple([id]),
+  getAudioFile:z.tuple([id]),
+  deleteAudioFile:z.tuple([id]),
+  listAudioFiles:z.tuple([z.strictObject({search:text(200).optional(),cursor:z.string().max(120).optional()})]),
   saveSiteSettings:z.tuple([saveInput.saveSiteSettings]),
   reorder:z.tuple([z.enum(['audio','modules','lessons']),id,id]),
   saveCoachingSettings:z.tuple([saveInput.saveCoachingSettings]),

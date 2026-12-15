@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase/service',()=>({serviceClient:()=>client(fake.service)}))
 function client(log:Op[]){
   const build=(op:Op)=>{
     const b:Record<string,unknown>={}
-    for(const m of ['eq','in','is','order','limit','or','ilike','gte'])b[m]=(...a:unknown[])=>{op.filters.push([m,...a]);return b}
+    for(const m of ['eq','neq','in','is','order','limit','or','ilike','gte'])b[m]=(...a:unknown[])=>{op.filters.push([m,...a]);return b}
     b.select=(cols:string,o?:{head?:boolean})=>{if(op.action==='select'||op.action==='rpc')op.cols=cols;else op.returning=cols;op.head=o?.head;return b}
     b.update=(p:unknown)=>{op.action='update';op.payload=p;return b}
     b.insert=(p:unknown)=>{op.action='insert';op.payload=p;return b}
@@ -99,15 +99,18 @@ describe('R-07 — status is never part of a save',()=>{
     }
     expect(fake.ops).toEqual([])
   })
-  it('the owner changes status with setStatus; a lesson needs an approved transcript first',async()=>{
-    let approved=false
+  it('the owner changes status with setStatus; a lesson needs an approved transcript and a file first',async()=>{
+    let approved=false,file:string|null='00000000-0000-4000-c000-000000000001'
     fake.respond=answerBy({
       'select:lessons':op=>op.filters.some(f=>f[2]===L)?{data:{id:L}}:{},
-      'rpc:admin_lessons':()=>({data:{title:'Lesson',r2_key:'audio/x.mp3',transcript_status:approved?'approved':'draft'}}),
+      // D54 — "has audio" is a library file (audio_file_id), not r2_key.
+      'rpc:admin_lessons':()=>({data:{title:'Lesson',audio_file_id:file,transcript_status:approved?'approved':'draft'}}),
       'update:lessons':{data:[{id:L}]},
     })
     expect(await as('owner',()=>admin.setStatus(L,'published'))).toEqual({ok:false,error:'A lesson needs a title, audio and an approved transcript before it can be published.'})
-    approved=true
+    approved=true;file=null
+    expect(await as('owner',()=>admin.setStatus(L,'published'))).toEqual({ok:false,error:'A lesson needs a title, audio and an approved transcript before it can be published.'})
+    file='00000000-0000-4000-c000-000000000001'
     expect(await as('owner',()=>admin.setStatus(L,'published'))).toMatchObject({ok:true})
     expect(writes()).toMatchObject([{table:'lessons',action:'update',payload:{status:'published'}}])
   })

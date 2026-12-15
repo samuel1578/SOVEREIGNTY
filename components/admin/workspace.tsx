@@ -9,7 +9,7 @@ import {Failure,Dialog,Missing,SkeletonRow} from '../states'
 import {Action,Plain} from '../editorial'
 import {AdminContext,type Run} from './shared'
 import {AudioAdmin,Transcripts} from './audio'
-import {CourseAdmin,TierAdmin} from './courses'
+import {Courses,TierAdmin} from './courses'
 import {Members,Team,Activity} from './people'
 import {Settings} from './settings'
 import {Images} from './images'
@@ -23,13 +23,15 @@ import {Dashboard} from './dashboard'
 import {Toasts} from './toast'
 import {MyProfile} from './my-profile'
 export function Workspace({parts}:{parts:string[]}){
-  const [area='',item]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
+  const [area='',item,sub]=parts,role=useRole(),owner=role==='owner',staff=owner||role==='assistant'
   const {size}=useTextSize(),[askSize,setAskSize]=useState(false)
   // D52 — below 1024px the site hamburger carries the admin menu; it asks for the text size with an event.
   useEffect(()=>{const f=()=>setAskSize(true);window.addEventListener(TEXT_SIZE_EVENT,f);return()=>window.removeEventListener(TEXT_SIZE_EVENT,f)},[])
   const [msg,M]=useState(''),[busy,B]=useState(false),[confirm,C]=useState<{title:string;label:string;fn:()=>Promise<unknown>}|null>(null)
   const allowed=canSee(owner,area)
-  const {data,error,mutate}=useSWR(staff&&allowed?['admin-data',role,area,item]:null,()=>Promise.all([read(getWorkspace()),read(getDashboardStats())]))
+  // D54 — the workspace reads the content lists only for the areas that show them (lib/services/admin.ts); Courses
+  // reads per route in its own screens.
+  const {data,error,mutate}=useSWR(staff&&allowed?['admin-data',role,area,item]:null,()=>Promise.all([read(getWorkspace(area)),read(getDashboardStats())]))
   // UX only — proxy.ts (D8) is the request-time gate and every action re-checks the role from the database (Sprint 5.4).
   if(!staff)return <div className="welcome section"><h2>{TEAM_ONLY}</h2><Action href="/">Go to the website</Action></div>
   if(!allowed)return <div className="welcome section"><h2>{TEAM_ONLY}</h2><Action href="/admin">Dashboard</Action></div>
@@ -43,7 +45,7 @@ export function Workspace({parts}:{parts:string[]}){
     <nav aria-label="Admin"><AdminLinks area={area} owner={owner} unread={unread}/><TextSizeButton open={()=>setAskSize(true)}/></nav>
   </aside><section className="admin-main">{body}</section></div>
   // D40 — the staff session ran past its time box: offer sign-in, coming back to this page.
-  if(error?.message===SESSION_ENDED)return <div className="welcome section"><h2>{SESSION_ENDED}</h2><Action href={'/sign-in?ended=1&next='+encodeURIComponent('/admin'+(area?'/'+area:'')+(item?'/'+item:''))}>Sign in</Action></div>
+  if(error?.message===SESSION_ENDED)return <div className="welcome section"><h2>{SESSION_ENDED}</h2><Action href={'/sign-in?ended=1&next='+encodeURIComponent('/admin'+(area?'/'+area:'')+(item?'/'+item:'')+(sub?'/'+sub:''))}>Sign in</Action></div>
   if(error)return shell(<Failure retry={mutate} detail={error instanceof Error?error.message:undefined}/>)
   if(!data)return shell(<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><SkeletonRow rows={6}/></>)
   const [d,stats]=data
@@ -52,7 +54,7 @@ export function Workspace({parts}:{parts:string[]}){
   const h=new Date().getHours(),greeting=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${d.me||'[name]'}.`
   return <Toasts><AdminContext.Provider value={{d,owner,run,confirm:(title,label,fn)=>C({title,label,fn})}}>
     {shell(<>{area!==''&&<><small className="eyebrow">{owner?'Owner':'Assistant'} · {sections[area]}</small><h1>{sections[area]}</h1></>}
-      <div key={area+'-'+item}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<CourseAdmin id={item}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='images'?<Images section={item}/>:area==='text'?<SiteText page={item}/>:area==='profile'?<MyProfile/>:<Settings coaching={area==='coaching'}/>}</div>
+      <div key={area+'-'+item+'-'+(sub??'')}>{area===''?<Dashboard stats={stats as Record<string,number>} greeting={greeting}/>:area==='messages'?<Messages id={item}/>:area==='audio'?<AudioAdmin id={item}/>:area==='courses'?<Courses tier={item} module={sub}/>:area==='transcripts'?<Transcripts id={item}/>:area==='tiers'?<TierAdmin/>:area==='members'?<Members/>:area==='team'?<Team/>:area==='activity'?<Activity/>:area==='images'?<Images section={item}/>:area==='text'?<SiteText page={item}/>:area==='profile'?<MyProfile/>:<Settings coaching={area==='coaching'}/>}</div>
       <p className="status" role="status">{busy?'Saving…':msg}</p></>)}
     {/* D13 — ask once, on the first admin visit; the sidebar control reopens it. */}
     {(askSize||size===null)&&<TextSizePrompt close={()=>setAskSize(false)}/>}
