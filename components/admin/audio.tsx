@@ -1,6 +1,8 @@
 'use client'
 import {useRef,useState} from 'react'
 import Link from 'next/link'
+import useSWR from 'swr'
+import {read} from '@/lib/client'
 import {useRouter} from 'next/navigation'
 import {GripVertical,Plus} from 'lucide-react'
 import Image from 'next/image'
@@ -17,10 +19,8 @@ import {Controls} from '../player'
 import {source} from '../catalog'
 import {Plain,Action} from '../editorial'
 import {Missing,Dialog} from '../states'
+import {AudioCard,audioFields,fileDuration,useAudioChoice,useSave} from './audio-library'
 import type {AudioItem,Lesson} from '@/lib/types'
-
-/** Reads the real duration from the local file before upload (F-006); 0 if the browser can't tell. */
-export function fileDuration(f:File){return new Promise<number>(resolve=>{const url=URL.createObjectURL(f),a=new Audio();const done=(n:number)=>{URL.revokeObjectURL(url);resolve(Number.isFinite(n)?n:0)};a.preload='metadata';a.onloadedmetadata=()=>done(a.duration);a.onerror=()=>done(0);a.src=url;setTimeout(()=>done(0),5000)})}
 
 export function Upload({done}:{done:(id:string)=>void}){
   const {d}=useAdmin(),[msg,M]=useState(''),[busy,B]=useState(false),[stopped,S]=useState(false),[chosen,F]=useState<File|null>(null),[picked,C]=useState('')
@@ -58,24 +58,37 @@ export function Upload({done}:{done:(id:string)=>void}){
 }
 
 function AudioEditor({a}:{a:AudioItem}){
-  const {d,owner,run,confirm}=useAdmin(),router=useRouter()
-  return <div className="editor-grid">
-    <form id="audio-form" className="form-stack" onSubmit={e=>{e.preventDefault();const v=values(e.currentTarget);void run(()=>api.saveAudio(a.id,{title:v.Title,categoryId:v.Category,description:v['Short description'],coverAlt:v['Alt text']}))}}>
+  const {d,owner,run,confirm}=useAdmin(),router=useRouter(),{save,note,line}=useSave(),audio=useAudioChoice(),[pending,setPending]=useState(false)
+  // D54 — the track's file, for its audio card (lessons get theirs with the module).
+  const file=useSWR(a.audioFileId?['audio-file',a.audioFileId]:null,([,id])=>read(api.getAudioFile(id)))
+  const current=a.audioFileId?file.data??(file.data===null?{id:a.audioFileId,name:'Audio file',mime:null,bytes:null,durationSeconds:a.durationSeconds,uploadedBy:null,createdAt:'',usedIn:[]}:undefined):undefined
+  // Changing the file of live audio is the owner's (guard_content); the transcript-copy rule is the server's (D54).
+  const locked=!owner&&a.status==='published'
+  async function submit(form:HTMLFormElement){
+    const v=values(form)
+    if(await save(()=>api.saveAudio(a.id,{title:v.Title,categoryId:v.Category,description:v['Short description'],coverAlt:v['Alt text'],...audioFields(audio.choice)}),'Audio saved','Audio not saved.',a.id))audio.setChoice(null)
+  }
+  const busy=pending||!!audio.uploading
+  return <>{line}<div className="editor-grid">
+    <form id="audio-form" className="form-stack" aria-busy={pending} onSubmit={async e=>{e.preventDefault();if(busy)return;const f=e.currentTarget;setPending(true);try{await submit(f)}finally{setPending(false)}}}>
       <Field label="Title" value={a.title} required/>
       <label>Category<select name="Category" defaultValue={a.categoryId}>{d.categories.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select></label>
       <Field label="Short description" type="area" value={a.description}/>
       {/* PLAN.md Sprint 5.8 — the cover file input comes back with real cover uploads (media service). Until then it would do nothing. */}
       <Field label="Alt text" value={a.coverAlt}/>
+      <AudioCard title="Audio file" state={audio} current={current} loading={!!a.audioFileId&&file.data===undefined&&!file.error}
+        error={file.error?{message:file.error instanceof Error?file.error.message:undefined,retry:()=>void file.mutate()}:undefined}
+        locked={locked} lockedText="Only the owner can change the file of live audio." saveLabel="Save changes"/>
     </form>
     <aside className="editor-side">
       <Controls t={{id:a.id,kind:'audio',title:a.title,group:'Free audio',duration:a.durationSeconds,getSourceUrl:source(a.id,'audio')}}/>
       <p><span className="badge">{statuses[a.status]}</span> · {formatDuration(a.durationSeconds)}</p>
       <Action quiet href={'/admin/transcripts/'+a.id}>Transcript · {ts(a.transcriptStatus)}</Action>
       <PublishBlockers item={a}/>
-      {owner?<div className="filters">{[a.status==='published'?'Unpublish':'Publish','Archive','Delete permanently'].map(v=><button key={v} className={v==='Delete permanently'?'outline danger':'outline'} onClick={()=>confirm(v==='Archive'?'Archive this audio? It will be hidden from the site but can be restored.':v==='Delete permanently'?"This permanently deletes the audio file and its details. This can't be undone.":v,v,async()=>{if(v==='Delete permanently'){if(await run(()=>api.removeAudio(a.id)))router.push('/admin/audio')}else await run(()=>api.setStatus(a.id,v==='Publish'?'published':v==='Archive'?'archived':'draft'))})}>{v}</button>)}</div>:<p>Only the owner can publish. Your changes are saved as a draft.</p>}
+      {owner?<div className="filters">{[a.status==='published'?'Unpublish':'Publish','Archive','Delete permanently'].map(v=><button key={v} className={v==='Delete permanently'?'outline danger':'outline'} onClick={()=>confirm(v==='Archive'?'Archive this audio? It will be hidden from the site but can be restored.':v==='Delete permanently'?"This permanently deletes this audio and its details. Its file stays in the audio library. This can't be undone.":v,v,async()=>{if(v==='Delete permanently'){if(await run(()=>api.removeAudio(a.id)))router.push('/admin/audio')}else await run(()=>api.setStatus(a.id,v==='Publish'?'published':v==='Archive'?'archived':'draft'))})}>{v}</button>)}</div>:<p>Only the owner can publish. Your changes are saved as a draft.</p>}
     </aside>
-    <div className="savebar"><button form="audio-form" className="pill">Save changes</button></div>
-  </div>
+    <div className="savebar"><button form="audio-form" className="pill" disabled={busy} aria-disabled={busy}>{pending?'Saving…':'Save changes'}</button>{note(a.id)}</div>
+  </div></>
 }
 
 export function AudioAdmin({id}:{id?:string}){

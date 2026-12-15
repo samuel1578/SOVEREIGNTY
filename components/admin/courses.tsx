@@ -2,21 +2,17 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import useSWRInfinite from 'swr/infinite'
-import {ArrowDown,ArrowUp,GripVertical,Music,Plus} from 'lucide-react'
+import {ArrowDown,ArrowUp,GripVertical,Plus} from 'lucide-react'
 import {useAdmin,values,Field,MoneyField,statuses} from './shared'
 import * as api from '@/app/actions/admin'
 import {read} from '@/lib/client'
-import {validateUpload,UPLOAD_ERRORS} from '@/lib/upload'
-import {putFile} from '@/lib/upload-client'
-import {clock} from '@/lib/format'
 import {price} from '@/lib/editorial'
-import {fileSize,hasAudio,lessonLine,moduleFlags,needsAttention,transcriptText,usedIn,type AudioFile,type CourseLesson,type Flag} from '@/lib/course-admin'
+import {hasAudio,lessonLine,moduleFlags,needsAttention,transcriptText,type AudioFile,type CourseLesson,type Flag} from '@/lib/course-admin'
 import {Plain} from '../editorial'
 import {Dialog,Failure,SkeletonCard,SkeletonRow} from '../states'
-import {fileDuration,PublishBlockers} from './audio'
-import type {ContentStatus,CourseModule,Lesson,Result,Tier} from '@/lib/types'
-import {useToast,SavedNote,failure} from './toast'
+import {PublishBlockers} from './audio'
+import {AudioCard,audioFields,useAudioChoice,useSave,type Saving} from './audio-library'
+import type {ContentStatus,CourseModule,Lesson,Tier} from '@/lib/types'
 
 // D54 — Courses in three screens, each reading only what it shows: the tiers (/admin/courses), one tier's modules
 // (/admin/courses/<tier>) and one module's lessons with the lesson editor (/admin/courses/<tier>/<module>).
@@ -36,25 +32,6 @@ function Loaded<T>({data,error,retry,loading,children}:{data:T|undefined;error:u
   if(error&&!data)return <Failure retry={retry} detail={error instanceof Error?error.message:undefined}/>
   if(!data)return <>{loading}</>
   return <>{children(data)}</>
-}
-
-/** One save: a toast for the result, the item's "Saved · just now" and the screen's save line. */
-function useSave(){
-  const {run}=useAdmin(),toast=useToast()
-  const [saved,setSaved]=useState<{id:string;at:number}|null>(null),[busy,setBusy]=useState(0),[failed,setFailed]=useState(false)
-  async function save(fn:()=>Promise<Result<unknown>>,ok:string,fail:string,id:string){
-    let out:Result<unknown>|undefined,done=false
-    setBusy(n=>n+1)
-    try{done=await run(async()=>(out=await fn()),undefined,{quiet:true})}
-    catch{/* network: the plain fallback below */}
-    finally{setBusy(n=>n-1)}
-    if(done){toast({kind:'ok',text:ok});setSaved({id,at:Date.now()});setFailed(false);return true}
-    toast({kind:'error',text:`${fail} ${failure(out)}`});setFailed(true)
-    return false
-  }
-  const note=(id:string)=>saved?.id===id?<> <SavedNote at={saved.at}/></>:null
-  const line=<p className="status save-line" role="status">{busy?'Saving…':failed?'Your last change wasn’t saved.':'All changes saved'}</p>
-  return {save,note,line,busy:busy>0}
 }
 
 function Crumbs({items}:{items:{href?:string;label:string}[]}){
@@ -218,101 +195,32 @@ function ModuleBody({tier,module:m,lessons,files}:{tier:Tier;module:CourseModule
   </>
 }
 
-/** What the next save does to the lesson's audio. */
-type Choice={kind:'file';file:AudioFile}|{kind:'upload';key:string;name:string;seconds?:number}|{kind:'remove'}
-const ACCEPT='.mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a'
-
-function LessonEditor({lesson,tier,module:m,files,order,saving,saved}:{lesson?:Lesson;tier:Tier;module:CourseModule;files:AudioFile[];order:number;saving:ReturnType<typeof useSave>;saved:(id:string)=>void}){
-  const {owner,run,confirm}=useAdmin(),{save,note}=saving
-  const [choice,setChoice]=useState<Choice|null>(null),[picking,setPicking]=useState(false),[uploading,setUploading]=useState(''),[problem,setProblem]=useState(''),[pending,setPending]=useState(false)
-  const input=useRef<HTMLInputElement>(null)
+function LessonEditor({lesson,tier,module:m,files,order,saving,saved}:{lesson?:Lesson;tier:Tier;module:CourseModule;files:AudioFile[];order:number;saving:Saving;saved:(id:string)=>void}){
+  const {owner,confirm}=useAdmin(),{save,note}=saving,audio=useAudioChoice()
+  const [pending,setPending]=useState(false)
   // D54 — changing the file of a live lesson is the owner's (guard_content); an assistant sees why the buttons are off.
   const locked=!owner&&lesson?.status==='published'
   const current=lesson?.audioFileId?files.find(f=>f.id===lesson.audioFileId)??{id:lesson.audioFileId,name:'Audio file',mime:null,bytes:null,durationSeconds:lesson.durationSeconds,uploadedBy:null,createdAt:'',usedIn:[]}:undefined
-  const shown=choice?.kind==='file'?choice.file:choice?.kind==='upload'?{name:choice.name,durationSeconds:choice.seconds??0,bytes:null}:choice?.kind==='remove'?undefined:current
-  async function upload(f?:File){
-    if(!f)return
-    const bad=validateUpload(f);if(bad){setProblem(bad);return}
-    setProblem('');setUploading('Uploading… 0%')
-    let key='',url='',size=f.size
-    // Sprint 5.8 — a single-use ticket, then the bytes go straight to R2 (never through the action). The save claims it.
-    const ok=await run(async()=>{const r=await api.requestUpload({name:f.name,type:f.type,size:f.size});if(r.ok){key=r.data.key;url=r.data.uploadUrl;size=r.data.size}else setProblem(r.error);return r},undefined,{quiet:true})
-    if(!ok){setUploading('');return}
-    if(url){
-      try{await putFile(url,f,p=>setUploading(`Uploading… ${p}%`),size)}
-      catch{setUploading('');setProblem(UPLOAD_ERRORS.stopped);return}
-    }
-    // Live: the server measures the stored file; only the mock takes the browser's duration.
-    const seconds=url?undefined:Math.round(await fileDuration(f))
-    setUploading('');setChoice({kind:'upload',key,name:f.name,seconds})
-  }
   async function submit(form:HTMLFormElement){
     const v=values(form),id=lesson?.id??crypto.randomUUID()
-    const audio=choice?.kind==='file'?{audioFileId:choice.file.id}:choice?.kind==='upload'?{uploadKey:choice.key,...(choice.seconds!==undefined&&{durationSeconds:choice.seconds})}:choice?.kind==='remove'?{audioFileId:null}:{}
     // D3 — status is never part of a save; the owner publishes with setStatus below.
-    const done=await save(()=>api.saveLesson({id,tierId:tier.id,moduleId:m.id,title:v.Title,summary:v.Description,sortOrder:lesson?.sortOrder??order,...audio,...(owner&&{isPreview:v.preview==='on'})}),'Lesson saved','Lesson not saved.',id)
-    if(done){setChoice(null);saved(id)}
+    const done=await save(()=>api.saveLesson({id,tierId:tier.id,moduleId:m.id,title:v.Title,summary:v.Description,sortOrder:lesson?.sortOrder??order,...audioFields(audio.choice),...(owner&&{isPreview:v.preview==='on'})}),'Lesson saved','Lesson not saved.',id)
+    if(done){audio.setChoice(null);saved(id)}
   }
-  return <form className="form-stack lesson-form" aria-busy={pending} onSubmit={async e=>{e.preventDefault();if(pending||uploading)return;const f=e.currentTarget;setPending(true);try{await submit(f)}finally{setPending(false)}}}>
+  return <form className="form-stack lesson-form" aria-busy={pending} onSubmit={async e=>{e.preventDefault();if(pending||audio.uploading)return;const f=e.currentTarget;setPending(true);try{await submit(f)}finally{setPending(false)}}}>
     <Field label="Title" value={lesson?.title} required/>
     <label>Description<textarea name="Description" defaultValue={lesson?.summary}/></label>
-    <section className="panel audio-card" aria-labelledby="audio-heading">
-      <h4 id="audio-heading">Lesson audio</h4>
-      {shown?<div className="audio-file"><Music aria-hidden size={22}/><div><b><Plain s={shown.name}/></b><small>{[shown.durationSeconds?clock(shown.durationSeconds):'',fileSize(shown.bytes)].filter(Boolean).join(' · ')||'Length shown after saving'}</small>
-          {choice&&<small className="pending-change">Not saved yet — Save lesson to use it.</small>}</div></div>
-        :<div className="audio-empty"><p>No audio yet.</p><p className="fine">{choice?.kind==='remove'?'The audio comes off when you save the lesson.':'Choose a file that is already uploaded, or upload a new one.'}</p></div>}
-      {locked?<p className="fine">Only the owner can change the audio of a live lesson.</p>
-        :<div className="filters">
-          <button type="button" className="outline compact" disabled={!!uploading} onClick={()=>setPicking(true)}>Choose from library</button>
-          <button type="button" className="outline compact" disabled={!!uploading} onClick={()=>input.current?.click()}>Upload new</button>
-          {(shown||choice)&&<button type="button" className="textlink" disabled={!!uploading} onClick={()=>setChoice(shown?{kind:'remove'}:null)}>{shown?'Remove audio':'Undo'}</button>}
-          <input ref={input} type="file" hidden accept={ACCEPT} aria-hidden tabIndex={-1} onChange={e=>{void upload(e.target.files?.[0]);e.target.value=''}}/>
-        </div>}
-      {uploading&&<p className="fine" role="status">{uploading}</p>}
-      {problem&&<p role="alert">{problem}</p>}
-    </section>
+    <AudioCard title="Lesson audio" state={audio} current={current} locked={locked} lockedText="Only the owner can change the audio of a live lesson." saveLabel="Save lesson"/>
     <p className="transcript-line">{lesson?<>{transcriptText(lesson.transcriptStatus)} · <Link href={'/admin/transcripts/'+lesson.id}>Open in Transcripts</Link></>:'Save the lesson, then add its transcript in Transcripts.'}</p>
     {owner?<label className="check"><input type="checkbox" name="preview" defaultChecked={lesson?.isPreview}/> Free preview: let visitors hear this lesson for free</label>
       :<p className="fine">Free preview: {lesson?.isPreview?'yes':'no'}. Only the owner can change this.</p>}
     {lesson&&lesson.status!=='published'&&<PublishBlockers item={lesson}/>}
     <div className="form-actions">
-      <button className="pill" disabled={pending||!!uploading} aria-disabled={pending||!!uploading}>{pending?'Saving…':'Save lesson'}</button>
+      <button className="pill" disabled={pending||!!audio.uploading} aria-disabled={pending||!!audio.uploading}>{pending?'Saving…':'Save lesson'}</button>
       {lesson&&note(lesson.id)}
       {owner&&lesson&&<button type="button" className="outline" disabled={pending} onClick={()=>{const n=lesson.status==='published'?'draft' as const:'published' as const,label=n==='published'?'Publish lesson':'Unpublish lesson';confirm(label,label,()=>save(()=>api.setStatus(lesson.id,n),n==='published'?'Lesson published':'Lesson unpublished',`${label} failed.`,lesson.id))}}>{lesson.status==='published'?'Unpublish lesson':'Publish lesson'}</button>}
     </div>
-    {picking&&<AudioPicker current={choice?.kind==='file'?choice.file.id:lesson?.audioFileId} close={()=>setPicking(false)} use={f=>{setChoice(f.id===lesson?.audioFileId?null:{kind:'file',file:f});setPicking(false)}} uploadNew={()=>{setPicking(false);input.current?.click()}}/>}
   </form>
-}
-
-// ---------- The audio picker -------------------------------------------------------------------------------------------
-/** D54 — every uploaded file, newest first, searched on the server; each says where it is used. */
-export function AudioPicker({current,close,use,uploadNew}:{current?:string;close:()=>void;use:(f:AudioFile)=>void;uploadNew:()=>void}){
-  const [q,setQ]=useState(''),[search,setSearch]=useState('')
-  useEffect(()=>{const t=setTimeout(()=>setSearch(q.trim()),300);return()=>clearTimeout(t)},[q])
-  const getKey=(i:number,prev:{next:string|null}|null)=>prev&&!prev.next?null:['audio-files',search,i===0?null:prev!.next] as const
-  const {data,error,size,setSize,mutate,isValidating}=useSWRInfinite(getKey,([,s,cursor])=>read(api.listAudioFiles({...(s&&{search:s}),...(cursor&&{cursor})})),{revalidateFirstPage:false,revalidateOnFocus:false})
-  const files=(data??[]).flatMap(p=>p.files),more=!!data?.[data.length-1]?.next,loadingMore=!!data&&size>data.length&&!error
-  const date=(s:string)=>s?new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''
-  return <Dialog title="Choose audio" close={close}>
-    <div className="picker">
-      <label>Search audio files<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="File name or lesson title"/></label>
-      {!data&&error?<Failure retry={()=>void mutate()} detail={error instanceof Error?error.message:undefined}/>
-      :!data?<SkeletonRow rows={4} cols={2}/>
-      :!files.length?<div className="empty-state"><p>{search?`No audio files match “${search}”.`:'No audio files yet. Upload one to get started.'}</p></div>
-      :<ul className="file-list">{files.map(f=><li key={f.id}>
-        <div className="file-info"><b><Plain s={f.name}/></b>
-          <small>{[clock(f.durationSeconds),fileSize(f.bytes),date(f.createdAt),f.uploadedBy?`by ${f.uploadedBy}`:''].filter(Boolean).join(' · ')}</small>
-          <small>{usedIn(f)}</small></div>
-        {f.id===current?<span className="badge">In use here</span>:<button type="button" className="outline compact" aria-label={`Use ${f.name}`} onClick={()=>use(f)}>Use</button>}
-      </li>)}</ul>}
-      {error&&!!data&&<div role="alert"><p>Couldn&apos;t load more files. {error instanceof Error?error.message:''}</p><button type="button" className="outline" onClick={()=>void mutate()}>Try again</button></div>}
-      <div className="filters">
-        {more&&!error&&<button type="button" className="outline" disabled={loadingMore} aria-busy={loadingMore} onClick={()=>void setSize(size+1)}>{loadingMore?'Loading…':'Load more'}</button>}
-        <button type="button" className="pill" onClick={uploadNew}><Plus aria-hidden size={18}/>Upload new</button>
-      </div>
-      <p className="status" role="status">{isValidating&&!files.length?'Loading…':data?`${files.length} ${files.length===1?'file':'files'}${more?'':' · that’s everything'}`:''}</p>
-    </div>
-  </Dialog>
 }
 
 export function TierAdmin(){
