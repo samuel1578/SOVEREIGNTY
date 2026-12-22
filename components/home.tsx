@@ -1,5 +1,5 @@
 import {Fragment} from 'react'
-import {Film} from './film'
+import {HeroFilm} from './hero-film'
 import {Action,Copy} from './editorial'
 import {ScrollStory,Words,AudioRail,TierChips} from './story'
 import {textOf,type CopyMap} from '@/lib/copy'
@@ -22,7 +22,7 @@ export function Home({copy:m={}}:{copy?:CopyMap}){
   // Teaser body slot (PLAN.md Sprint 1.1 task 4): renders nothing until her text fills the key.
   const teaser=t('home.philosophy.teaser')
   return <ScrollStory chapters={chapters}>
-    <div id="top" data-dark><Film/></div>
+    <div id="top" data-dark><HeroFilm/></div>
 
     <section id="welcome" className="story-welcome">
       {welcome.split(/\n{2,}/).map((s,i)=><Words key={i} s={s}/>)}

@@ -75,16 +75,21 @@ html[data-mode=dark] .logo-dark,html[data-mode=dark] .mark-dark,.cinema .logo-da
 /* Film (D1) */
 .film{height:100svh;max-height:900px;min-height:580px;position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:#F5F2E9}
 .film video{height:100%;width:100%;object-fit:cover;object-position:center;position:absolute;inset:0;z-index:-3}
-.film-end{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-3;opacity:0;transition:opacity .6s ease-out;pointer-events:none}.film.is-ended .film-end{opacity:1}
+/* Hero film (components/hero-film.tsx): the poster sits under the video; the video shows from its first painted
+   frame and holds its last one; the end still covers it when the film can't or shouldn't play. Desktop frames her
+   face (upper middle); the portrait files are already framed for phones. Same query as MOBILE in the component. */
+.hero-poster,.hero-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;pointer-events:none}
+.hero-poster{z-index:-4}.hero-still{z-index:-3}
+.film.hero-film video{object-position:50% 35%;opacity:0;transition:opacity .4s ease-out}
+.film.hero-film[data-phase=playing] video,.film.hero-film[data-phase=held] video{opacity:1}
+.film.hero-film[data-device=mobile] video,.film.hero-film[data-device=mobile] .hero-still{object-position:50% 30%}
+@media(max-aspect-ratio:3/4),(max-width:767px){.film.hero-film .hero-poster{object-position:50% 30%}}
 .film-scrim{position:absolute;inset:0;z-index:-2;background:linear-gradient(0deg,rgba(5,11,14,.7),transparent 40%,transparent 79%,rgba(4,9,10,.47))}
 .film-dock{position:absolute;bottom:clamp(48px,6.9vh,75px);left:0;right:0;border-top:1px solid #fff4;padding-top:20px;display:flex;align-items:center;justify-content:space-between;gap:14px}
 .film-track{display:flex;align-items:center;gap:15px}.round,.down{display:inline-flex;width:44px;height:44px;border:1px solid #fffa;border-radius:50%;align-items:center;justify-content:center}.round svg{width:15px;height:15px}
-.film :focus-visible{outline-color:#F5F1E8}.timecode{font-size:12px;letter-spacing:.08em;font-variant-numeric:tabular-nums}.timecode span{color:#D0CEC6}
-.film-line{height:2px;width:clamp(45px,11vw,190px);background:#fff5}.film-line i{height:100%;display:block;background:#E5D8C6}
+.film :focus-visible{outline-color:#F5F1E8}
 .down{position:absolute;left:50%;transform:translateX(-50%);border-color:#ffffff55}
 .glass{background:#ffffff12;border:1px solid #ffffff65;color:#fff;backdrop-filter:blur(10px);font-weight:400;font-size:14px;padding-inline:20px}
-.glass.sound[aria-pressed=true]{background:var(--blue-soft);border-color:var(--blue-soft);color:#14100D}
-.centerplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 /* Home */
 .welcome{max-width:760px;margin:auto;text-align:center;padding-inline:24px}.welcome>svg{margin:0 auto 26px;color:var(--clay)}
 .welcome>p:not(.fine){font-family:var(--display),Georgia,serif;font-size:clamp(22px,2vw,30px);line-height:1.5;letter-spacing:-.025em}.welcome .actions{justify-content:center}
@@ -246,8 +251,8 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
   .desktop-nav{display:none}.head-right .mobile-button{display:inline-grid}.header-inner{height:74px}.head-right{gap:4px}.signin{min-height:44px;padding:6px 14px}
   .mobile-nav{position:fixed;inset:74px 0 0;background:var(--bg);color:var(--ink);z-index:24;padding:30px 24px;display:flex;flex-direction:column;overflow:auto}
   .mobile-nav a{font:32px var(--display),Georgia,serif;padding:15px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-  .film{min-height:610px;max-height:900px}.film.film-still{min-height:0;height:clamp(320px,70svh,640px)}.film video,.film-end{object-position:54% 50%}
-  .film-dock{bottom:45px;gap:5px;padding-top:13px}.film-track{gap:8px}.film-track .round{width:44px;height:44px}.film-line,.down{display:none}.glass{font-size:12px;padding:8px 12px}.timecode{font-size:12px}
+  .film{min-height:610px;max-height:900px}
+  .film-dock{bottom:45px;gap:5px;padding-top:13px}.film-track{gap:8px}.film-track .round{width:44px;height:44px}.down{display:none}.glass{font-size:12px;padding:8px 12px}
   .grid3,.grid2,.split,.admin-layout{grid-template-columns:1fr}.read-layout{padding-block:48px}
   .footer-grid{grid-template-columns:1fr 1fr}.footer-grid>div:first-child{grid-column:span 2}.footer-end select{margin-left:0}
   .tier-card{min-height:240px}.mini{padding:9px 12px calc(9px + var(--mini-safe))}.mini .row{gap:4px;flex-wrap:nowrap}.mini>.row>svg,.mini>.row>small,.mini-time{display:none}.mini strong{font-size:14px;max-width:12ch}.mini .icon{width:44px}.mini .controls .row{flex-wrap:wrap}
@@ -267,7 +272,7 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
   .savebar{margin-inline:-16px;padding-inline:16px}
 }
 @media(max-width:360px){.brand .logo{display:none}.brand .compact-mark.logo-light{display:block;width:45px}html[data-mode=dark] .brand .compact-mark.logo-light{display:none}html[data-mode=dark] .brand .compact-mark.logo-dark,.cinema .brand .compact-mark.logo-dark{display:block;width:45px}.cinema .brand .compact-mark.logo-light{display:none}.otp{gap:3px}.otp input{min-width:0;flex:1}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}.film:not(.is-playing) .film-end{opacity:1}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
 /* Auth split (sign in / sign up): full logo left, form right on desktop; mobile keeps the centred card. */
 .auth-brand{display:none}
@@ -326,7 +331,7 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
 .story-dots.light a::before{border-color:#F4EEE3}.story-dots.light a[aria-current]::before{background:#F4EEE3}
 .story-dots.light :focus-visible{outline-color:#F4EEE3}
 /* Film: slow zoom and dim as the page takes over */
-.story .film video,.story .film .film-end{transform:scale(calc(1 + var(--h,0) * .12));filter:brightness(calc(1 - var(--h,0) * .45));will-change:transform}
+.story .film video,.story .film .hero-poster,.story .film .hero-still{transform:scale(calc(1 + var(--h,0) * .12));filter:brightness(calc(1 - var(--h,0) * .45));will-change:transform}
 .story .film-dock{opacity:calc(1 - var(--h,0) * 1.8)}
 /* Welcome: words light up as you scroll */
 .story-welcome{max-width:1000px;margin:auto;text-align:center;padding:clamp(96px,16vh,190px) clamp(16px,5vw,72px)}
@@ -389,7 +394,7 @@ html .brand .compact-mark{display:none}.admin-main .panel input[type=file]{width
   .chap-text{padding-inline:16px}
 }
 @media(prefers-reduced-motion:reduce){
-  .story .film video,.story .film .film-end,.chap-bg img{transform:none!important;filter:none!important}.story .film-dock{opacity:1}
+  .story .film video,.story .film .hero-poster,.story .film .hero-still,.chap-bg img{transform:none!important;filter:none!important}.story .film-dock{opacity:1}
   .rail-card,.chap-text>*,.story-close h2 span{opacity:1!important;transform:none!important;transition:none!important}
   .story-words .w{opacity:1;transition:none}.rail-card .art img{transition:none}
 }

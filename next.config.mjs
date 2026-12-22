@@ -58,6 +58,11 @@ const nextConfig = {
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com"), usb=(), interest-cohort=()' },
       ],
     }, {
+      // D1 — the hero film and its stills. Requested with ?v=<VERSION> (components/hero-film.tsx): replacing a file
+      // under the same name means bumping VERSION, or browsers keep the old one for a year.
+      source: '/video/hero/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+    }, {
       // The owner's admin guide (app/guide): public, but never indexed.
       source: '/guide',
       headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
